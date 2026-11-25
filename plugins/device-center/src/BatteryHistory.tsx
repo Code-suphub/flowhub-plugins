@@ -59,7 +59,7 @@ function HistoryContent({api,id}:{api:Api;id:string}){
  return <>
   <div className="dc-history-tools">
    <span>全局保留</span>
-   <Select ariaLabel="电量日志保留时间" className="dc-history-select" triggerClassName="dc-button" options={options} value={String(report?.hours??48)} disabled={api.preview||busy||!report} onChange={value=>void request(Number(value))}/>
+   <Select fitMenuToContent ariaLabel="电量日志保留时间" className="dc-history-select" triggerClassName="dc-button" options={options} value={String(report?.hours??48)} disabled={api.preview||busy||!report} onChange={value=>void request(Number(value))}/>
    <HelpPopover label="电量日志说明">只在外设中心运行时采样。本机保存读数、来源和时间。变化时记录，读数不变时每 15 分钟补一点。中断时曲线断开。缩短保留时间会清理更早的记录。</HelpPopover>
    <Button className="dc-button" variant="ghost" disabled={api.preview||busy} onClick={()=>void request()}>刷新记录</Button>
   </div>
