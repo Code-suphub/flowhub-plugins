@@ -58,6 +58,9 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
           className,
         )}
       />
+      <svg aria-hidden="true" className="fh-checkbox__mark hidden" viewBox="0 0 16 16" fill="none">
+        <path d="m3.5 8.5 3 3 6-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
       <span className="leading-5 peer-focus-visible:text-[var(--fh-text,#eef8f1)]">{label}</span>
     </label>
   );

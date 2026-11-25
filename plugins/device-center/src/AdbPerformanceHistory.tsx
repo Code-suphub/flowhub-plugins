@@ -47,7 +47,7 @@ export function AdbPerformanceHistory({api,id,sampledAt,online}:{api:Api;id:stri
    <div className="flex items-center gap-1"><h4 className="text-[11px] font-semibold">历史曲线</h4><HelpPopover label="性能历史说明">外设中心运行时，每分钟记录在线且已授权的 ADB 手机整机 CPU、内存和内部存储，最多同时 16 台。只保存设备匿名标识、读数和时间，不记录各 App。设置对所有手机生效；暂停、离线、读取失败或退出期间断开曲线。缩短保留时间会清理更早记录。</HelpPopover></div>
    <div className="flex flex-wrap items-center gap-2">
     <Checkbox label="持续记录" checked={report?.enabled??true} disabled={!report||busy} onChange={enabled=>void settings(report!.hours,enabled)} containerClassName="min-h-6 gap-1 text-[10px]" className="h-3.5 w-3.5"/>
-    <Select ariaLabel="性能历史保留时间" className="dc-history-select" triggerClassName="dc-button" options={retention} value={String(report?.hours??48)} disabled={!report||busy} onChange={hours=>void settings(Number(hours),report!.enabled)}/>
+    <Select fitMenuToContent ariaLabel="性能历史保留时间" className="dc-history-select" triggerClassName="dc-button" options={retention} value={String(report?.hours??48)} disabled={!report||busy} onChange={hours=>void settings(Number(hours),report!.enabled)}/>
    </div>
   </div>
   {report?.hours===168?<p className="dc-detail-note">缩短保留时间会清理更早的记录。</p>:null}

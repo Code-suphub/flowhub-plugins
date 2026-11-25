@@ -33,6 +33,7 @@ export interface SelectProps {
   className?: string;
   triggerClassName?: string;
   menuClassName?: string;
+  fitMenuToContent?: boolean;
 }
 
 function firstEnabledIndex(options: SelectOption[]): number {
@@ -77,6 +78,7 @@ export function Select({
   className,
   triggerClassName,
   menuClassName,
+  fitMenuToContent = false,
 }: SelectProps) {
   const generatedId = useId().replace(/:/g, "");
   const selectId = id ?? `fh-select-${generatedId}`;
@@ -85,6 +87,7 @@ export function Select({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
   const scrollActiveRef = useRef(false);
+  const restoreFocusRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState<"above" | "below">("below");
   const [menuMaxHeight, setMenuMaxHeight] = useState(256);
@@ -114,6 +117,20 @@ export function Select({
     return () => window.cancelAnimationFrame(frame);
   }, [open]);
 
+  useEffect(() => {
+    if (open || disabled || !restoreFocusRef.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      restoreFocusRef.current = false;
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+      const owner = trigger.ownerDocument;
+      // Saving can temporarily disable the trigger. Don't pull focus back from a
+      // different control the user reached while waiting for it to re-enable.
+      if (owner.activeElement === owner.body) trigger.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, disabled]);
+
   useLayoutEffect(() => {
     if (!open || !shellRef.current || !menuRef.current) return;
 
@@ -124,14 +141,34 @@ export function Select({
 
       let top = 0;
       let bottom = window.innerHeight;
+      let left = 0;
+      let right = document.documentElement.clientWidth;
       for (let parent = shell.parentElement; parent; parent = parent.parentElement) {
-        if (!/(auto|scroll|hidden|clip)/.test(getComputedStyle(parent).overflowY)) continue;
+        const { overflowX, overflowY } = getComputedStyle(parent);
+        const clipsY = /^(auto|scroll|hidden|clip|overlay)$/.test(overflowY);
+        const clipsX = fitMenuToContent && /^(auto|scroll|hidden|clip|overlay)$/.test(overflowX);
+        if (!clipsX && !clipsY) continue;
         const bounds = parent.getBoundingClientRect();
-        top = Math.max(top, bounds.top);
-        bottom = Math.min(bottom, bounds.bottom);
+        if (clipsY) {
+          top = Math.max(top, bounds.top);
+          bottom = Math.min(bottom, bounds.bottom);
+        }
+        if (clipsX) {
+          const innerLeft = bounds.left + parent.clientLeft;
+          left = Math.max(left, innerLeft);
+          right = Math.min(right, innerLeft + parent.clientWidth);
+        }
       }
 
       const trigger = shell.getBoundingClientRect();
+      if (fitMenuToContent) {
+        left += 4;
+        right -= 4;
+        menu.style.setProperty("--fh-menu-available-width", `${Math.max(0, right - left)}px`);
+        const origin = trigger.left + shell.clientLeft;
+        const offset = Math.max(left - origin, Math.min(0, right - origin - menu.offsetWidth));
+        menu.style.left = `${offset}px`;
+      }
       const desiredHeight = Math.min(256, menu.scrollHeight);
       const spaceAbove = Math.max(0, trigger.top - top - 14);
       const spaceBelow = Math.max(0, bottom - trigger.bottom - 14);
@@ -147,7 +184,7 @@ export function Select({
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };
-  }, [open, options.length]);
+  }, [open, fitMenuToContent, options]);
 
   useLayoutEffect(() => {
     if (!open || !scrollActiveRef.current || !menuRef.current || !activeOptionId) return;
@@ -185,6 +222,7 @@ export function Select({
 
   function openMenu(preferredIndex?: number): void {
     if (disabled || enabledOptionCount === 0) return;
+    restoreFocusRef.current = false;
     scrollActiveRef.current = true;
     const nextIndex =
       preferredIndex ??
@@ -198,9 +236,9 @@ export function Select({
   function commit(index: number): void {
     const option = options[index];
     if (!option || option.disabled) return;
+    restoreFocusRef.current = true;
     onChange(option.value);
     setOpen(false);
-    window.requestAnimationFrame(() => triggerRef.current?.focus());
   }
 
   function handleTriggerKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>): void {
@@ -290,9 +328,13 @@ export function Select({
           tabIndex={-1}
           aria-label={resolvedAriaLabel ?? "可选项"}
           aria-activedescendant={activeOptionId}
+          data-fit-content={fitMenuToContent || undefined}
           style={{ maxHeight: menuMaxHeight, overscrollBehavior: "contain" }}
           className={cx(
-            "fh-select__menu absolute z-50 w-full overflow-y-auto rounded-[10px] border border-[var(--fh-border,#355442)] bg-[var(--fh-canvas,#0b1711)] p-1.5 text-sm text-[var(--fh-text,#dce9e0)] shadow-[0_18px_50px_rgba(0,0,0,0.42)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fh-canvas,#09130e)]",
+            "fh-select__menu absolute z-50 overflow-y-auto rounded-[10px] border border-[var(--fh-border,#355442)] bg-[var(--fh-canvas,#0b1711)] p-1.5 text-sm text-[var(--fh-text,#dce9e0)] shadow-[0_18px_50px_rgba(0,0,0,0.42)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fh-canvas,#09130e)]",
+            fitMenuToContent
+              ? "w-max min-w-[min(100%,var(--fh-menu-available-width,100%))] max-w-[min(20rem,var(--fh-menu-available-width,calc(100vw_-_8px)))]"
+              : "w-full",
             placement === "above" ? "bottom-full mb-1.5" : "top-full mt-1.5",
             menuClassName,
           )}
@@ -305,6 +347,7 @@ export function Select({
               role="option"
               aria-selected={option.value === value}
               aria-disabled={option.disabled || undefined}
+              data-highlighted={index === activeIndex && !option.disabled || undefined}
               className={cx(
                 "fh-select__option flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-[7px] px-3 py-2 outline-none",
                 index === activeIndex && !option.disabled && "bg-[var(--fh-surface,#1a3024)] text-[var(--fh-text,#ffffff)]",
@@ -319,10 +362,14 @@ export function Select({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => commit(index)}
             >
-              <span className="truncate">{option.label}</span>
+              <span className="fh-select__option-label truncate">{option.label}</span>
               {option.value === value ? (
-                <span aria-hidden="true" className="text-[var(--fh-accent,#a9e8bc)]">
-                  ●
+                <span aria-hidden="true" className="fh-select__indicator text-[var(--fh-accent,#a9e8bc)]">
+                  {fitMenuToContent ? (
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                      <path d="m3.5 8.5 3 3 6-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  ) : "●"}
                 </span>
               ) : null}
             </li>
