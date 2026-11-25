@@ -76,6 +76,16 @@ fn mirror_args(action:&str)->Option<(&str,&str)> {
         _=>None,
     }
 }
+
+fn unlock_alias(action: &str) -> Option<&str> {
+    let mut fields = action.split_whitespace();
+    match (fields.next(), fields.next(), fields.next(), fields.next()) {
+        (Some("adb"), Some("unlock"), Some(alias), None)
+            if alias.len() <= 64 && alias.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_') => Some(alias),
+        _ => None,
+    }
+}
+
 fn phone_args(action:&str)->Option<(&str,&str)> {
     let fields=action.split_whitespace().collect::<Vec<_>>();
     match fields.as_slice(){
@@ -103,6 +113,7 @@ fn execute(state: &Arc<Mutex<State>>, action: &str) -> Result<Value, String> {
             dispatch(state, "status_snapshot", &Value::Null)?
         }
         "k75 status" => super::k75_status()?,
+        _ if unlock_alias(action).is_some() => super::phone_bridge::unlock_by_alias(unlock_alias(action).unwrap())?,
         _ if phone_args(action).is_some() => {
             let (method,id)=phone_args(action).expect("validated phone command");
             dispatch(state,&format!("phone_{method}"),&json!({"id":id}))?
@@ -149,7 +160,7 @@ pub fn serve(root: &Path, state: Arc<Mutex<State>>) -> io::Result<()> {
 
 pub fn run(args: &[String]) -> Result<Value, String> {
     let joined = args.join(" ");
-    let commands = ["status", "refresh", "k75 status", "adb performance <id> [--refresh]", "adb history <id>","adb mirror start|status|stop <id>","phone list","phone connect|disconnect|frame|wake|recover|recovery_status <id>","phone auto on|off <id>"];
+    let commands = ["status", "refresh", "k75 status", "adb performance <id> [--refresh]", "adb history <id>","adb mirror start|status|stop <id>", "adb unlock <alias>","phone list","phone connect|disconnect|frame|wake|recover|recovery_status <id>","phone auto on|off <id>"];
     let action = match args {
         [cmd] if cmd == "status" => "status",
         [cmd] if cmd == "refresh" => "refresh",
@@ -158,8 +169,8 @@ pub fn run(args: &[String]) -> Result<Value, String> {
         [arg] if arg == "--help" || arg == "help" => {
             return Ok(json!({"result":{"commands":commands}}));
         }
-        _ if performance_args(&joined).is_some() || history_id(&joined).is_some() || mirror_args(&joined).is_some() || phone_args(&joined).is_some() || auto_args(&joined) => &joined,
-        _ => return Err("用法为 --cli status、refresh、k75 status 或 adb performance <id> [--refresh]".into()),
+        _ if performance_args(&joined).is_some() || history_id(&joined).is_some() || mirror_args(&joined).is_some() || unlock_alias(&joined).is_some() || phone_args(&joined).is_some() || auto_args(&joined) => &joined,
+        _ => return Err("未知外设中心命令，请用 --cli --help 查看支持的命令".into()),
     };
     let root = std::env::var_os("FLOWHUB_PLUGIN_DATA").map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(PathBuf::from).map(|home|
@@ -183,6 +194,14 @@ pub fn run(args: &[String]) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unlock_accepts_only_a_bound_alias_selector() {
+        assert_eq!(unlock_alias("adb unlock k80-easytier"), Some("k80-easytier"));
+        for command in ["adb unlock", "adb unlock ../phone", "adb unlock 127.0.0.1:5555", "adb unlock phone --saved"] {
+            assert!(unlock_alias(command).is_none());
+        }
+    }
 
     #[test] fn automatic_cli_accepts_paired_uuid_but_no_extra_commands(){
         assert!(auto_args("phone auto on 05e9e626-23c0-49d4-8223-b04ccb9fbe66"));

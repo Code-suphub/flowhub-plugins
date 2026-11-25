@@ -41,6 +41,7 @@ pub(super) fn start_automatic(p:Phone)->Result<Value,String> {
     start_inner(p,true)
 }
 enum Outcome {Complete,Deferred(String)}
+enum AdbReconnect { Connected, Unavailable(String) }
 fn start_inner(p:Phone,automatic:bool)->Result<Value,String> {
     binding(&p)?;
     let initial=json!({"status":"running","trigger":if automatic{"automatic"}else{"manual"},"stage":"connecting-phone","startedAt":crate::now(),"updatedAt":crate::now(),"history":[]});
@@ -67,11 +68,29 @@ fn select_recovery_route(p:&Phone,s:&mut Live)->Result<usize,String> {
     }}else{choose(p,s)?;}
     s.route.ok_or("Phone Bridge 线路不可用".into())
 }
+fn fresh_guardian_port(health: &Value, now: u64) -> Option<u64> {
+    let guardian = &health["localGuardian"];
+    if guardian["enabled"] != true || guardian["wifiAvailable"] != true
+        || guardian["wirelessEnabled"] != true || guardian["wirelessReason"] != "ready" {
+        return None;
+    }
+    let checked = guardian["checkedAt"].as_u64()?;
+    let observed = guardian["portObservedAt"].as_u64()?;
+    let port_age = checked.checked_sub(observed)?.saturating_add(now.saturating_sub(checked));
+    if checked.abs_diff(now) > 30_000 || port_age >= 60_000 {
+        return None;
+    }
+    guardian["connectPort"].as_u64().filter(|p| (32768..=65535).contains(p))
+}
+
 pub(super) fn automatic_eligibility(p:&Phone)->Result<Value,String> {
     binding(p)?;let shared=live(&p.id)?;let mut s=shared.try_lock().map_err(|_|"手机会话忙")?;
     if s.session.is_some(){return Ok(json!({"allowed":false,"reason":"viewing"}));}
     let route=select_recovery_route(p,&mut s)?;
     if s.health["automaticRecoverySupported"]!=true{return Ok(json!({"allowed":false,"reason":"upgrade-required"}));}
+    if fresh_guardian_port(&s.health, crate::now()).is_some() {
+        return Ok(json!({"allowed":true}));
+    }
     rpc(p,route,"recovery.eligibility",json!({}))
 }
 fn run(p:&Phone,automatic:bool)->Result<Outcome,String> {
@@ -81,9 +100,28 @@ fn run(p:&Phone,automatic:bool)->Result<Outcome,String> {
     if automatic && s.session.is_some(){return Ok(Outcome::Deferred("viewing".into()));}
     let route=select_recovery_route(p,&mut s)?;
     if s.health["adbRecoverySupported"]!=true{return Err("请先在手机升级支持 ADB 恢复的 Phone Bridge".into());}
-    if let Some(session)=s.session.take(){let _=rpc(p,route,"viewer.stop",json!({"session":session}));}
+    let (python,helper)=helper(p)?;
+    let endpoint=binding_check(p)?;
     update(&p.id,json!({"phoneRoute":if route<p.routes.len(){p.routes[route].label.as_str()}else{"腾讯上海中转"}}));
-    let started=rpc(p,route,"recovery.start",json!({"expectedIdentity":binding.identity,"automatic":automatic}))?;
+    if let Some(port) = fresh_guardian_port(&s.health, crate::now()) {
+        update(&p.id, json!({"wirelessPort":port,"portSource":"local-guardian"}));
+        match connect_adb(p, &endpoint, &binding.identity, &python, &helper, port)? {
+            AdbReconnect::Connected => {
+                update(&p.id, json!({"wirelessChanged":false,"easyTierRestartRequested":false}));
+                return Ok(Outcome::Complete);
+            }
+            AdbReconnect::Unavailable(error) => update(&p.id, json!({"backgroundReconnectError":error})),
+        }
+    }
+    if binding_check(p)? != endpoint {return Err("ADB 绑定入口已变化，已停止恢复".into());}
+    // Only the independent relay can carry the recovery receipt across an EasyTier stop.
+    let restart_easy_tier=route==p.routes.len() && s.health["easyTierRestartSupported"]==true
+        && run_helper(&python,&[&helper,"--phonebridge-route","--expected-identity",&binding.identity]).ok()
+            .and_then(|raw|serde_json::from_slice::<Value>(&raw).ok())
+            .is_some_and(|probe|probe["routeMissing"]==true && probe["identity"]==binding.identity && probe["endpoint"]==endpoint);
+    if let Some(session)=s.session.take(){let _=rpc(p,route,"viewer.stop",json!({"session":session}));}
+    update(&p.id,json!({"easyTierRestartRequested":restart_easy_tier}));
+    let started=rpc(p,route,"recovery.start",json!({"expectedIdentity":binding.identity,"automatic":automatic,"restartEasyTier":restart_easy_tier}))?;
     if started["status"]=="deferred" {return Ok(Outcome::Deferred(started["reason"].as_str().unwrap_or("phone-busy").into()));}
     let job_id=started["jobId"].as_str().ok_or("手机未返回恢复任务标识")?.to_string();
     let deadline=Instant::now()+Duration::from_secs(70);
@@ -100,28 +138,37 @@ fn run(p:&Phone,automatic:bool)->Result<Outcome,String> {
         };
         if result["jobId"]!=job_id{return Err("手机恢复任务已变化，未继续连接".into());}
         update(&p.id,json!({"stage":result["stage"],"phoneHistory":result["history"],"easyTierStarted":result["easyTierStarted"],"wirelessWasEnabled":result["wirelessWasEnabled"],"wirelessChanged":result["wirelessChanged"],"portSource":result["portSource"],"recognition":result["recognition"]}));
+        if result["easyTierRestarted"]==true {update(&p.id,json!({"easyTierRestarted":true}));}
         if result["status"]=="failed"{return Err(result["error"].as_str().unwrap_or("手机恢复失败").chars().take(160).collect());}
         if result["status"]=="ready" {
             if result["wirelessEnabled"]!=true||!result["connectPort"].as_u64().is_some_and(|p|(1024..=65535).contains(&p)){return Err("手机没有返回有效连接端口".into());}
             update(&p.id,json!({"wirelessPort":result["connectPort"]}));break result["connectPort"].as_u64().ok_or("连接端口缺失")?;
         }
     };
-    // Explicit bridge-only path: use the fresh UI port without requiring AutoJs.
-    // The normal Toolkit recovery entry remains UI-free and unchanged.
-    binding_check(p)?;
-    update(&p.id,json!({"stage":"connecting-adb"}));
-    let (python,helper)=helper(p)?;
-    let raw=run_helper(&python,&[&helper,"--phonebridge-port",&port.to_string(),"--expected-identity",&binding.identity])?;
+    match connect_adb(p, &endpoint, &binding.identity, &python, &helper, port)? {
+        AdbReconnect::Connected => Ok(Outcome::Complete),
+        AdbReconnect::Unavailable(error) => Err(error),
+    }
+}
+
+fn connect_adb(p: &Phone, endpoint: &str, identity: &str, python: &str, helper: &str, port: u64) -> Result<AdbReconnect, String> {
+    if binding_check(p)? != endpoint {return Err("ADB 绑定入口已变化，已停止恢复".into());}
+    update(&p.id, json!({"stage":"connecting-adb"}));
+    let raw = match run_helper(python, &[helper, "--phonebridge-port", &port.to_string(), "--expected-identity", identity]) {
+        Ok(raw) => raw,
+        Err(error) => return Ok(AdbReconnect::Unavailable(error)),
+    };
     let receipt:Value=serde_json::from_slice(&raw).map_err(|_|"电脑恢复助手回执无效")?;
     if receipt["ready"]!=true||receipt["identityVerified"]!=true{return Err(receipt["error"].as_str().unwrap_or("恢复助手尚未确认已配对手机身份").chars().take(180).collect());}
-    if receipt["tlsPort"]!=port||receipt["endpoint"]!=binding_check(p)?{return Err("恢复助手回执与当前连接不匹配".into());}
+    if receipt["tlsPort"]!=port || receipt["endpoint"]!=endpoint || binding_check(p)? != endpoint {
+        return Err("恢复助手回执与当前连接不匹配".into());
+    }
     update(&p.id,json!({"stage":"verifying-adb"}));
-    let endpoint=binding_check(p)?;
     let adb=crate::adb::find().ok_or("本机未找到 ADB")?;
-    let observed=crate::read_system_query(adb.to_str().ok_or("ADB 路径无效")?,&["-s",&endpoint,"shell","getprop","ro.serialno"],Duration::from_secs(5),256)
+    let observed=crate::read_system_query(adb.to_str().ok_or("ADB 路径无效")?,&["-s",endpoint,"shell","getprop","ro.serialno"],Duration::from_secs(5),256)
         .map_err(|_|"ADB 尚未返回手机身份，未报告恢复成功".to_string())?;
-    if String::from_utf8_lossy(&observed).trim()!=binding.identity{return Err("ADB 返回的手机身份不符，已停止".into());}
-    Ok(Outcome::Complete)
+    if String::from_utf8_lossy(&observed).trim()!=identity{return Err("ADB 返回的手机身份不符，已停止".into());}
+    Ok(AdbReconnect::Connected)
 }
 fn run_helper(program:&str,args:&[&str])->Result<Vec<u8>,String>{
     use std::process::{Command,Stdio};
@@ -135,7 +182,7 @@ fn run_helper(program:&str,args:&[&str])->Result<Vec<u8>,String>{
     if bytes.len()>16384{return Err("恢复助手回执超过限制".into());}
     Ok(bytes)
 }
-fn helper(p:&Phone)->Result<(String,String),String>{
+pub(super) fn helper(p:&Phone)->Result<(String,String),String>{
     use std::os::unix::fs::{MetadataExt,PermissionsExt};
     let b=binding(p)?;
     let path=std::env::var_os("FLOWHUB_TOOLKIT_ADB_CONFIG").map(PathBuf::from).or_else(||std::env::var_os("HOME").map(PathBuf::from).map(|h|h.join(".config/toolkit/adb-devices.json"))).ok_or("ADB 配置不可用")?;
@@ -157,6 +204,26 @@ pub(super) fn binding_check(p:&Phone)->Result<String,String>{
 
 #[cfg(test)] mod tests {
     use super::*;
+    #[test]
+    fn guardian_port_requires_a_recent_listening_report() {
+        let now = 100_000;
+        let health = json!({"localGuardian":{
+            "enabled":true,"wifiAvailable":true,"wirelessEnabled":true,"wirelessReason":"ready",
+            "connectPort":34239,"checkedAt":now-5_000,"portObservedAt":now-15_000
+        }});
+        assert_eq!(fresh_guardian_port(&health, now), Some(34239));
+        for (field, value) in [
+            ("enabled", json!(false)), ("wifiAvailable", json!(false)), ("wirelessEnabled", json!(false)),
+            ("wirelessReason", json!("waiting-adb-port")), ("connectPort", json!(5555)),
+            ("checkedAt", json!(now-31_000)), ("portObservedAt", json!(now-60_000)),
+            ("portObservedAt", json!(now+1)),
+        ] {
+            let mut rejected = health.clone();
+            rejected["localGuardian"][field] = value;
+            assert_eq!(fresh_guardian_port(&rejected, now), None, "{field}");
+        }
+        assert_eq!(fresh_guardian_port(&Value::Null, now), None);
+    }
     #[test] fn recovery_refuses_other_identity_remote_host_and_changed_endpoint(){
         let b=RecoveryBinding{alias:"phone".into(),identity:"serial-one".into()};
         let mut d=json!({"version":1,"devices":{"phone":{"identity":"serial-one","serial":"127.0.0.1:17354"}}});
