@@ -1,11 +1,18 @@
 use super::Job;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{functions::FunctionFlags, params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 use std::{path::Path, sync::Mutex};
 
 const COMMAND_DAYS: i64 = 90;
 const COMMAND_COUNT: i64 = 5000;
 const COMMAND_BYTES: i64 = 32 * 1024 * 1024;
+const HISTORY_FILTER: &str = "WHERE (?1='' OR host=?1) AND (?2='' OR status=?2)
+    AND (?3='' OR instr(history_search_text(alias),?3)>0
+               OR instr(history_search_text(json_extract(data,'$.command')),?3)>0)";
+
+fn history_search_text(value: &str) -> String {
+    value.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+}
 
 // Best-effort masking of labeled credentials; unlabeled output is still private data.
 pub(super) fn redact(text: &str) -> String {
@@ -97,6 +104,9 @@ impl Store {
             Err(e) => return Err(e.to_string()),
         }
         let db = Connection::open(path).map_err(|e| e.to_string())?;
+        db.create_scalar_function("history_search_text", 1, FunctionFlags::SQLITE_DETERMINISTIC, |context| {
+            Ok(history_search_text(context.get::<Option<String>>(0)?.as_deref().unwrap_or_default()))
+        }).map_err(|e| e.to_string())?;
         db.execute_batch("PRAGMA secure_delete=ON; CREATE TABLE IF NOT EXISTS history_policy(version INTEGER PRIMARY KEY);").map_err(|e|e.to_string())?;
         db.execute_batch("CREATE TABLE IF NOT EXISTS metric_samples(id TEXT PRIMARY KEY,host TEXT NOT NULL,at INTEGER NOT NULL,status TEXT NOT NULL,source TEXT NOT NULL,data TEXT NOT NULL); CREATE INDEX IF NOT EXISTS metric_time ON metric_samples(at); CREATE INDEX IF NOT EXISTS metric_host_time ON metric_samples(host,at);").map_err(|e|e.to_string())?;
         db.execute_batch("CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, host TEXT NOT NULL, alias TEXT NOT NULL, status TEXT NOT NULL, started INTEGER NOT NULL, data TEXT NOT NULL); CREATE INDEX IF NOT EXISTS jobs_time ON jobs(started DESC,id DESC); CREATE INDEX IF NOT EXISTS jobs_host ON jobs(host,status,started DESC);").map_err(|e| e.to_string())?;
@@ -140,12 +150,13 @@ impl Store {
         let db = self.0.lock().unwrap();
         let host = payload["hostId"].as_str().unwrap_or("");
         let status = payload["status"].as_str().unwrap_or("");
+        let query = history_search_text(payload["query"].as_str().unwrap_or(""));
         let size = payload["pageSize"].as_u64().unwrap_or(20).clamp(1,100);
-        let total = db.query_row("SELECT COUNT(*) FROM jobs WHERE (?1='' OR host=?1) AND (?2='' OR status=?2)", params![host,status], |r| r.get::<_,i64>(0)).map_err(|e| e.to_string())? as u64;
+        let total = db.query_row(&format!("SELECT COUNT(*) FROM jobs {HISTORY_FILTER}"), params![host,status,query], |r| r.get::<_,i64>(0)).map_err(|e| e.to_string())? as u64;
         let pages = total.div_ceil(size).max(1);
         let page = payload["page"].as_u64().unwrap_or(1).clamp(1,pages);
-        let mut stmt = db.prepare("SELECT data FROM jobs WHERE (?1='' OR host=?1) AND (?2='' OR status=?2) ORDER BY started DESC,id DESC LIMIT ?3 OFFSET ?4").map_err(|e| e.to_string())?;
-        let rows = stmt.query_map(params![host,status,size as i64,((page-1)*size) as i64], |r| r.get::<_,String>(0)).map_err(|e| e.to_string())?;
+        let mut stmt = db.prepare(&format!("SELECT data FROM jobs {HISTORY_FILTER} ORDER BY started DESC,id DESC LIMIT ?4 OFFSET ?5")).map_err(|e| e.to_string())?;
+        let rows = stmt.query_map(params![host,status,query,size as i64,((page-1)*size) as i64], |r| r.get::<_,String>(0)).map_err(|e| e.to_string())?;
         let mut items = Vec::new();
         for row in rows { let job: Job = serde_json::from_str(&row.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?; items.push(job.summary()); }
         let mut stmt = db.prepare("SELECT DISTINCT host,alias FROM jobs ORDER BY alias").map_err(|e| e.to_string())?;
@@ -225,7 +236,9 @@ mod tests {
         let path = root.join("history.sqlite3");
         let store = Store::open(&path).unwrap();
         for i in 0..125 {
-            store.save(&Job { id: format!("job-{i:03}"), host_id: format!("host-{}",i%2), alias: "example".into(), kind: "command".into(), command: Some("echo test".into()), started_at: i, finished_at: Some(i+1), status: "success".into(), exit_code: Some(0), stdout: format!("output-{i}"), stderr: String::new(), truncated: false }).unwrap();
+            let command = if i < 5 { format!("echo {}\n RÉSUMÉ_% test", "a".repeat(160)) } else { "echo test".into() };
+            let alias = if i % 2 == 0 { "示例-Étage" } else { "example" };
+            store.save(&Job { id: format!("job-{i:03}"), host_id: format!("host-{}",i%2), alias: alias.into(), kind: "command".into(), command: Some(command), started_at: i, finished_at: Some(i+1), status: "success".into(), exit_code: Some(0), stdout: format!("output-{i}"), stderr: String::new(), truncated: false }).unwrap();
         }
         let first = store.page(&json!({"page":1,"pageSize":20})).unwrap();
         assert_eq!(first["total"],125); assert_eq!(first["pages"],7); assert_eq!(first["items"][0]["id"],"job-124");
@@ -233,6 +246,13 @@ mod tests {
         assert_eq!(last["page"],7); assert_eq!(last["items"].as_array().unwrap().len(),5);
         assert_eq!(store.page(&json!({"hostId":"host-1","status":"success"})).unwrap()["total"],62);
         assert_eq!(store.page(&json!({"status":"failed"})).unwrap()["total"],0);
+        let matching = store.page(&json!({"query":"  résumé_%  TEST", "page":2, "pageSize":2, "hostId":"host-0", "status":"success"})).unwrap();
+        assert_eq!(matching["total"],3);
+        assert_eq!(matching["pages"],2);
+        assert_eq!(matching["items"][0]["id"],"job-000");
+        assert_eq!(store.page(&json!({"query":"étage"})).unwrap()["total"],63);
+        assert_eq!(store.page(&json!({"query":"output-0"})).unwrap()["total"],0);
+        assert_eq!(store.page(&json!({"query":"résumé_%", "status":"failed"})).unwrap()["total"],0);
         let mut job: Job = serde_json::from_value(store.job("job-124").unwrap().unwrap()).unwrap();
         job.status = "running".into(); job.finished_at = None; store.save(&job).unwrap();
         drop(store);
