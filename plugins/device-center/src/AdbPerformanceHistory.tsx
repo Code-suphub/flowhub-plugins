@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
-import {Checkbox,EmptyState,HelpPopover,HistoryChart,Select,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
+import {Checkbox,HistoryChart,Select,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {time} from './model';
+import {DeviceDetailDisclosure} from './AdbDetail';
 
 type Metric='cpu'|'memory'|'storage';
 type Point={at:number;cpu:number|null;memory:[number,number]|null;storage:[number,number,number]|null};
@@ -42,15 +43,11 @@ export function AdbPerformanceHistory({api,id,sampledAt,online}:{api:Api;id:stri
   finally{saving.current=false;setBusy(false);}
  }
  const readings=report?.points.filter(point=>point.cpu!==null||point.memory||point.storage)??[];
- return <section className="dc-performance-history mt-4 border-t border-[var(--fh-border)] pt-3" aria-label="性能历史" data-history-device={id}>
-  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-   <div className="flex items-center gap-1"><h4 className="text-[11px] font-semibold">历史曲线</h4><HelpPopover label="性能历史说明">外设中心运行时，每分钟记录在线且已授权的 ADB 手机整机 CPU、内存和内部存储，最多同时 16 台。只保存设备匿名标识、读数和时间，不记录各 App。设置对所有手机生效；暂停、离线、读取失败或退出期间断开曲线。缩短保留时间会清理更早记录。</HelpPopover></div>
-   <div className="flex flex-wrap items-center gap-2">
-    <Checkbox label="持续记录" checked={report?.enabled??true} disabled={!report||busy} onChange={enabled=>void settings(report!.hours,enabled)} containerClassName="min-h-6 gap-1 text-[10px]" className="h-3.5 w-3.5"/>
-    <Select fitMenuToContent ariaLabel="性能历史保留时间" className="dc-history-select" triggerClassName="dc-button" options={retention} value={String(report?.hours??48)} disabled={!report||busy} onChange={hours=>void settings(Number(hours),report!.enabled)}/>
-   </div>
+ return <section className="dc-performance-history dc-telemetry-history" aria-label="性能历史" data-history-device={id}>
+  <div className="dc-telemetry-bar">
+   <h4>历史走势</h4>
+   {report&&!report.enabled?<span className="dc-telemetry-paused" role="status">已暂停记录</span>:null}
   </div>
-  {report?.hours===168?<p className="dc-detail-note">缩短保留时间会清理更早的记录。</p>:null}
   {error||report?.error?<p role="alert" className="dc-warning">{error||report?.error}</p>:null}
   {report&&readings.length?<><Tabs value={metric} onValueChange={value=>setMetric(value as Metric)}>
    <TabsList aria-label="性能曲线指标" className="mb-2 inline-flex gap-1">{metrics.map(([key,label])=><TabsTrigger className="dc-button" key={key} value={key}>{label}</TabsTrigger>)}</TabsList>
@@ -59,6 +56,19 @@ export function AdbPerformanceHistory({api,id,sampledAt,online}:{api:Api;id:stri
      points={report.points.map(point=>({at:point.at,value:key==='cpu'?point.cpu:point[key]&&point[key]![1]>0?point[key]![0]/point[key]![1]*100:null}))}
      formatValue={point=>{const reading=report.points.find(p=>p.at===point.at);const amount=key==='cpu'?null:reading?.[key];return key==='cpu'?point.value!.toFixed(1)+'%':amount?`${gib(amount[0])} / ${gib(amount[1])} GiB · ${point.value!.toFixed(1)}%`:'未提供';}}/>
    </TabsPanel>)}
-  </Tabs><p className="dc-detail-note">{report.enabled?'每分钟记录整机占用':'已暂停记录，保留已有曲线'} · {readings.length} 次采样 · 最近 {time(readings.at(-1)!.at)}</p></>:report?<EmptyState size="compact" className="dc-performance-empty" role="status" title="暂无此设备的性能历史" description={online?'保持连接后会自动积累记录。':'设备离线，等待重新连接后采样。'}/>:!error?<p role="status" className="dc-detail-note">正在读取性能历史…</p>:null}
+  </Tabs><p className="dc-telemetry-status">{readings.length} 次采样 · 最近 {time(readings.at(-1)!.at)}</p></>:report?<p className="dc-telemetry-status" role="status">
+   {report.enabled?(online?'暂无记录，连接时每分钟采样。':'暂无记录，等待设备重新连接。'):'暂无历史记录。'}
+  </p>:!error?<p role="status" className="dc-telemetry-status">正在读取性能历史…</p>:null}
+  {report?<DeviceDetailDisclosure label="记录设置" summary={report.enabled?`保留 ${report.hours===168?'7 天':'48 小时'}`:undefined}>
+   <div className="dc-telemetry-settings">
+    <Checkbox label="持续记录" checked={report.enabled} disabled={busy} onChange={enabled=>void settings(report.hours,enabled)}/>
+    <div className="dc-telemetry-retention">
+     <span>保留时间</span>
+     <Select fitMenuToContent ariaLabel="性能历史保留时间" className="dc-history-select" triggerClassName="dc-button" options={retention} value={String(report.hours)} disabled={busy} onChange={hours=>void settings(Number(hours),report.enabled)}/>
+    </div>
+   </div>
+   {report.hours===168?<p className="dc-telemetry-caution" role="status">切到 48 小时会清理更早的性能记录。</p>:null}
+   <p className="dc-telemetry-status">设置适用于所有手机。外设中心运行时，每分钟采样已连接并授权的手机，最多同时记录 16 台。只保存整机读数，不记录各 App。暂停、离线或采样失败时曲线会断开。</p>
+  </DeviceDetailDisclosure>:null}
  </section>;
 }

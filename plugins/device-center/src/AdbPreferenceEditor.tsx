@@ -1,4 +1,4 @@
-import {useId,useState,type KeyboardEvent} from 'react';
+import {useId,useRef,useState,type KeyboardEvent} from 'react';
 import {Button,Input,NumberInput} from '@flowhub/plugin-common/react';
 
 type Props = {
@@ -7,9 +7,11 @@ type Props = {
   disabled?: boolean;
   sharedAlias?: string | null;
   save: (value: string) => Promise<void>;
+  onCancel?: () => void;
+  onSaved?: () => void;
 };
 
-export function AdbPreferenceEditor({kind,saved,disabled,sharedAlias,save}:Props) {
+export function AdbPreferenceEditor({kind,saved,disabled,sharedAlias,save,onCancel,onSaved}:Props) {
   const id=useId();
   const [draft,setDraft]=useState<string|null>(null);
   const [busy,setBusy]=useState(false);
@@ -33,6 +35,7 @@ export function AdbPreferenceEditor({kind,saved,disabled,sharedAlias,save}:Props
       await save(next);
       setDraft(null);
       setMessage('已保存');
+      onSaved?.();
     } catch(error) {
       setFailed(true);
       setMessage(error instanceof Error?error.message:'保存失败，请重试');
@@ -58,19 +61,42 @@ export function AdbPreferenceEditor({kind,saved,disabled,sharedAlias,save}:Props
   };
 
   // The host's opaque iframe disallows native form submission.
-  return <div className="dc-adb-preference">
+  return <div className={onCancel?"dc-adb-preference dc-inline-alias-editor":"dc-adb-preference"}>
     <label htmlFor={id}>{alias?'设备别名':'低电量阈值（%）'}</label>
     <div className="dc-adb-preference-controls">
-      {alias?<Input {...inputProps} className="dc-input" type="text" maxLength={40} placeholder="例如：测试机"/>
+      {alias?<Input {...inputProps} className="dc-input" type="text" maxLength={40} autoFocus={Boolean(onCancel)}/>
         :<NumberInput {...inputProps} data-number-control="true" containerClassName="dc-adb-threshold"
           min={0} max={100} step={1} onValueChange={change}/>}
       <Button className="dc-button" disabled={disabled||busy||value.trim()===saved} onClick={()=>void submit()}>
         {busy?'保存中…':'保存'}
       </Button>
+      {onCancel?<Button variant="ghost" className="dc-button" disabled={busy} onClick={onCancel}>取消</Button>:null}
     </div>
     <p id={id+'-help'}>{alias
-      ?sharedAlias?'留空时使用 Toolkit 别名。':'留空可恢复原名。'
+      ?sharedAlias?`留空时使用 Toolkit 别名「${sharedAlias}」。`:'留空可恢复原名。'
       :'低于此值时标红，填 0 关闭提醒。'}</p>
     {message?<p className={failed?'dc-adb-save-error':''} role={failed?'alert':'status'}>{message}</p>:null}
   </div>;
+}
+
+export function AdbAliasRow({saved,disabled,sharedAlias,save}: Omit<Props,'kind'|'onCancel'|'onSaved'>) {
+  const [editing,setEditing]=useState(false);
+  const [notice,setNotice]=useState('');
+  const editRef=useRef<HTMLButtonElement>(null);
+  function closeEditor() {
+    setEditing(false);
+    requestAnimationFrame(()=>editRef.current?.focus());
+  }
+  return <>
+    {editing?<AdbPreferenceEditor kind="alias" saved={saved} disabled={disabled} sharedAlias={sharedAlias}
+      save={save} onCancel={closeEditor} onSaved={()=>{setNotice('设备别名已保存');closeEditor();}}/>
+    :<div className="dc-alias-row">
+      <span className="dc-alias-label">设备别名</span>
+      <span className="dc-alias-value">{saved||sharedAlias||'未设置'}</span>
+      {!saved&&sharedAlias?<small>Toolkit</small>:null}
+      <Button ref={editRef} variant="ghost" className="dc-button" disabled={disabled} aria-label="编辑设备别名"
+        onClick={()=>{setNotice('');setEditing(true);}}>编辑</Button>
+    </div>}
+    <span className="sr-only" role="status">{notice}</span>
+  </>;
 }

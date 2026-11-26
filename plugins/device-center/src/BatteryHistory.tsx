@@ -2,6 +2,8 @@ import {useEffect,useState} from 'react';
 import {Button,HelpPopover,Select} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {demoBatteryHistory,type BatteryReport} from './model';
+import {DeviceDetailDisclosure} from './AdbDetail';
+import {Icon} from './Icons';
 
 const options=[{value:'48',label:'48 小时'},{value:'168',label:'7 天'}];
 const sourceNames={system_profiler:'macOS 蓝牙',pmset:'macOS 配件电源',adb:'ADB'};
@@ -37,7 +39,7 @@ function BatteryChart({report}:{report:BatteryReport}){
  </>;
 }
 
-function HistoryContent({api,id}:{api:Api;id:string}){
+export function BatteryHistoryContent({api,id,embedded=false}:{api:Api;id:string;embedded?:boolean}){
  const [report,setReport]=useState<BatteryReport|null>(()=>api.preview?demoBatteryHistory(id):null);
  const [busy,setBusy]=useState(!api.preview);
  const [error,setError]=useState('');
@@ -56,6 +58,24 @@ function HistoryContent({api,id}:{api:Api;id:string}){
   catch(reason){setError(String(reason instanceof Error?reason.message:reason));}
   finally{setBusy(false);}
  }
+ if(embedded)return <>
+  <div className="dc-telemetry-bar">
+   <h4>电量走势</h4>
+   <Button variant="ghost" className="dc-button" disabled={api.preview||busy} onClick={()=>void request()}>
+    <Icon name="refresh"/>刷新记录
+   </Button>
+  </div>
+  {error||report?.error?<p role="alert" className="dc-warning">{error||report?.error}</p>:null}
+  {report?<BatteryChart report={report}/>:busy?<p role="status" className="dc-telemetry-status">正在读取电量记录…</p>:null}
+  {report?<DeviceDetailDisclosure label="记录设置" summary={`保留 ${report.hours===168?'7 天':'48 小时'}`}>
+   <div className="dc-telemetry-retention">
+    <span>保留时间</span>
+    <Select fitMenuToContent ariaLabel="电量日志保留时间" className="dc-history-select" triggerClassName="dc-button" options={options} value={String(report.hours)} disabled={api.preview||busy} onChange={value=>void request(Number(value))}/>
+   </div>
+   {report.hours===168?<p className="dc-telemetry-caution" role="status">切到 48 小时会清理更早的电量记录。</p>:null}
+   <p className="dc-telemetry-status">设置适用于所有设备。外设中心运行时记下电量变化，电量不变时每 15 分钟补记一次。中断时曲线断开。</p>
+  </DeviceDetailDisclosure>:null}
+ </>;
  return <>
   <div className="dc-history-tools">
    <span>全局保留</span>
@@ -72,6 +92,6 @@ export function BatteryHistory({api,id}:{api:Api;id:string}){
  const [expanded,setExpanded]=useState(false);
  return <details className="dc-battery-history" onToggle={event=>setExpanded(event.currentTarget.open)}>
   <summary>电量历史</summary>
-  {expanded?<HistoryContent api={api} id={id}/>:null}
+  {expanded?<BatteryHistoryContent api={api} id={id}/>:null}
  </details>;
 }

@@ -3,8 +3,7 @@ import {Button,DialogShell,EmptyState,HelpPopover,Input,Tabs} from '@flowhub/plu
 import type {Api} from './api';
 import {DeviceArt,Icon} from './Icons';
 import {AdbPreferenceEditor} from './AdbPreferenceEditor';
-import {AdbPerformance} from './AdbPerformance';
-import {AdbMirror} from './AdbMirror';
+import {AdbDeviceDetail, adbIdentifierLabel} from './AdbDetail';
 import {PhoneBridge} from './PhoneBridge';
 import {BatteryHistory} from './BatteryHistory';
 import {KeyboardMode} from './KeyboardMode';
@@ -144,12 +143,7 @@ export function App({api}:{api:Api}) {
   finally{openingSettings.current=false;setSettingsBusy(false);}
  }
  async function copy(){if(!detail)return;try{await navigator.clipboard.writeText(detail.adb?detail.adb.serial:[detail.name,detail.detail,detail.battery,detail.pixelResolution,detail.refreshRate].filter(Boolean).join(' · '));setCopyState('已复制');}catch{setCopyState('复制受限，可选中详情文字手动复制');}}
- const connections=detail?.adb?.connections??[];
- const fields=detail?(detail.adb?[
-  ...(connections.length?[]:[['序列号',detail.adb.serial],['连接状态',adbState(detail.adb.state)],['连接方式',adbTransport(detail.adb.transport)],['传输 ID',detail.adb.transportId||'未提供']]),
-  ['型号',detail.adb.model||'未提供'],['产品',detail.adb.product||'未提供'],
-  ...(detail.adb.sharedAlias?[['Toolkit 别名',detail.adb.sharedAlias]]:[])
- ]:detail.category==='display'?[['像素分辨率',detail.pixelResolution||'未提供'],['界面逻辑尺寸',detail.logicalResolution||'未提供'],['刷新率',detail.refreshRate||'未提供'],['屏幕类型',displayType(detail)]]:[['连接方式',categories.find(c=>c.id===detail.category)?.short||'未提供'],['系统描述',detail.detail||'未提供'],['厂商 ID',detail.vendor||'未提供'],['产品 ID',detail.productId||'未提供']]):[];
+ const fields=detail?(detail.category==='display'?[['像素分辨率',detail.pixelResolution||'未提供'],['界面逻辑尺寸',detail.logicalResolution||'未提供'],['刷新率',detail.refreshRate||'未提供'],['屏幕类型',displayType(detail)]]:[['连接方式',categories.find(c=>c.id===detail.category)?.short||'未提供'],['系统描述',detail.detail||'未提供'],['厂商 ID',detail.vendor||'未提供'],['产品 ID',detail.productId||'未提供']]):[];
  return <Tabs value={page} onValueChange={value=>{setPage(value as Page);setEventFilter(null);}} className="dc-app">
   <header className="dc-header"><div className="dc-brand"><Icon name="laptop"/><strong>外设中心</strong></div><Tabs.List className="dc-navigation" aria-label="外设中心工作区"><Tabs.Trigger value="devices">设备</Tabs.Trigger><Tabs.Trigger value="power">供电</Tabs.Trigger><Tabs.Trigger value="events">事件</Tabs.Trigger></Tabs.List><div className="dc-header-actions">{api.preview?<span className="dc-preview">示例数据</span>:null}{!(page==='devices'&&filter==='adb')?<Button className="dc-button dc-refresh" disabled={busy} aria-label="刷新设备" onClick={()=>reload.current(true)}><Icon className={busy?'is-spinning':''} name="refresh"/><span>刷新</span></Button>:null}</div></header>
   {(snapshot.error||stale&&snapshot.at>0)&&!(page==='devices'&&filter==='adb')?<div className="dc-warning" role={snapshot.error?'alert':'status'}>{snapshot.error?'读取失败：'+snapshot.error:'设备数据已过期'}{snapshot.at?'；以下为 '+time(snapshot.at)+' 的上次采集结果。':'。'}<Button className="dc-button" disabled={busy} onClick={()=>reload.current(true)}>重新读取</Button></div>:null}
@@ -177,8 +171,15 @@ export function App({api}:{api:Api}) {
    </Tabs.Panel>
   </div>
   <footer className="dc-footer"><span>{busy?'正在采集…':filter==='adb'&&page==='devices'?adbStale(snapshot.adb)?'上次更新 ':'更新于 ':stale?'上次更新 ':'更新于 '}{busy?'':time(page==='power'?snapshot.power.sampledAt:filter==='adb'?snapshot.adb?.at:snapshot.at)}</span><span>{page==='power'?'功率每 '+interval+' 秒 · 设备每 45 秒':page==='events'?'仅在本次运行保留':filter==='adb'?'ADB 每 10 秒 · 点击查看详情':'点击设备查看详情'}</span></footer>
-  <DialogShell open={open&&Boolean(detail)} onOpenChange={value=>{setOpen(value);if(!value&&!current)requestAnimationFrame(()=>inputRef.current?.focus());}} title="设备详情" className="dc-dialog" contentClassName="dc-dialog-content" footer={<><span className="dc-copy-status" role="status">{copyState}</span>{detail?.category==='display'?<Button className="dc-button dc-display-settings" disabled={api.preview||settingsBusy} title={api.preview?'只读预览不打开系统设置':'打开 macOS 显示器设置'} onClick={()=>void openDisplaySettings()}><Icon name="external"/>{settingsBusy?'正在打开…':'显示设置'}</Button>:null}<Button className="dc-button" onClick={()=>void copy()}><Icon name="copy"/>{detail?.adb?'复制序列号':'复制摘要'}</Button><Button variant="ghost" className="dc-button" onClick={()=>{setOpen(false);setPage('events');setEventFilter({name:detailName,ids:detailIds});}}>相关事件</Button></>}>
-   {detail?<><div className="dc-detail-hero"><DeviceArt device={detail} artwork={artwork} catalog={snapshot.catalog}/><div><h3>{detailName}</h3><p>{removed?'本次扫描未检测到':(detail.adb?adbStale(snapshot.adb):stale)?'上次采集结果':detail.adb?adbState(detail.adb.state):'已连接'}</p></div>{level!==null?<strong className={'dc-detail-battery '+(lowBattery?'low':'')} aria-label={lowBattery?`低电量 ${level}%`:undefined}>{level}<small>%</small></strong>:detail.adb?<small>电量未知</small>:detail.category==='display'?<strong className="dc-detail-spec">{displaySpec(detail)}</strong>:null}{open&&detail.adb?<AdbMirror key={'mirror:'+detail.id} api={api} id={detail.id} unauthorized={detail.adb.state==='unauthorized'}/>:null}</div>{removed?<p className="dc-warning" role="status">设备已离开当前连接列表，以下为上次信息。</p>:null}
+  <DialogShell open={open&&Boolean(detail)} onOpenChange={value=>{setOpen(value);if(!value&&!current)requestAnimationFrame(()=>inputRef.current?.focus());}} title={detail?.adb?detailName:"设备详情"} className={detail?.adb?"dc-dialog dc-dialog--phone":"dc-dialog"} contentClassName="dc-dialog-content" footer={<><span className="dc-copy-status" role="status">{copyState}</span>{detail?.category==='display'?<Button className="dc-button dc-display-settings" disabled={api.preview||settingsBusy} title={api.preview?'只读预览不打开系统设置':'打开 macOS 显示器设置'} onClick={()=>void openDisplaySettings()}><Icon name="external"/>{settingsBusy?'正在打开…':'显示设置'}</Button>:null}<Button className="dc-button" onClick={()=>void copy()}><Icon name="copy"/>{detail?.adb?'复制 '+adbIdentifierLabel(detail.adb):'复制摘要'}</Button><Button variant="ghost" className="dc-button" onClick={()=>{setOpen(false);setPage('events');setEventFilter({name:detailName,ids:detailIds});}}>相关事件</Button></>}>
+   {detail?.adb?open&&<AdbDeviceDetail key={selected?.id??detail.id} api={api} id={detail.id} adb={detail.adb}
+     artwork={<DeviceArt device={detail} artwork={artwork} catalog={snapshot.catalog}/>}
+     battery={level} lowBattery={lowBattery} historical={removed||adbStale(snapshot.adb)}
+     removed={removed} online={current?.adb?.state==='device'&&!adbStale(snapshot.adb)}
+     recentEvents={recentEvents} checkedAt={snapshot.adb?.at} scanError={snapshot.adb?.error}
+     alias={deviceAlias(detail,snapshot.adbPreferences)}
+     saveAlias={alias=>saveAdbPreference('adb_set_alias',{id:detail.id,alias})}
+   />:detail?<><div className="dc-detail-hero"><DeviceArt device={detail} artwork={artwork} catalog={snapshot.catalog}/><div><h3>{detailName}</h3><p>{removed?'本次扫描未检测到':stale?'上次采集结果':'已连接'}</p></div>{level!==null?<strong className={'dc-detail-battery '+(lowBattery?'low':'')} aria-label={lowBattery?`低电量 ${level}%`:undefined}>{level}<small>%</small></strong>:detail.category==='display'?<strong className="dc-detail-spec">{displaySpec(detail)}</strong>:null}</div>{removed?<p className="dc-warning" role="status">设备已离开当前连接列表，以下为上次信息。</p>:null}
     {detailProfile?.image?<div className="dc-device-reference">
      <span>参考图片 · {detailProfile.image.author}</span>
      <Button variant="ghost" className="dc-button" disabled={api.preview} onClick={()=>void openReference('photo')}>来源</Button>
@@ -199,28 +200,13 @@ export function App({api}:{api:Api}) {
      </dl>
     </section>:null}
     {referenceError?<p role="alert" className="dc-warning">{referenceError}</p>:null}
-    {connections.length?<section className="dc-adb-connections" aria-label="连接线路">
-     <h4>连接线路 <small>{connections.length}</small></h4>
-     <ul>{connections.map(connection=><li key={connection.serial}>
-      <div><strong>{adbConnectionLabel(connection,true)}</strong>
-       {connection.role?<small>{connection.role==='primary'?'主入口':'备用入口'}</small>:null}
-       {connection.identityVerified===false?<small>身份待核对</small>:null}
-      </div>
-      <span className="dc-adb-state" data-tone={removed||adbStale(snapshot.adb)?'stale':connection.state==='device'?'connected':'disconnected'}>
-       {removed||adbStale(snapshot.adb)?'上次 · ':''}{adbState(connection.state)}
-      </span>
-      <code>{connection.serial}</code>
-     </li>)}</ul>
-    </section>:null}
     <dl className="dc-detail-facts">{fields.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <section className="dc-recent-events" aria-label="最近连接事件">
      <h4>最近连接事件</h4>
      {recentEvents.length?<ul>{recentEvents.map((event,index)=><li key={event.at+'-'+index}><span>{eventLabel(event)}</span><time>{time(event.at)}</time></li>)}</ul>:<p>本次运行暂无连接变化</p>}
     </section>
-    {open&&detail.adb&&['device','offline'].includes(detail.adb.state)?<AdbPerformance key={'performance:'+detail.id} api={api} id={detail.id} online={current?.adb?.state==='device'&&!adbStale(snapshot.adb)}/>:null}
-    {open&&(detail.category==='bluetooth'||detail.adb)?<BatteryHistory key={'battery-history:'+detail.id} api={api} id={detail.id}/>:null}
-    {open&&detail.adb&&!api.preview?<AdbPreferenceEditor key={'adb-alias:'+detail.id} kind="alias" saved={deviceAlias(detail,snapshot.adbPreferences)} disabled={removed} sharedAlias={detail.adb.sharedAlias} save={alias=>saveAdbPreference('adb_set_alias',{id:detail.id,alias})}/>:null}
-    {detail.category==='display'?<><p className="dc-detail-note">点击“显示设置”，在 macOS 中选择屏幕并调整分辨率、刷新率、镜像／扩展和排列。</p>{settingsError?<p role="alert" className="dc-warning">{settingsError}</p>:null}</>:null}{detail.adb?.state==='unauthorized'?<p className="dc-warning" role="status">请在 Android 设备上确认调试授权，然后刷新。</p>:null}{detail.adb&&snapshot.adb?.error?<p role="alert" className="dc-warning">{snapshot.adb.error}</p>:null}{level===null&&detail.category==='bluetooth'?<p className="dc-detail-note">macOS 未提供当前电量。</p>:null}<p className="dc-detail-note">{(detail.adb?adbStale(snapshot.adb):stale)||removed?'上次采集于 ':'采集于 '}{time(detail.adb?snapshot.adb?.at:snapshot.at)} · 数据来自 {detail.adb?'本机 ADB':'macOS'}</p></>:null}
+    {open&&detail.category==='bluetooth'?<BatteryHistory key={'battery-history:'+detail.id} api={api} id={detail.id}/>:null}
+    {detail.category==='display'?<><p className="dc-detail-note">点击“显示设置”，在 macOS 中选择屏幕并调整分辨率、刷新率、镜像／扩展和排列。</p>{settingsError?<p role="alert" className="dc-warning">{settingsError}</p>:null}</>:null}{level===null&&detail.category==='bluetooth'?<p className="dc-detail-note">macOS 未提供当前电量。</p>:null}<p className="dc-detail-note">{stale||removed?'上次采集于 ':'采集于 '}{time(snapshot.at)} · 数据来自 macOS</p></>:null}
   </DialogShell>
  </Tabs>;
 }
