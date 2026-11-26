@@ -1,9 +1,9 @@
 import {useDeferredValue,useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,ConfigProvider,Descriptions,Modal,Switch,Table,Tabs,Tag,theme} from 'antd';
+import {Alert,ConfigProvider,Descriptions,Modal,Switch,Table,Tag,theme} from 'antd';
 import type {TableColumnsType,TableProps} from 'antd';
 import {StyleProvider} from '@ant-design/cssinjs';
 import {createCommonAntdTheme} from '@local/common-components/react/antd';
-import {Button,HelpPopover,Input} from '@flowhub/plugin-common/react';
+import {Button,HelpPopover,Input,Tabs} from '@flowhub/plugin-common/react';
 import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailControls,detailFrom,filterRanking,instanceStopReason,matchesProcess,newerSnapshot,rankingFrom,processKey,processName,updateDetail} from './model';
 import {AppMark,applicationIdentity,useApplications} from './applications';
 import {readGroupDetail} from './api';
@@ -406,7 +406,7 @@ export function App({api,context}:{api:Api;context:Context}) {
     <Table<GroupSummary> className="ranking-table" size="small" rowKey="id" columns={columns} dataSource={groups} onChange={changeSort} sortDirections={['descend','ascend','descend']} showSorterTooltip={{target:'sorter-icon'}} loading={!data&&!error} scroll={{x:534}} pagination={{pageSize:20,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} locale={{emptyText:query?'没有匹配的应用或进程':'暂无应用数据',triggerDesc:'点击降序',triggerAsc:'点击升序'}}/>
     <p className="muted text-xs mt-3">每 5 秒采样 · * 表示部分可读 · 系统归属记账与活跃足迹、RSS 分别统计</p>
 
-    <Modal title={detail?<div className="app-identity"><AppMark name={applicationIdentity(detail,applications).name} iconKey={detail.iconKey} application={detail.appPath?applications[detail.appPath]:undefined}/><span>{applicationIdentity(detail,applications).name} · 进程详情</span></div>:'进程详情'} open={!!detailId} onCancel={closeDetail} footer={<Button size="sm" className="compact-button" onClick={closeDetail}>关闭详情</Button>} width={1000} className="detail-modal" styles={{body:{height:'min(620px,calc(100dvh - 210px))',overflow:'auto'}}}>
+    <Modal title={detail?<div className="app-identity"><AppMark name={applicationIdentity(detail,applications).name} iconKey={detail.iconKey} application={detail.appPath?applications[detail.appPath]:undefined}/><span>{applicationIdentity(detail,applications).name} · 进程详情</span></div>:'进程详情'} open={!!detailId} onCancel={closeDetail} footer={<Button size="sm" className="compact-button" onClick={closeDetail}>关闭详情</Button>} width={1000} className="detail-modal process-detail-modal">
       {!detail&&detailId?<p className="muted">{error?'详情读取失败，请重试。':detailSelection.current.sample?'应用已退出。':'正在读取进程详情…'}</p>:null}
       {detail?<>
         <div className="detail-management flex flex-wrap items-center justify-between gap-2">
@@ -426,44 +426,58 @@ export function App({api,context}:{api:Api;context:Context}) {
           <div><dt>RSS</dt><dd className="numeric">{bytes(shownStats?.memory)}{shownStats?.incomplete?' *':''}</dd></div>
           <div><dt>CPU</dt><dd className="numeric">{detail.processes.length>0&&detail.processes.every(permissionLimited)?'—':cpu(shownStats?.cpu)}</dd></div>
         </dl>
-        <ResourceHistory key={detail.id} api={api} groupId={detail.id}/>
-        <details className="detail-accounting muted text-xs">
-          <summary>统计口径与归组</summary>
-          <p>系统归属记账（应用级参考） <strong className="numeric">{detailAccounting?.text}</strong>。{detailAccounting?.hint}{detail.systemAccounting?.shared?'此资源组由多条记录共享。':''}</p>
-          <div className="flex items-start gap-2"><span>归组依据 {groupingBasis}</span><HelpPopover label="归组依据与结束范围">
-            <p>服务登记、来源线索和关联应用用于识别。结束范围按确认框列出的独立实例核对。应用自身退出时，可能影响它管理的连接或子任务。</p>
-            {registeredServices.length?<p className="mt-2">服务登记 {registeredServices.map(service=>service.label===service.name?service.name:`${service.name}（${service.label}）`).join('、')}。</p>:null}
-          </HelpPopover></div>
-        </details>
-        {detailHint?<p className="muted text-xs mb-3">{detailHint}</p>:null}
-        {detail.processes.some(p=>!p.exited&&!p.moved&&(permissionLimited(p)||(p.memory==null&&p.footprint==null)))?<Alert type="warning" showIcon title="部分进程的资源指标暂不可读取，可能受系统保护或采集服务连接影响。结束权限另行判断，请查看各实例的操作说明。" className="mb-3"/>:null}
-        <Tabs activeKey={activeTab} onChange={key=>{setTab(key);if(key!=='processes')setSelectedInstance(undefined);}} items={[{key:'instances',label:`运行实例${detail.instances?.length?` (${detail.instances.length})`:''}`},{key:'processes',label:'进程'},...(controls.contextLabel?[{key:'pages',label:controls.contextLabel}]:[])]}/>
-        <div className="detail-stop flex justify-end mb-3">
-          <Button size="sm" variant="danger" className="compact-button" disabled={api.preview||busy||!!plan||!!quitPlan||!controls.canStop} title={controls.stopHint||undefined} onClick={()=>void prepare(detail,undefined,controls.stopIds)}>{controls.stopLabel}</Button>
-        </div>
-        {activeTab==='instances'?<>
-          <p className="muted text-xs mb-3">一次独立启动记为一个运行实例，可包含主进程和辅助进程。勾选后仅结束所选实例。受保护实例不参与全选。</p>
-          {checkedInstances.length?<div className="flex items-center gap-2 mb-3"><span className="muted text-xs">已勾选 {checkedInstances.length} 个实例</span><Button size="sm" className="compact-button" onClick={()=>setCheckedInstances([])}>清除选择</Button></div>:null}
-          <Table<Instance> size="small" rowKey="id" columns={instanceColumns} dataSource={detail.instances??[]} rowSelection={{selectedRowKeys:checkedInstances,preserveSelectedRowKeys:true,onChange:keys=>setCheckedInstances(keys.map(String)),getCheckboxProps:instance=>({disabled:!instance.canTerminate||busy||!!plan||!!quitPlan,'aria-label':`选择实例 PID ${instance.root.pid}`})}} pagination={{pageSize:8,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:800}} locale={{emptyText:'暂无运行实例'}}/>
-        </>:activeTab==='processes'?<>
-          {selectedInstance?<div className="flex items-center gap-2 mb-3"><Tag>当前实例：{activeInstance?`根进程 PID ${activeInstance.root.pid}`:'已退出'}</Tag><Button size="sm" className="compact-button" onClick={()=>{setTab('instances');setSelectedInstance(undefined);}}>选择其他实例</Button><Button size="sm" className="compact-button" onClick={()=>setSelectedInstance(undefined)}>查看全部进程</Button></div>:<p className="muted text-xs mb-3">显示全部运行实例的进程。可在顶部结束全部可操作实例，或在“运行实例”中勾选要处理的实例。</p>}
-          <div className="flex flex-wrap items-center gap-2 mb-3"><Input className="search-input" style={searchStyle} aria-label="搜索详情进程" placeholder="筛选进程名、PID、路径" value={processQuery} onChange={e=>setProcessQuery(e.target.value)}/><span className="muted text-xs">顺序固定，刷新只更新数值；新进程追加到末尾</span></div>
-          {contexts?<label className="flex items-center gap-2 mb-3 text-xs"><Switch aria-label="只看未关联进程" checked={unmappedOnly} onChange={setUnmappedOnly}/>只看未关联进程</label>:null}
-          <Table<Process> size="small" rowKey={p=>`${p.pid}:${p.started}`} dataSource={visibleProcesses} columns={processColumns} pagination={{pageSize:12,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:680}}/>
-          <p className="muted text-xs mt-3">点击进程名查看路径、父进程和来源。{controls.contextKind?'渲染进程可能承载多个页面，占用不能直接分摊到单个页面或对话。':''}</p>
-        </>:<>
-          <div className="flex flex-wrap items-center gap-2 mb-3"><Button size="sm" className="compact-button" disabled={linksBusy||!detail.appPath||!!plan} onClick={()=>void loadContexts()}>{linksBusy?'读取中…':contexts?'重新读取关联':isArc?'读取标签':'读取对话与子进程'}</Button>{isArc?<Button size="sm" className="compact-button" disabled={api.preview||linksBusy||!!plan} onClick={()=>void loadContexts(true)}>读取 Arc 任务管理器</Button>:null}<HelpPopover label={`${controls.contextLabel}统计范围`}>Arc 从原生任务管理器读取标题与 PID，需要 FlowHub 辅助功能权限；未匹配的隐私窗口、子框架和扩展不绑定到普通标签。Codex 只读近期对话索引，并按工作进程的 CODEX_THREAD_ID 关联；共享界面、GPU 和后台服务不计入对话子进程合计。映射五分钟失效，PID 身份变化不会沿用。</HelpPopover></div>
-          {contexts?.diagnostics&&contexts.diagnostics.state!=='ready'?<Alert type="warning" showIcon title={contexts.diagnostics.hint} className="mb-3" action={contexts.diagnostics.state==='permission-required'?<Button size="sm" className="compact-button" disabled={api.preview} onClick={()=>void api.invoke('accessibility_settings').catch(e=>setContextError(displayError(e)))}>打开辅助功能设置</Button>:undefined}/>:null}
-          {contexts?.diagnostics?.state==='ready'&&contexts.diagnostics.partial?<Alert type="info" showIcon title={`已读取 ${contexts.diagnostics.readTasks??0} 条当前可访问任务，受 Arc 筛选和滚动位置影响；需要时在任务管理器中滚动后重新读取。`} className="mb-3"/>:null}
-          {contexts?<>
-            <div className="flex flex-wrap items-center gap-2 mb-3"><Input className="search-input" style={searchStyle} aria-label="搜索页面与对话" placeholder="搜索标题、项目目录或 PID" value={contextQuery} onChange={e=>setContextQuery(e.target.value)}/><label className="flex items-center gap-2 text-xs"><Switch aria-label="只看已关联" checked={linkedOnly} onChange={setLinkedOnly}/>只看已关联</label></div>
-            <div className="flex flex-wrap items-center gap-2 mb-3 muted text-xs"><span>{linkedRows.filter(row=>row.liveProcesses.length).length} 项已关联 · {detail.processes.filter(p=>!p.exited&&!processLabels.has(processKey(p))).length} 个应用进程未关联</span><span>映射采集于 {new Date(contexts.diagnostics?.at??contexts.at).toLocaleTimeString()}</span><Button size="sm" className="compact-button" onClick={()=>{setUnmappedOnly(true);setTab('processes');}}>查看未关联进程</Button></div>
-            <Table<ContextRow> size="small" rowKey="id" columns={contextColumns} dataSource={visibleContexts} pagination={{pageSize:10,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:720}} locale={{emptyText:linkedOnly?'暂无已关联的工作进程':'暂无匹配的页面或对话'}}/>
-            <p className="muted text-xs mt-3">{contexts.hint}</p>
-            {contexts.diagnostics?.unreadable?<p className="warning text-xs mt-2">{contexts.diagnostics.unreadable} 个工作进程的标记不可读取，未强行分配给对话。</p>:null}
-            {contexts.diagnostics?.unmatchedTasks?<p className="muted text-xs mt-2">{contexts.diagnostics.unmatchedTasks} 条子框架、扩展、未匹配或已变化的任务未绑定到普通标签。</p>:null}
-          </>:<p className="muted text-xs">{isArc?'先读取标签，或读取任务管理器以关联标签进程。':'按需读取本机近期对话及其工作进程；共享服务占用单独保留。'}</p>}
-        </>}
+        <Tabs value={activeTab} className="process-detail-tabs" onValueChange={value=>{
+          setTab(value);
+          if(value!=='processes')setSelectedInstance(undefined);
+        }}>
+          <Tabs.List className="process-detail-tablist" aria-label="进程详情">
+            <Tabs.Trigger value="instances">运行实例{detail.instances?.length?` (${detail.instances.length})`:''}</Tabs.Trigger>
+            <Tabs.Trigger value="processes">进程</Tabs.Trigger>
+            {controls.contextLabel?<Tabs.Trigger value="pages">{controls.contextLabel}</Tabs.Trigger>:null}
+            <Tabs.Trigger value="trend">趋势</Tabs.Trigger>
+          </Tabs.List>
+          <Tabs.Panel value="trend" forceMount className="process-detail-panel">
+            <ResourceHistory key={detail.id} api={api} groupId={detail.id} active={activeTab==='trend'}/>
+          </Tabs.Panel>
+          {activeTab!=='trend'?<Tabs.Panel value={activeTab} className="process-detail-panel">
+            <details className="detail-accounting muted text-xs">
+              <summary>统计口径与归组</summary>
+              <p>系统归属记账（应用级参考） <strong className="numeric">{detailAccounting?.text}</strong>。{detailAccounting?.hint}{detail.systemAccounting?.shared?'此资源组由多条记录共享。':''}</p>
+              <div className="flex items-start gap-2"><span>归组依据 {groupingBasis}</span><HelpPopover label="归组依据与结束范围">
+                <p>服务登记、来源线索和关联应用用于识别。结束范围按确认框列出的独立实例核对。应用自身退出时，可能影响它管理的连接或子任务。</p>
+                {registeredServices.length?<p className="mt-2">服务登记 {registeredServices.map(service=>service.label===service.name?service.name:`${service.name}（${service.label}）`).join('、')}。</p>:null}
+              </HelpPopover></div>
+            </details>
+            {detailHint?<p className="muted text-xs mb-3">{detailHint}</p>:null}
+            {detail.processes.some(p=>!p.exited&&!p.moved&&(permissionLimited(p)||(p.memory==null&&p.footprint==null)))?<Alert type="warning" showIcon title="部分进程的资源指标暂不可读取，可能受系统保护或采集服务连接影响。结束权限另行判断，请查看各实例的操作说明。" className="mb-3"/>:null}
+            <div className="detail-stop flex justify-end mb-3">
+              <Button size="sm" variant="danger" className="compact-button" disabled={api.preview||busy||!!plan||!!quitPlan||!controls.canStop} title={controls.stopHint||undefined} onClick={()=>void prepare(detail,undefined,controls.stopIds)}>{controls.stopLabel}</Button>
+            </div>
+            {activeTab==='instances'?<>
+              <p className="muted text-xs mb-3">一次独立启动记为一个运行实例，可包含主进程和辅助进程。勾选后仅结束所选实例。受保护实例不参与全选。</p>
+              {checkedInstances.length?<div className="flex items-center gap-2 mb-3"><span className="muted text-xs">已勾选 {checkedInstances.length} 个实例</span><Button size="sm" className="compact-button" onClick={()=>setCheckedInstances([])}>清除选择</Button></div>:null}
+              <Table<Instance> size="small" rowKey="id" columns={instanceColumns} dataSource={detail.instances??[]} rowSelection={{selectedRowKeys:checkedInstances,preserveSelectedRowKeys:true,onChange:keys=>setCheckedInstances(keys.map(String)),getCheckboxProps:instance=>({disabled:!instance.canTerminate||busy||!!plan||!!quitPlan,'aria-label':`选择实例 PID ${instance.root.pid}`})}} pagination={{pageSize:8,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:800}} locale={{emptyText:'暂无运行实例'}}/>
+            </>:activeTab==='processes'?<>
+              {selectedInstance?<div className="flex items-center gap-2 mb-3"><Tag>当前实例：{activeInstance?`根进程 PID ${activeInstance.root.pid}`:'已退出'}</Tag><Button size="sm" className="compact-button" onClick={()=>{setTab('instances');setSelectedInstance(undefined);}}>选择其他实例</Button><Button size="sm" className="compact-button" onClick={()=>setSelectedInstance(undefined)}>查看全部进程</Button></div>:<p className="muted text-xs mb-3">显示全部运行实例的进程。可在顶部结束全部可操作实例，或在“运行实例”中勾选要处理的实例。</p>}
+              <div className="flex flex-wrap items-center gap-2 mb-3"><Input className="search-input" style={searchStyle} aria-label="搜索详情进程" placeholder="筛选进程名、PID、路径" value={processQuery} onChange={e=>setProcessQuery(e.target.value)}/><span className="muted text-xs">顺序固定，刷新只更新数值；新进程追加到末尾</span></div>
+              {contexts?<label className="flex items-center gap-2 mb-3 text-xs"><Switch aria-label="只看未关联进程" checked={unmappedOnly} onChange={setUnmappedOnly}/>只看未关联进程</label>:null}
+              <Table<Process> size="small" rowKey={p=>`${p.pid}:${p.started}`} dataSource={visibleProcesses} columns={processColumns} pagination={{pageSize:12,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:680}}/>
+              <p className="muted text-xs mt-3">点击进程名查看路径、父进程和来源。{controls.contextKind?'渲染进程可能承载多个页面，占用不能直接分摊到单个页面或对话。':''}</p>
+            </>:<>
+              <div className="flex flex-wrap items-center gap-2 mb-3"><Button size="sm" className="compact-button" disabled={linksBusy||!detail.appPath||!!plan} onClick={()=>void loadContexts()}>{linksBusy?'读取中…':contexts?'重新读取关联':isArc?'读取标签':'读取对话与子进程'}</Button>{isArc?<Button size="sm" className="compact-button" disabled={api.preview||linksBusy||!!plan} onClick={()=>void loadContexts(true)}>读取 Arc 任务管理器</Button>:null}<HelpPopover label={`${controls.contextLabel}统计范围`}>Arc 从原生任务管理器读取标题与 PID，需要 FlowHub 辅助功能权限；未匹配的隐私窗口、子框架和扩展不绑定到普通标签。Codex 只读近期对话索引，并按工作进程的 CODEX_THREAD_ID 关联；共享界面、GPU 和后台服务不计入对话子进程合计。映射五分钟失效，PID 身份变化不会沿用。</HelpPopover></div>
+              {contexts?.diagnostics&&contexts.diagnostics.state!=='ready'?<Alert type="warning" showIcon title={contexts.diagnostics.hint} className="mb-3" action={contexts.diagnostics.state==='permission-required'?<Button size="sm" className="compact-button" disabled={api.preview} onClick={()=>void api.invoke('accessibility_settings').catch(e=>setContextError(displayError(e)))}>打开辅助功能设置</Button>:undefined}/>:null}
+              {contexts?.diagnostics?.state==='ready'&&contexts.diagnostics.partial?<Alert type="info" showIcon title={`已读取 ${contexts.diagnostics.readTasks??0} 条当前可访问任务，受 Arc 筛选和滚动位置影响；需要时在任务管理器中滚动后重新读取。`} className="mb-3"/>:null}
+              {contexts?<>
+                <div className="flex flex-wrap items-center gap-2 mb-3"><Input className="search-input" style={searchStyle} aria-label="搜索页面与对话" placeholder="搜索标题、项目目录或 PID" value={contextQuery} onChange={e=>setContextQuery(e.target.value)}/><label className="flex items-center gap-2 text-xs"><Switch aria-label="只看已关联" checked={linkedOnly} onChange={setLinkedOnly}/>只看已关联</label></div>
+                <div className="flex flex-wrap items-center gap-2 mb-3 muted text-xs"><span>{linkedRows.filter(row=>row.liveProcesses.length).length} 项已关联 · {detail.processes.filter(p=>!p.exited&&!processLabels.has(processKey(p))).length} 个应用进程未关联</span><span>映射采集于 {new Date(contexts.diagnostics?.at??contexts.at).toLocaleTimeString()}</span><Button size="sm" className="compact-button" onClick={()=>{setUnmappedOnly(true);setTab('processes');}}>查看未关联进程</Button></div>
+                <Table<ContextRow> size="small" rowKey="id" columns={contextColumns} dataSource={visibleContexts} pagination={{pageSize:10,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:720}} locale={{emptyText:linkedOnly?'暂无已关联的工作进程':'暂无匹配的页面或对话'}}/>
+                <p className="muted text-xs mt-3">{contexts.hint}</p>
+                {contexts.diagnostics?.unreadable?<p className="warning text-xs mt-2">{contexts.diagnostics.unreadable} 个工作进程的标记不可读取，未强行分配给对话。</p>:null}
+                {contexts.diagnostics?.unmatchedTasks?<p className="muted text-xs mt-2">{contexts.diagnostics.unmatchedTasks} 条子框架、扩展、未匹配或已变化的任务未绑定到普通标签。</p>:null}
+              </>:<p className="muted text-xs">{isArc?'先读取标签，或读取任务管理器以关联标签进程。':'按需读取本机近期对话及其工作进程；共享服务占用单独保留。'}</p>}
+            </>}
+          </Tabs.Panel>:null}
+        </Tabs>
         {contextError?<Alert type="error" title={errorText(contextError)} description={contextError instanceof RequestError?<RequestDetails error={contextError}/>:undefined} className="mt-3"/>:null}
         {error?<Alert type="error" title={errorText(error)} description={error instanceof RequestError?<RequestDetails error={error}/>:undefined} className="mt-3"/>:null}
         {actionNotice?<Alert type="success" title={actionNotice} className="mt-3"/>:null}

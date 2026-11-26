@@ -390,7 +390,15 @@
     await wait(()=>doc(main).querySelector('input[aria-label="选择实例 PID 103"]'),'instance checkboxes missing');
     await wait(()=>doc(main).querySelector('.detail-modal').textContent.includes('会自动重启'),'verified service restart hint missing');
     const history=()=>doc(main).querySelector('.resource-history');
+    const processDialog=()=>doc(main).querySelector('.process-detail-modal');
+    const detailTab=value=>processDialog().querySelector(`.process-detail-tablist [data-tabs-value="${value}"]`);
+    const modalHeight=processDialog().offsetHeight;
+    assert(history().closest('[role=tabpanel]').hidden,'history is visible on the instances tab');
+    assert(!main.messages.some(message=>message.method==='resource_history'),'history was read before the trend tab opened');
+    detailTab('trend').click();
     await wait(()=>history()?.querySelector('.fh-history-chart svg'),'saved history did not load');
+    assert(Math.abs(processDialog().offsetHeight-modalHeight)<2,'switching to trend changed dialog height');
+    assert(!processDialog().querySelector('.detail-stop'),'process actions are visible on the trend tab');
     assert(history().querySelector('[role=tab][aria-selected=true]').textContent==='活跃足迹','default history metric changed');
     const historyTab=label=>[...history().querySelectorAll('[role=tab]')].find(tab=>tab.textContent===label);
     const historySvg=()=>history().querySelector('.fh-history-chart svg');
@@ -406,7 +414,13 @@
       await new Promise(done=>setTimeout(done,20));
       assert(history().querySelector('.resource-history-plot').scrollHeight<240,'history plot is unbounded');
       assert(doc(main).querySelectorAll('.resource-history').length===1,'duplicate history block');
-      const body=doc(main).querySelector('.detail-modal .ant-modal-body');assert(body.clientHeight>0&&body.scrollHeight>=body.clientHeight,'detail scroll region missing');
+      const panel=history().closest('[role=tabpanel]');assert(panel.clientHeight>0&&panel.scrollHeight>=panel.clientHeight,'detail scroll region missing');
+      const height=processDialog().offsetHeight;
+      detailTab('processes').click();
+      await wait(()=>history().closest('[role=tabpanel]').hidden,'history is visible on the processes tab');
+      assert(Math.abs(processDialog().offsetHeight-height)<2,'switching to processes changed dialog height');
+      detailTab('trend').click();
+      await wait(()=>!history().closest('[role=tabpanel]').hidden,'returning to trend did not show history');
     }
     main.element.style.width='380px';
     const retention=()=>history().querySelector('[aria-label="资源历史保留时间"]');
@@ -414,7 +428,10 @@
     [...history().querySelectorAll('[role=option]')].find(option=>option.textContent==='7 天').click();
     await wait(()=>retention().textContent.includes('7 天'),'retention save was not reflected');
     assert(main.messages.some(m=>m.method==='resource_history_settings'&&m.params.hours===168),'retention did not use persistent API');
-    checks.push('persisted CPU/footprint/RSS; chart keyboard cursor; fixed plot; light/dark 1024/600/380; retention save');
+    detailTab('trend').focus();
+    detailTab('trend').dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true,cancelable:true}));
+    await wait(()=>detailTab('instances').getAttribute('aria-selected')==='true','keyboard did not return to the instances tab');
+    checks.push('isolated trend tab; persisted CPU/footprint/RSS; chart keyboard cursor; fixed dialog in light/dark 1024/600/380; retention save');
     const rootCheckbox=doc(main).querySelector('input[aria-label="选择实例 PID 103"]');
     assert(rootCheckbox.disabled,'root instance must remain protected');
     assert(doc(main).body.textContent.includes('root 进程：当前授权仅用于采集，不支持结束。'),'root protection reason missing');
@@ -511,7 +528,9 @@
     doc(main).querySelector('button[aria-label="查看 PostgreSQL 14 进程"]').click();
     const postgresShortcut=()=>[...doc(main).querySelectorAll('.detail-modal button')].find(button=>button.textContent==='自启动 / 后台服务');
     await wait(postgresShortcut,'PostgreSQL service shortcut missing without privileged match');
-    await wait(()=>history()?.dataset.historyGroup==='postgres'&&retention()?.textContent.includes('7 天'),'reopened detail lost saved global retention');
+    await wait(()=>history()?.dataset.historyGroup==='postgres','reopened detail did not switch application');
+    detailTab('trend').click();
+    await wait(()=>retention()?.textContent.includes('7 天'),'reopened detail lost saved global retention');
     historyTab('CPU').click();await wait(()=>historySvg()?.getAttribute('aria-label')==='CPU历史曲线','second application chart missing');
     historySvg().dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}));
     await wait(()=>history().querySelector('output')?.textContent.includes('85.0%'),'application history was reused from the previous selection');

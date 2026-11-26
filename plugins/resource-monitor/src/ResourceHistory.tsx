@@ -6,29 +6,34 @@ import {historyModel,type ResourceMetric,type ResourceReport} from './history-mo
 const metrics:[ResourceMetric,string][]=[['cpu','CPU'],['footprint','活跃足迹'],['rss','RSS']];
 const retention=[{value:'48',label:'48 小时'},{value:'168',label:'7 天'}];
 
-export const ResourceHistory=memo(function ResourceHistory({api,groupId}:{api:Api;groupId:string}){
+export const ResourceHistory=memo(function ResourceHistory({api,groupId,active}:{api:Api;groupId:string;active:boolean}){
  const [stored,setStored]=useState<ResourceReport>();const report=stored?.groupId===groupId?stored:undefined;
  const [metric,setMetric]=useState<ResourceMetric>('footprint'),[error,setError]=useState(''),[busy,setBusy]=useState(false);
- const live=useRef(true),reading=useRef(false),saving=useRef(false),revision=useRef(0);
+ const live=useRef(true),saving=useRef(false),revision=useRef(0);
  const [reload,setReload]=useState(0);
  useEffect(()=>{
-  live.current=true;let disposed=false,timer:ReturnType<typeof setTimeout>;
+  live.current=true;
+  return()=>{live.current=false;};
+ },[]);
+ useEffect(()=>{
+  if(!active)return;
+  let disposed=false,reading=false,timer:ReturnType<typeof setTimeout>;
   async function read(){
    clearTimeout(timer);
-   if(!reading.current&&!saving.current&&!document.hidden){
-    reading.current=true;const version=revision.current;
+   if(!reading&&!saving.current&&!document.hidden){
+    reading=true;const version=revision.current;
     try{const next=await api.invoke<ResourceReport>('resource_history',{groupId});if(!disposed&&live.current&&version===revision.current){
      if(next.groupId!==groupId){setStored(undefined);throw Error('历史记录与当前应用不匹配，已停止显示');}
      setStored(next);setError('');
     }}catch(reason){if(!disposed&&live.current&&version===revision.current)setError(reason instanceof Error?reason.message:'无法读取资源历史');}
-    finally{reading.current=false;}
+    finally{reading=false;}
    }
    if(!disposed){clearTimeout(timer);timer=setTimeout(()=>void read(),15_000);}
   }
   const visible=()=>{if(!document.hidden)void read();};
   void read();document.addEventListener('visibilitychange',visible);
-  return()=>{disposed=true;live.current=false;clearTimeout(timer);document.removeEventListener('visibilitychange',visible);};
- },[api,groupId,reload]);
+  return()=>{disposed=true;clearTimeout(timer);document.removeEventListener('visibilitychange',visible);};
+ },[active,api,groupId,reload]);
  async function change(hours:number){
   if(api.preview||saving.current)return;saving.current=true;revision.current++;setBusy(true);setError('');
   try{const next=await api.invoke<ResourceReport>('resource_history_settings',{groupId,hours});if(live.current){
