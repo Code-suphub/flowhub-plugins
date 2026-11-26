@@ -3,6 +3,7 @@ import {App} from './App';
 import {createApi} from './api';
 import './styles.css';
 import './selection.css';
+import './phone-detail.css';
 const api=createApi(window);
 const root=createRoot(document.getElementById('root')!);
 root.render(<App api={api}/>);
