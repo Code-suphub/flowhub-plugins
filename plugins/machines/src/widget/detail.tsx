@@ -1,12 +1,17 @@
 import './detail-styles.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, DialogShell, Select } from '@flowhub/plugin-common/react';
+import { Button, DialogShell, Select, Tabs } from '@flowhub/plugin-common/react';
 import type { WidgetContext } from './types';
 import { TimeSeriesChart } from '../monitoring/TimeSeriesChart';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from '../monitoring/history-metrics';
 
 type HistoryResult = { unit?: string; data?: Array<[number, number | null]>; error?: string };
+
+const historyGroups = [
+  { value: 'system', label: '系统', metrics: ['cpu', 'memory', 'disk', 'load'] },
+  { value: 'network', label: '网络', metrics: ['rx', 'tx'] },
+] as const satisfies readonly { value: string; label: string; metrics: readonly HistoryMetric[] }[];
 
 function Chart({ metric, result, onZoom }: { metric: HistoryMetric; result?: HistoryResult; onZoom?: () => void }) {
   const valid = result?.data?.filter((item) => Number.isFinite(item[1])) ?? [];
@@ -44,7 +49,16 @@ function Detail({ context }: { context: WidgetContext }) {
   }, [context.preview, context.snapshot, range, row]);
   useEffect(() => { void load(); return () => { request.current++; }; }, [load]);
   const zoomResult = zoom ? results[zoom] : undefined;
-  return <><header><small>机器监控</small><h1>{name}</h1><p id="identity">{context.preview ? '浏览器预览 · 模拟数据' : row}</p></header><nav className="detail-tabs" aria-label="详情页面"><Button variant="ghost" aria-pressed="true">监控曲线</Button><Button variant="ghost" onClick={() => { location.href = `machines.html?widgetSettings=1&row=${encodeURIComponent(row)}${location.hash}`; }}>设置</Button></nav><main><div className="toolbar"><Button size="sm" onClick={() => void load()} disabled={loading}>{loading ? '读取中…' : '刷新'}</Button><label>时间范围<Select options={HISTORY_RANGES} value={range} onChange={setRange} ariaLabel="时间范围" /></label></div><div id="charts">{HISTORY_METRIC_KEYS.map((metric) => <Chart key={metric} metric={metric} result={results[metric]} onZoom={() => setZoom(metric)} />)}</div><p className="note">显示已保存的监控采样。未采集、FlowHub 未运行的时段保留空档。</p></main><DialogShell open={zoom !== null} onOpenChange={(open) => !open && setZoom(null)} title={zoom ? HISTORY_METRICS[zoom] : ''} contentClassName="zoom-content">{zoom && <Chart metric={zoom} result={zoomResult} />}</DialogShell></>;
+  return <><header><small>机器监控</small><h1>{name}</h1><p id="identity">{context.preview ? '浏览器预览 · 模拟数据' : row}</p></header><nav className="detail-tabs" aria-label="详情页面"><Button variant="ghost" aria-pressed="true">监控曲线</Button><Button variant="ghost" onClick={() => { location.href = `machines.html?widgetSettings=1&row=${encodeURIComponent(row)}${location.hash}`; }}>设置</Button></nav><main><div className="toolbar"><Button size="sm" onClick={() => void load()} disabled={loading}>{loading ? '读取中…' : '刷新'}</Button><label>时间范围<Select options={HISTORY_RANGES} value={range} onChange={setRange} ariaLabel="时间范围" /></label></div><Tabs defaultValue="system" className="history-detail-tabs">
+      <Tabs.List aria-label="监控指标" className="history-detail-tablist">
+        {historyGroups.map(({value, label}) => <Tabs.Trigger key={value} value={value}>{label}</Tabs.Trigger>)}
+      </Tabs.List>
+      {historyGroups.map(({value, metrics}) => <Tabs.Panel key={value} value={value}>
+        <div className="history-detail-charts">
+          {metrics.map(metric => <Chart key={metric} metric={metric} result={results[metric]} onZoom={() => setZoom(metric)} />)}
+        </div>
+      </Tabs.Panel>)}
+    </Tabs><p className="note">显示已保存的监控采样。未采集、FlowHub 未运行的时段保留空档。</p></main><DialogShell open={zoom !== null} onOpenChange={(open) => !open && setZoom(null)} title={zoom ? HISTORY_METRICS[zoom] : ''} contentClassName="zoom-content">{zoom && <Chart metric={zoom} result={zoomResult} />}</DialogShell></>;
 }
 
 const root = document.querySelector('#widget-root');
