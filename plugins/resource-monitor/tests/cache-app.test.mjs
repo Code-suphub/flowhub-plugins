@@ -127,8 +127,10 @@ test('authorization status has one in-flight query and a timeout preserves known
 async function startInstallation(view){
  const full=snapshot();full.groups[0].processes[0].uid=0;
  view.calls.find(call=>call.method==='ranking_snapshot').resolve(model.rankingFrom(full,'',false));await view.settle();
- view.calls.find(call=>call.method==='privileged_status').resolve({ok:true,status:'needsUpdate',message:'upgrade required'});await view.settle();
+ view.calls.find(call=>call.method==='privileged_status').resolve({ok:true,status:'needsUpdate',message:'upgrade required',vivoStartupSupported:true});await view.settle();
  view.nodes('Button').find(node=>node.props.children==='授权更新').props.onClick();
+ assert.doesNotMatch(view.confirmation.content,/vivo/i);
+ assert.match(view.confirmation.content,/管理员授权.*后台服务和受支持的自启动项/);
  const pending=view.confirmation.onOk();view.render();
  view.calls.find(call=>call.method==='privileged_enable').reject(Error('authentication wait timed out'));await pending;await view.settle();
 }
@@ -158,7 +160,7 @@ test('an unresolved installation exposes status verification and an explicit rev
  assert.equal(view.calls.filter(call=>call.method==='privileged_status').length,3,'status verification must not overlap');
  queries.at(-1).resolve({ok:true,status:'needsUpdate',message:'still needs update',checking:false});await view.settle();
  view.nodes('Button').find(node=>node.props.children==='重新授权安装').props.onClick();
- assert.ok(view.confirmation.content.includes('macOS'));assert.equal(view.calls.filter(call=>call.method==='privileged_enable').length,1,'retry must wait for the review confirmation');
+ assert.ok(view.confirmation.content.includes('管理员授权'));assert.equal(view.calls.filter(call=>call.method==='privileged_enable').length,1,'retry must wait for the review confirmation');
  const pending=view.confirmation.onOk();view.render();assert.equal(view.calls.filter(call=>call.method==='privileged_enable').length,2);
  view.calls.filter(call=>call.method==='privileged_enable').at(-1).reject(Error('fixture cancelled'));await pending;await view.settle();
 });

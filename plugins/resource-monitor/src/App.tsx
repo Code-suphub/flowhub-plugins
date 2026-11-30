@@ -186,9 +186,9 @@ export function App({api,context}:{api:Api;context:Context}) {
   function confirmPrivileged(action:'enable'|'disable'){
     Modal.confirm({
       zIndex:2000,
-      title:action==='enable'?'授权系统进程与后台服务控制？':'停用完整系统进程监控？',
-      content:action==='enable'?`macOS 将请求管理员授权安装或升级常驻进程服务。服务读取系统进程资源，允许已核验的 FlowHub 采集插件结束所选第三方 root 进程，并暂停或恢复你确认的第三方后台服务。暂停只影响当前登录或开机期间。${privilegedStatus?.vivoStartupSupported?'服务也可按你的确认配置 vivo 远控守护服务的自启动，保留正在运行的进程。':''}系统核心服务、FlowHub 及采集服务自身继续受保护。不执行任意管理员命令，也不读取或保存密码。升级应用或采集插件后可能需要重新授权。服务随系统启动，可随时在此停用并卸载。`:'macOS 将请求管理员认证，停止并卸载该系统服务。随后使用当前用户权限采集进程数据。已暂停的第三方服务不会自动恢复，请先在“后台服务”恢复，或重新登录、重启电脑。',
-      okText:action==='enable'?'继续并授权安装':'停用并卸载',cancelText:'取消',
+      title:action==='enable'?'授权系统监控服务？':'卸载系统监控服务？',
+      content:action==='enable'?'安装或更新需管理员授权。服务随系统启动，可读取系统进程资源、结束选定的第三方 root 进程，以及管理后台服务和受支持的自启动项。':'卸载需要管理员授权。之后仅采集当前用户可读取的数据。如需恢复已暂停的服务，请先在「后台服务」中恢复。',
+      okText:action==='enable'?'继续授权':'卸载',cancelText:'取消',
       onOk:()=>managePrivileged(action)
     });
   }
@@ -392,7 +392,7 @@ export function App({api,context}:{api:Api;context:Context}) {
       <div><span className="muted">已用交换空间</span><strong>{bytes(data?.system.swapUsed)}</strong></div>
     </div>
     {hasOtherUserProcesses?<Alert type={privilegedStatus?.status==='enabled'?'success':'warning'} showIcon className="mb-3" title={privilegedStatus?.message??'正在检查系统进程采集服务…'} action={<div className="flex gap-2">{canEnable&&!privilegedFailure?<Button size="sm" className="compact-button" disabled={api.preview||privilegedBusy||!!privilegedStatus?.checking||!!privilegedStatus?.stale} onClick={()=>confirmPrivileged('enable')}>{privilegedBusy?'处理中…':privilegedStatus?.status==='needsUpdate'?'授权更新':privilegedStatus?.status==='unreachable'?'授权修复':'管理员授权安装'}</Button>:null}{helperInstalled?<Button size="sm" className="compact-button" disabled={api.preview||privilegedBusy||!!privilegedFailure} onClick={()=>confirmPrivileged('disable')}>停用并卸载</Button>:null}</div>}/>:null}
-    {privilegedFailure?<Alert type="warning" showIcon className="mb-3" title={privilegedFailure.action==='enable'?'安装或升级结果尚未确认':'卸载结果尚未确认'} description={<><p>{errorText(privilegedFailure.error)}</p><p>正在核实实际状态，确认完成后会自动移除此提示。若 macOS 认证窗口仍打开，请先完成或取消认证。</p>{privilegedFailure.error instanceof RequestError?<RequestDetails error={privilegedFailure.error}/>:null}</>} action={<div className="flex flex-wrap gap-2"><Button size="sm" disabled={privilegedBusy||privilegedChecking} onClick={()=>void privilegedCheck.current()}>{privilegedChecking?'核实中…':'核实状态'}</Button>{canRetryPrivilege?<Button size="sm" disabled={api.preview||privilegedBusy||privilegedChecking} onClick={()=>confirmPrivileged(privilegedFailure.action)}>{privilegedFailure.action==='enable'?'重新授权安装':'重试卸载'}</Button>:null}</div>}/>:null}
+    {privilegedFailure?<Alert type="warning" showIcon className="mb-3" title={privilegedFailure.action==='enable'?'安装或升级结果尚未确认':'卸载结果尚未确认'} description={<><p>{errorText(privilegedFailure.error)}</p><p>若认证窗口仍打开，请先完成或取消认证。</p>{privilegedFailure.error instanceof RequestError?<RequestDetails error={privilegedFailure.error}/>:null}</>} action={<div className="flex flex-wrap gap-2"><Button size="sm" disabled={privilegedBusy||privilegedChecking} onClick={()=>void privilegedCheck.current()}>{privilegedChecking?'核实中…':'核实状态'}</Button>{canRetryPrivilege?<Button size="sm" disabled={api.preview||privilegedBusy||privilegedChecking} onClick={()=>confirmPrivileged(privilegedFailure.action)}>{privilegedFailure.action==='enable'?'重新授权安装':'重试卸载'}</Button>:null}</div>}/>:null}
     {privilegedWarning?<div className="warning text-xs mb-3"><p role="status">{privilegedWarning instanceof Error?'授权状态暂未更新，稍后会自动重试。':''}{errorText(privilegedWarning)}</p><RequestDetails error={privilegedWarning}/></div>:null}
     {api.preview?<Alert type="info" showIcon title="只读模拟数据，结束与应用跳转已禁用。" className="mb-3"/>:null}
     {error?<Alert type="error" showIcon title={errorText(error)} description={error instanceof RequestError?<RequestDetails error={error}/>:undefined} className="mb-3"/>:null}
@@ -436,7 +436,7 @@ export function App({api,context}:{api:Api;context:Context}) {
           </HelpPopover></div>
         </details>
         {detailHint?<p className="muted text-xs mb-3">{detailHint}</p>:null}
-        {detail.processes.some(p=>!p.exited&&!p.moved&&(permissionLimited(p)||(p.memory==null&&p.footprint==null)))?<Alert type="warning" showIcon title="部分进程的资源指标暂不可读取，可能受系统保护或采集服务连接影响。结束权限另行判断，请查看各实例的操作说明。" className="mb-3"/>:null}
+        {detail.processes.some(p=>!p.exited&&!p.moved&&(permissionLimited(p)||(p.memory==null&&p.footprint==null)))?<Alert type="warning" showIcon title="部分进程指标无法读取。请查看对应进程的状态。" className="mb-3"/>:null}
         <Tabs activeKey={activeTab} onChange={key=>{setTab(key);if(key!=='processes')setSelectedInstance(undefined);}} items={[{key:'instances',label:`运行实例${detail.instances?.length?` (${detail.instances.length})`:''}`},{key:'processes',label:'进程'},...(controls.contextLabel?[{key:'pages',label:controls.contextLabel}]:[])]}/>
         <div className="detail-stop flex justify-end mb-3">
           <Button size="sm" variant="danger" className="compact-button" disabled={api.preview||busy||!!plan||!!quitPlan||!controls.canStop} title={controls.stopHint||undefined} onClick={()=>void prepare(detail,undefined,controls.stopIds)}>{controls.stopLabel}</Button>
@@ -447,7 +447,7 @@ export function App({api,context}:{api:Api;context:Context}) {
           <Table<Instance> size="small" rowKey="id" columns={instanceColumns} dataSource={detail.instances??[]} rowSelection={{selectedRowKeys:checkedInstances,preserveSelectedRowKeys:true,onChange:keys=>setCheckedInstances(keys.map(String)),getCheckboxProps:instance=>({disabled:!instance.canTerminate||busy||!!plan||!!quitPlan,'aria-label':`选择实例 PID ${instance.root.pid}`})}} pagination={{pageSize:8,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:800}} locale={{emptyText:'暂无运行实例'}}/>
         </>:activeTab==='processes'?<>
           {selectedInstance?<div className="flex items-center gap-2 mb-3"><Tag>当前实例：{activeInstance?`根进程 PID ${activeInstance.root.pid}`:'已退出'}</Tag><Button size="sm" className="compact-button" onClick={()=>{setTab('instances');setSelectedInstance(undefined);}}>选择其他实例</Button><Button size="sm" className="compact-button" onClick={()=>setSelectedInstance(undefined)}>查看全部进程</Button></div>:<p className="muted text-xs mb-3">显示全部运行实例的进程。可在顶部结束全部可操作实例，或在“运行实例”中勾选要处理的实例。</p>}
-          <div className="flex flex-wrap items-center gap-2 mb-3"><Input className="search-input" style={searchStyle} aria-label="搜索详情进程" placeholder="筛选进程名、PID、路径" value={processQuery} onChange={e=>setProcessQuery(e.target.value)}/><span className="muted text-xs">顺序固定，刷新只更新数值；新进程追加到末尾</span></div>
+          <div className="flex flex-wrap items-center gap-2 mb-3"><Input className="search-input" style={searchStyle} aria-label="搜索详情进程" placeholder="筛选进程名、PID、路径" value={processQuery} onChange={e=>setProcessQuery(e.target.value)}/></div>
           {contexts?<label className="flex items-center gap-2 mb-3 text-xs"><Switch aria-label="只看未关联进程" checked={unmappedOnly} onChange={setUnmappedOnly}/>只看未关联进程</label>:null}
           <Table<Process> size="small" rowKey={p=>`${p.pid}:${p.started}`} dataSource={visibleProcesses} columns={processColumns} pagination={{pageSize:12,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:680}}/>
           <p className="muted text-xs mt-3">点击进程名查看路径、父进程和来源。{controls.contextKind?'渲染进程可能承载多个页面，占用不能直接分摊到单个页面或对话。':''}</p>
@@ -501,18 +501,15 @@ export function App({api,context}:{api:Api;context:Context}) {
     </Modal>
 
     <Modal title={quitPlan?`退出 ${applicationIdentity({name:quitPlan.name,appPath:quitPlan.appPath},applications).name}${quitPlan.root?` · PID ${quitPlan.root.pid}`:''}？`:'退出此实例？'} open={!!quitPlan} onCancel={()=>{if(!busy)setQuitPlan(undefined);}} onOk={()=>void executeQuit()} okText={remaining>0?'确认退出此实例':'确认已过期'} cancelText="取消" confirmLoading={busy} okButtonProps={{danger:true,disabled:api.preview||remaining<=0}} cancelButtonProps={{disabled:busy}} closable={!busy} mask={{closable:!busy}} keyboard={!busy} zIndex={1300}>
-      <p className="mb-3">向主应用发送正常退出请求。应用可能提示保存未保存内容，需要你在应用中处理。</p>
-      <p className="mb-3">本次仅请求退出所选实例的界面主进程：{quitPlan?.targets.map(target=>`PID ${target.pid}`).join('、')}。</p>
-      <p className="muted text-xs mb-3">应用自身可能关闭其管理的窗口、SSH 或脚本；监控不会额外结束仅有来源关联的独立任务。</p>
-      <p className="muted text-xs">确认剩余 {remaining} 秒 · 执行前重新核对主应用身份</p>
+      <p className="mb-3">应用可能提示保存内容，也可能关闭其管理的连接或任务。</p>
+      <p className="muted text-xs">主进程 {quitPlan?.targets.map(target=>`PID ${target.pid}`).join('、')} · 剩余 {remaining} 秒</p>
     </Modal>
 
     <Modal title={plan?.scope?.kind==='instances'?`结束这 ${plan.scope.instances?.length} 个运行实例？`:plan?.scope?.kind==='instance'?(force?'强制结束此运行实例？':'结束此运行实例？'):(force?'强制结束此进程？':'结束此进程？')} open={!!plan} onCancel={()=>{if(!busy)setPlan(undefined);}} onOk={()=>void execute()} okText={remaining>0?force?'确认强制结束':'确认结束':'确认已过期'} cancelText="取消" confirmLoading={busy} okButtonProps={{danger:true,disabled:api.preview||remaining<=0}} cancelButtonProps={{disabled:busy}} closable={!busy} mask={{closable:!busy}} keyboard={!busy} zIndex={1300}>
-      {plan?.scope?.kind==='instance'?<p className="mb-3"><strong>{plan.scope.name} · 根进程 PID {plan.scope.root?.pid}</strong><br/>本次操作仅包含下面列出的此实例进程。</p>:plan?.scope?.kind==='instances'?<p className="mb-3"><strong>{plan.scope.name} · {plan.scope.instances?.length} 个运行实例</strong><br/>实例根进程：{plan.scope.instances?.map(i=>`PID ${i.root.pid}`).join('、')}。仅结束确认列表中的实例，不包含受保护实例，也不包含随后新启动的实例。</p>:null}
-      <Alert type="warning" showIcon title={force?'立即终止进程，未保存内容和正在执行的任务可能丢失。':'发送退出信号，可能中断任务或影响同一进程内的多个页面。'} className="mb-3"/>
-      <p className="muted text-xs mb-3">结束 shell 或终端会话仍可能使其连接、子任务随之退出。</p>
-      <label className="flex items-center gap-2 mb-3"><Switch aria-label="强制结束" checked={force} onChange={setForce} disabled={busy}/>强制结束<span className="muted text-xs">无响应时使用；不删除文件</span></label>
-      <p className="muted text-xs mb-3">{plan?.targets.length??0} 个进程 · 确认剩余 {remaining} 秒 · 执行前重新核对身份</p>
+      {plan?.scope?.kind==='instance'?<p className="mb-3"><strong>{plan.scope.name} · 根进程 PID {plan.scope.root?.pid}</strong></p>:plan?.scope?.kind==='instances'?<p className="mb-3"><strong>{plan.scope.name} · {plan.scope.instances?.length} 个运行实例</strong><br/>根进程 {plan.scope.instances?.map(i=>`PID ${i.root.pid}`).join('、')}</p>:null}
+      <Alert type="warning" showIcon title={force?'立即终止进程，未保存内容可能丢失。':'结束下列进程可能关闭关联页面、连接或任务。'} className="mb-3"/>
+      <label className="flex items-center gap-2 mb-3"><Switch aria-label="强制结束" checked={force} onChange={setForce} disabled={busy}/>强制结束<span className="muted text-xs">无响应时使用</span></label>
+      <p className="muted text-xs mb-3">{plan?.targets.length??0} 个进程 · 剩余 {remaining} 秒</p>
       <div className="confirm-targets">{plan?.targets.map(p=><div key={`${p.pid}:${p.started}`} className="confirm-target"><strong>{processName(p)}</strong><span className="muted text-xs">PID {p.pid} · 足迹 {bytes(p.footprint)} · RSS {bytes(p.memory)}</span><span className="path muted text-xs">{p.executable}</span></div>)}</div>
     </Modal>
     {servicesOpen?<BackgroundServices api={api} data={background.data} error={background.error} scope={servicesScope} onClose={()=>setServicesOpen(false)} onRefresh={background.refresh} withOperation={background.withOperation} onChanged={()=>void refresh(true)} onAuthorize={()=>{setServicesOpen(false);confirmPrivileged('enable');}}/>:null}

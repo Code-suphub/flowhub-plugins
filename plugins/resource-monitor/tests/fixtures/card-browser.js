@@ -451,10 +451,10 @@
     [...doc(main).querySelectorAll('button')].find(button=>button.textContent==='后台服务').click();
     await wait(()=>doc(main).querySelector('.background-service-record'),'background service drawer missing');
     const serviceDrawer=()=>doc(main).querySelector('.background-service-drawer');
-    assert(serviceDrawer().textContent.includes('当前会话')&&serviceDrawer().textContent.includes('永久自启'),'service pause scope is not explained');
     const serviceAction=label=>[...(serviceDrawer()?.querySelectorAll('button')??[])].find(button=>button.textContent===label);
     serviceAction('刷新').click();await wait(()=>main.serviceReading,'background refresh did not start');
     serviceAction('停止后台服务').click();await wait(()=>doc(main).body.textContent.includes('停止这个后台服务？'),'service stop review missing');
+    assert(doc(main).body.textContent.includes('暂停仅限当前会话，自启动设置保留。'),'stop review omitted the effect on startup policy');
     assert(!main.messages.some(message=>message.method==='service_confirm'),'opening service review executed an action');
     let serviceConfirm=[...doc(main).querySelectorAll('.ant-modal-footer button')].find(button=>button.textContent.replace(/\s/g,'')==='确认停止服务');
     await wait(()=>serviceConfirm&&!serviceConfirm.disabled,'service confirmation remained disabled');serviceConfirm.click();
@@ -484,7 +484,7 @@
     assert(!main.messages.slice(startupStart).some(message=>message.method==='startup_set'),'opening startup confirmation changed policy');
     startupConfirm('确认关闭').click();
     await wait(()=>startupAction('恢复自启动')&&!startupAction('恢复自启动').disabled,'disabled startup did not expose restore');
-    assert(startupRow('MySQL').textContent.includes('结束实例后仍可能被重新拉起')&&!main.messages.slice(startupStart).some(message=>message.method==='startup_stop'),'policy change stopped the running service or omitted the restart warning');
+    assert(startupRow('MySQL').textContent.includes('可能自动重启')&&!main.messages.slice(startupStart).some(message=>message.method==='startup_stop'),'policy change stopped the running service or omitted the restart warning');
     startupAction('停止后台服务').click();
     await wait(()=>startupConfirm('确认停止'),'separate MySQL stop confirmation missing');
     assert(!main.messages.slice(startupStart).some(message=>message.method==='startup_stop'),'opening the confirmation stopped the service');
@@ -524,7 +524,7 @@
     postgresShortcut().click();
     await wait(()=>startupRow(postgresStartup.name),'scoped PostgreSQL startup row missing');
     assert(startupDrawer().querySelectorAll('article').length===1,'PostgreSQL shortcut exposed an unrelated service');
-    assert(startupDrawer().textContent.includes('PID 63742')&&startupDrawer().textContent.includes('KeepAlive'),'live PostgreSQL PID or restart warning missing');
+    assert(startupDrawer().textContent.includes('PID 63742')&&startupDrawer().textContent.includes('结束进程后会自动重启'),'live PostgreSQL PID or restart warning missing');
     const postgresStart=main.messages.length;
     startupAction('关闭自启动').click();
     await wait(()=>startupConfirm('确认关闭'),'PostgreSQL policy confirmation missing');
