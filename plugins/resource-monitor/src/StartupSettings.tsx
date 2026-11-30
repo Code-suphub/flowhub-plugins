@@ -51,10 +51,10 @@ export function StartupSettings({api,scope,rootAccess,onAuthorize,onStopped,onCl
       const target={id:row.id,revision,confirmed:true};
       if(action==='stop'){
         await api.invoke('startup_stop',target);
-        if(alive.current){setNotice({text:`${row.name} 后台服务已停止，自启动仍保持关闭。`,warning:false});onStopped();}
+        if(alive.current){setNotice({text:`${row.name} 后台服务已停止。`,warning:false});onStopped();}
       }else{
         const result=await api.invoke<{enabled:boolean;processChanged:boolean}>('startup_set',{...target,enabled});
-        if(alive.current)setNotice({text:result.processChanged?'自启动设置已更新，操作期间原服务进程发生变化，请核实运行状态。':result.enabled?'已恢复自启动。':'已关闭自启动，当前服务可继续运行。',warning:result.processChanged});
+        if(alive.current)setNotice({text:result.processChanged?'自启动已更新，服务进程有变化，请核实运行状态。':result.enabled?'已恢复自启动。':'已关闭自启动。',warning:result.processChanged});
       }
     }catch(reason){failure=displayError(reason);}
     finally{
@@ -76,8 +76,7 @@ export function StartupSettings({api,scope,rootAccess,onAuthorize,onStopped,onCl
   const stopping=selected?.action==='stop';
   const inactive=api.preview||loading||busy||!!selected;
   return <Drawer open title="自启动" width={540} zIndex={1400} onClose={()=>{if(!busy&&!selected)onClose();}} closable={!busy&&!selected} maskClosable={!busy&&!selected} keyboard={!busy&&!selected} className="startup-drawer">
-    <div className="flex items-center justify-between gap-2 mb-3">
-      <p className="muted text-xs">更改自启动只影响后续加载，当前进程可继续运行。</p>
+    <div className="flex justify-end mb-3">
       <Button size="sm" disabled={loading||busy||!!selected} onClick={()=>void refresh()}>{loading?'读取中…':'刷新'}</Button>
     </div>
     {error?<Alert type="warning" showIcon className="mb-3" title={errorText(error)} description={error instanceof RequestError?<RequestDetails error={error}/>:undefined}/>:null}
@@ -91,9 +90,8 @@ export function StartupSettings({api,scope,rootAccess,onAuthorize,onStopped,onCl
         {row.pid?<Tag>PID {row.pid}</Tag>:null}
       </div>
       <p className="muted text-xs mt-1">{row.system?'vivo 办公套件 · 系统服务（root）':row.blockedReason?'vivo 办公套件 · macOS 登录窗口':sources[row.kind]} · {row.id}</p>
-      {canShowStop||row.keepAlive?<Alert className="mt-2" type="warning" showIcon
-        title={row.keepAlive?'服务启用了 KeepAlive，结束实例后会被重新拉起。':'服务仍在当前会话中，结束实例后仍可能被重新拉起。'}
-        description={canShowStop?(row.stopRevision?'要完全停止这条服务，请选择「停止后台服务」。':'暂无法核验停止条件，请刷新后再试。'):'要停止这条服务，请先关闭自启动，再选择「停止后台服务」。'}/>:null}
+      {row.keepAlive||canShowStop?<p className="muted text-xs mt-2">{row.keepAlive?'结束进程后会自动重启。':'服务仍在运行，可能自动重启。'}{database&&!canShowStop?'关闭自启动后可停止服务。':''}</p>:null}
+      {canShowStop&&!row.stopRevision?<p className="warning text-xs mt-2">暂无法核验停止条件，请刷新。</p>:null}
       <div className="flex flex-wrap items-center justify-end gap-2 mt-2">
         {row.blockedReason?<span className="muted text-xs">{row.blockedReason}</span>
           :row.kind==='onedrive'?<Button size="sm" disabled={inactive} onClick={()=>void openSettings()}>前往登录项设置</Button>
@@ -105,7 +103,7 @@ export function StartupSettings({api,scope,rootAccess,onAuthorize,onStopped,onCl
     </article>;})}</div>
     {!rows.length?<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={loading?'正在读取自启动设置…':error?'暂无法读取自启动设置':'没有找到可核验的自启动登记'}/>:null}
     <Modal open={!!selected} title={stopping?`停止 ${selected?.row.name} 后台服务？`:`${restoring?'恢复':'关闭'} ${selected?.row.name??''} 自启动？`} zIndex={1600} onCancel={()=>{if(!busy)setSelected(undefined);}} onOk={()=>void change()} okText={stopping?'确认停止':restoring?'确认恢复':'确认关闭'} cancelText="取消" confirmLoading={busy} closable={!busy} mask={{closable:!busy}} keyboard={!busy} okButtonProps={{disabled:api.preview||loading||selected?.row.system===true&&rootAccess!=='ready',danger:stopping}} cancelButtonProps={{disabled:busy}}>
-      <p className="mb-2">{stopping?'从当前登录会话卸载这条服务。现有数据库连接会断开，自启动保持关闭。':restoring?'允许系统后续按原配置加载这条服务，当前不会立即启动。':'禁止系统后续加载这条服务，当前进程和连接可继续运行。'}</p>
+      <p className="mb-2">{stopping?'会断开当前数据库连接。':restoring?'允许后续加载，当前不会立即启动。':'当前进程和连接可继续运行。'}</p>
       <p className="muted text-xs">{selected?.row.id} · {selected?.row.system?'系统（root）':'当前用户'}</p>
     </Modal>
   </Drawer>;

@@ -78,7 +78,7 @@ export function FinderExtensions({api,appPath,onClose,onChanged}:{
     closable={!busy&&!selected} mask={{closable:!busy&&!selected}} keyboard={!busy&&!selected} className="finder-extensions-drawer">
     <div className="flex items-center justify-between gap-2 mb-3">
       <div className="flex items-center gap-2"><span className="muted text-xs">当前用户 · Finder Sync</span>
-        <HelpPopover label="访达扩展和自启动的区别">访达扩展有独立开关，应用退出后也可能运行。停用会关闭所选扩展的访达菜单、图标或状态标记。</HelpPopover>
+        <HelpPopover label="访达扩展运行方式">应用退出后，访达仍可加载扩展。</HelpPopover>
       </div>
       <Button size="sm" disabled={loading||busy||!!selected} onClick={()=>void refresh()}>{loading?'读取中…':'刷新'}</Button>
     </div>
@@ -107,7 +107,7 @@ export function FinderExtensions({api,appPath,onClose,onChanged}:{
       okText={selected?.enabled?'确认启用':'确认关闭'} cancelText="取消" confirmLoading={busy}
       closable={!busy} keyboard={!busy} mask={{closable:!busy}} cancelButtonProps={{disabled:busy}}
       okButtonProps={{danger:!selected?.enabled,disabled:api.preview||loading}}>
-      <p>{selected?.enabled?'允许 macOS 后续加载此访达扩展。':'关闭此扩展在访达中的功能，并请求其当前运行实例退出。'}</p>
+      <p>{selected?.enabled?'macOS 将按需加载。':'访达中由此扩展提供的功能将停用，运行中的实例会收到退出请求。'}</p>
       <p className="path muted text-xs mt-2">{selected?.row.id}</p>
     </Modal>
   </Drawer>;
