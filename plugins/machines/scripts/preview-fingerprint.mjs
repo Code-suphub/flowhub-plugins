@@ -141,6 +141,9 @@ const EXPRESSION = `(async () => {
   const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const trigger = scope?.querySelector('.fh-select__trigger, .fh-combobox__toggle');
   if (trigger) { trigger.click(); await frame(); }
+  // The fingerprint records the menu without a keyboard focus ring.
+  const active = document.activeElement;
+  if (active?.matches('.fh-select__menu:focus-visible')) active.blur();
   const selectors = scope?.classList.contains('fh-combobox') ? ${JSON.stringify(COMBOBOX_SELECTORS)} : ${JSON.stringify(SELECTORS)};
   for (const selector of selectors) {
     const element = scope?.matches(selector) ? scope : scope?.querySelector(selector);
@@ -152,7 +155,7 @@ const EXPRESSION = `(async () => {
     trigger.click(); await frame();
   }
   if (!document.querySelector('#widget-root > *, #root > *')) throw Error('Widget 未渲染，不能用空页面通过检查');
-  if (location.pathname.includes('detail') && document.querySelectorAll('#charts svg').length !== 6) throw Error('详情曲线未加载');
+  if (location.pathname.includes('detail') && document.querySelectorAll('[role="tabpanel"] .chart-card .fh-time-series svg').length !== 4) throw Error('系统曲线未加载');
   if (!location.pathname.includes('card') && !trigger) throw Error('Widget 缺少 React 下拉');
   if (document.documentElement.scrollWidth > innerWidth + 1) throw Error('Widget 页面横向溢出');
   stable.remove();
@@ -237,9 +240,21 @@ const INTERACTIONS = `(async () => {
     await waitFor(() => calls.length === 12, '目标更新应重新读取历史');
     calls.slice(6).forEach((call,index) => index === 0 ? call.reject(Error('mock failed')) : call.resolve({data:[[1,22],[2,23]],unit:'%'}));
     await waitFor(() => document.querySelector('[role="alert"]')?.textContent.includes('mock failed'), '错误必须可见，不能丢弃其它成功曲线');
-    check(document.querySelectorAll('#charts svg').length === 5, '成功指标仍应显示');
+    const tab = value => document.querySelector('[data-tabs-value="' + value + '"]');
+    const panel = () => document.querySelector('[role="tabpanel"]');
+    const charts = () => panel()?.querySelectorAll('.chart-card .fh-time-series svg').length;
+    check(charts() === 3, '其他系统指标仍应显示');
     calls.slice(0,6).forEach(call=>call.resolve({data:[[1,99]],unit:'%'})); await tick();
-    check(!document.querySelector('#charts')?.textContent.includes('99.00'), '过期请求不得覆盖当前结果');
+    check(!panel()?.textContent.includes('99.00'), '过期请求不得覆盖当前系统指标');
+    tab('system').focus();
+    tab('system').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true, cancelable:true}));
+    await waitFor(() => tab('network').getAttribute('aria-selected') === 'true' && charts() === 2, '方向键应切换到两项网络曲线');
+    check(document.activeElement === tab('network'), '焦点应跟随页签');
+    check(!panel()?.textContent.includes('99.00'), '过期请求不得覆盖当前网络指标');
+    check(document.documentElement.scrollWidth <= innerWidth + 1, '网络页签不能横向溢出');
+    tab('system').click();
+    await waitFor(() => charts() === 3, '切回系统页签应保留已读取的曲线');
+    check(calls.length === 12, '切换页签无需重新查询历史');
     const chart = document.querySelectorAll('.chart-card .fh-time-series svg')[0];
     const bounds = chart.getBoundingClientRect();
     chart.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: bounds.left + bounds.width * .5, clientY: bounds.top + bounds.height * .5 })); await tick();
