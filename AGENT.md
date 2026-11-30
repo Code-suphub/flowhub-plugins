@@ -36,7 +36,7 @@ npm run build
 ## CLI 与正式安装版验收
 
 - 先检查当前 checkout 的命令和宿主能力，优先用项目 CLI／测试完成可覆盖的验证，再补正常安装版的原生冒烟。使用方法和覆盖范围见 [CLI 验收流程](docs/cli-verification.md)。
-- 严格区分三类入口：旧宿主 `flowhub-cli.mjs` 只提供旧 HTTP 目录和诊断；可选 `flowhub-ui-test.mjs` 只驱动隔离测试构建；`toolkit desktop`／Computer Use 才读取与操作正常安装版的原生窗口。不得假定测试驱动已合入当前宿主分支或能连接普通安装版。
+- 支持插件管理协议的安装版可用 `flowhub-cli.mjs plugin` 维护已登记的本地插件。构建、替换与回退见 [插件替换与留档](docs/cli-verification.md#替换与留档)。可选的 `flowhub-ui-test.mjs` 用于隔离测试构建，正常安装版的原生窗口用 `toolkit desktop` 或 Computer Use 验证。
 - 浏览器夹具、后端 RPC 和 `synthetic-dom` 分别说明验证层级；DOM click／fill／key 不证明真实鼠标命中、硬件键盘、IME、原生 Tab、系统焦点、多屏或热插拔。测试构建导入包不算插件市场安装成功。
 - 桌面 CLI 使用环境已有后端，先读指南、读取新窗口／AX／截图、写前预演，再检查前台与遮挡；不在规则中固化 PID、窗口 ID 或坐标。CLI 原生输入仍可能占用桌面，用户或其他会话打断时，该轮标记受干扰，不争抢焦点。
 - 操作后核对业务结果和必要的持久化／进程副作用，不用退出码或差分 `confirmed` 代替验收。超时或 `suspected_noop` 时先读回，不能自动重放安装、保存、提交或文本输入。
