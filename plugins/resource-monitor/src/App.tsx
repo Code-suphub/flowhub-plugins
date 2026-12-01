@@ -3,7 +3,7 @@ import {Alert,ConfigProvider,Descriptions,Modal,Switch,Table,Tabs,Tag,theme} fro
 import type {TableColumnsType,TableProps} from 'antd';
 import {StyleProvider} from '@ant-design/cssinjs';
 import {createCommonAntdTheme} from '@local/common-components/react/antd';
-import {Button,HelpPopover,Input,Select} from '@flowhub/plugin-common/react';
+import {Button,Input,Select} from '@flowhub/plugin-common/react';
 import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailControls,detailFrom,filterProcesses,filterRanking,instanceStopReason,matchesProcess,newerSnapshot,rankingFrom,processKey,processName,sortProcesses,updateDetail} from './model';
 import {AppMark,applicationIdentity,useApplications} from './applications';
 import {readGroupDetail} from './api';
@@ -540,7 +540,7 @@ export function App({api,context}:{api:Api;context:Context}) {
     <Select className="process-filter-select" aria-label="进程快捷筛选"
       options={processFilters.map(option=>({...option,disabled:option.value==='unmapped'&&!contexts}))}
       value={processFilter} onChange={value=>setProcessFilter(value as ProcessFilter)}/>
-    {processFilter==='high'?<HelpPopover label="高占用筛选口径">足迹或 RSS 至少 512 MiB，或 CPU 至少占单核 25%。</HelpPopover>:null}
+    {processFilter==='high'?<InfoPopover label="高占用筛选口径" zIndex={1500}>足迹或 RSS 至少 512 MiB，或 CPU 至少占单核 25%。</InfoPopover>:null}
     <Button size="sm" variant="ghost" className="compact-button lock-process-order" aria-pressed={!!lockedProcessKeys}
       onClick={()=>setLockedProcessKeys(lockedProcessKeys?undefined:orderedProcesses.map(processKey))}>锁定顺序</Button>
   </div>:activeTab==='instances'&&checkedInstances.length?<div className="flex items-center gap-2">
@@ -562,10 +562,15 @@ export function App({api,context}:{api:Api;context:Context}) {
           </Button>
           <Button size="sm" className="compact-button" disabled={api.preview||linksBusy||!!plan}
             onClick={()=>void loadContexts(true)}>读取 Arc 任务管理器</Button>
-          <HelpPopover label="标签页统计范围">
-            Arc 从原生任务管理器读取标题与 PID，需要 FlowHub 辅助功能权限。未匹配的隐私窗口、子框架和扩展不绑定到普通标签。映射五分钟失效，PID 身份变化不会沿用。
-            {contexts?.hint?<span className="block mt-2">{contexts.hint}</span>:null}
-          </HelpPopover>
+          <div className="ml-auto">
+            <InfoPopover label="标签页统计范围" zIndex={1500}>
+              <div className="resource-help-list">
+                <div><strong>数据来源</strong> 从 Arc 原生任务管理器读取标题与 PID，需要 FlowHub 辅助功能权限。</div>
+                <div><strong>范围限制</strong> 未匹配的隐私窗口、子框架和扩展不绑定到普通标签；映射五分钟失效，PID 变化不沿用。</div>
+                {contexts?.hint?<div><strong>补充说明</strong> {contexts.hint}</div>:null}
+              </div>
+            </InfoPopover>
+          </div>
         </div>
         {contexts?.diagnostics&&contexts.diagnostics.state!=='ready'?<Alert type="warning" showIcon title={contexts.diagnostics.hint}
           className="detail-toolbar" action={contexts.diagnostics.state==='permission-required'
@@ -685,18 +690,20 @@ export function App({api,context}:{api:Api;context:Context}) {
         </header>
         <div className={`detail-overview${trendCollapsed?' detail-overview--collapsed':''}`}>
           <div className="detail-summary">
-            <div className="detail-summary-tools flex flex-wrap items-center justify-between">
-              <div className="flex items-center muted text-xs">
-                <HelpPopover className="detail-accounting-help" label="口径与归组">
-                  <span className="block">系统归属记账（应用级参考） <strong className="numeric">{detailAccounting?.text}</strong>。{detailAccounting?.hint}{detail.systemAccounting?.shared?'此资源组由多条记录共享。':''}</span>
-                  <span className="block mt-2">归组依据 {groupingBasis}</span>
-                  <span className="block mt-2">活跃足迹按当前分组进程统计。正常退出使用应用自身的退出流程，可能提示保存。结束范围以确认框列出的实例为准。</span>
-                  {registeredServices.length?<span className="block mt-2">服务登记 {registeredServices.map(service=>service.label===service.name?service.name:`${service.name}（${service.label}）`).join('、')}。</span>:null}
-                </HelpPopover>
-                <span aria-hidden="true">口径与归组</span>
+            <div className="detail-summary-tools flex flex-wrap items-center justify-between gap-2">
+              <span className="muted text-xs">{selectedInstance?'当前实例':'资源概览'}</span>
+              <div className="flex items-center gap-1 ml-auto">
+                <Button size="sm" variant="ghost" className="compact-button trend-toggle" aria-expanded={!trendCollapsed}
+                  aria-controls="process-detail-trend" onClick={toggleTrend}>{trendCollapsed?'展开趋势图':'收起趋势图'}</Button>
+                <InfoPopover label="口径与归组" zIndex={1500}>
+                  <div className="resource-help-list">
+                    <div><strong>系统归属记账</strong> <span className="numeric font-medium text-[var(--fh-text)]">{detailAccounting?.text}</span>。{detailAccounting?.hint}{detail.systemAccounting?.shared?'此资源组由多条记录共享。':''}</div>
+                    <div><strong>归组依据</strong> {groupingBasis}</div>
+                    <div><strong>统计与退出</strong> 活跃足迹按当前分组进程统计。正常退出走应用自身流程（可能提示保存）；结束范围以确认框为准。</div>
+                    {registeredServices.length?<div><strong>服务登记</strong> {registeredServices.map(service=>service.label===service.name?service.name:`${service.name}（${service.label}）`).join('、')}</div>:null}
+                  </div>
+                </InfoPopover>
               </div>
-              <Button size="sm" variant="ghost" className="compact-button trend-toggle" aria-expanded={!trendCollapsed}
-                aria-controls="process-detail-trend" onClick={toggleTrend}>{trendCollapsed?'展开趋势图':'收起趋势图'}</Button>
             </div>
             <dl className="detail-metrics" aria-label={selectedInstance?'实例资源用量':'应用资源用量'}>
               <div><dt>{selectedInstance?'实例活跃足迹':'活跃进程足迹'}</dt><dd className="numeric">{bytes(shownStats?.footprint)}{shownStats?.footprintIncomplete?' *':''}</dd></div>

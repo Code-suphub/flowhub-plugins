@@ -110,7 +110,6 @@
   .detail-overview--collapsed {grid-template-columns:minmax(0,1fr)}
   .detail-summary {display:flex;flex-direction:column;min-width:0;padding:2px 10px 6px;background:var(--fh-surface-soft);border-radius:8px}
   .detail-summary-tools {row-gap:2px}
-  .detail-accounting-help .fh-help__trigger {width:20px}
   .detail-summary .trend-toggle {font-weight:500;color:var(--fh-muted)}
   .detail-metrics {display:grid;grid-template-columns:1fr 1fr;align-content:center;gap:4px 10px;flex:1;margin:0}
   .detail-metrics>div:first-child {grid-column:1/-1}
@@ -293,6 +292,7 @@
 
 @layer utilities {
   .resource-help-panel {max-width:min(340px,calc(100vw - 24px));padding:10px 12px;font-size:12px;line-height:1.5;color:var(--fh-muted)}
+  .resource-help-popover {position:fixed;z-index:1600;border-radius:10px;border:1px solid var(--fh-border);background:var(--fh-surface);box-shadow:0 6px 20px rgba(0,0,0,.16)}
   .resource-drawer-toolbar .drawer-search,.drawer-filter .fh-select__trigger {min-height:32px}
   .resource-drawer-toolbar .compact-button,.monitor-toolbar .compact-button {
     min-height:32px;padding-inline:8px;letter-spacing:0;white-space:nowrap

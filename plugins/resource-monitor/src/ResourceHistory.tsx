@@ -1,5 +1,6 @@
 import {memo,useEffect,useMemo,useRef,useState} from 'react';
-import {Button,EmptyState,HelpPopover,HistoryChart,Select,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
+import {Button,EmptyState,HistoryChart,Select,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
+import {InfoPopover} from './InfoPopover';
 import type {Api} from './types';
 import {bytes} from './model';
 import {historyModel,type ResourceMetric,type ResourceReport} from './history-model';
@@ -42,9 +43,20 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId}:{api:Ap
  return <section className="resource-history" aria-label="资源历史" data-history-group={groupId}>
   <Tabs value={metric} onValueChange={value=>setMetric(value as ResourceMetric)}>
   <div className="resource-history-toolbar">
-   <div className="flex items-center gap-1"><strong className="text-xs">历史曲线</strong><HelpPopover label="资源历史说明">后台运行期间，每分钟保存一次各应用的 CPU、活跃足迹和 RSS，页面关闭后继续记录。保留时间对所有应用生效；缩短时会清理过期记录。CPU 按单核 100% 计算，可超过 100%；这是采样时的读数，不是分钟均值。应用退出、重启或采样失败保留断点，未取得的指标不填零。只保存匿名应用标识、指标和时间。</HelpPopover></div>
+   <strong className="text-xs">历史曲线</strong>
    {report?<TabsList aria-label="资源历史指标" className="flex gap-1">{metrics.map(([key,label])=><TabsTrigger key={key} value={key} className="resource-history-tab">{label}</TabsTrigger>)}</TabsList>:null}
-   <div className="resource-history-retention flex items-center gap-2"><span className="muted text-xs">保留</span><Select ariaLabel="资源历史保留时间" options={retention} value={String(report?.hours??48)} disabled={!report||busy||api.preview} onChange={hours=>void change(Number(hours))}/></div>
+   <div className="resource-history-retention flex items-center gap-1.5">
+    <span className="muted text-xs">保留</span>
+    <Select ariaLabel="资源历史保留时间" options={retention} value={String(report?.hours??48)} disabled={!report||busy||api.preview} onChange={hours=>void change(Number(hours))}/>
+    <InfoPopover label="资源历史说明" zIndex={1500}>
+     <div className="resource-help-list">
+      <div><strong>采样频率</strong> 后台每分钟保存各应用的 CPU、活跃足迹和 RSS，关闭页面后继续记录。</div>
+      <div><strong>保留策略</strong> 对所有应用生效，缩短时会清理过期记录。</div>
+      <div><strong>CPU 口径</strong> 按单核 100% 计（可超 100%），为采样瞬时读数而非分钟均值。</div>
+      <div><strong>断点与隐私</strong> 退出、重启或采样失败保留断点、不填零；仅保存匿名标识、指标和时间。</div>
+     </div>
+    </InfoPopover>
+   </div>
   </div>
   {report?.hours===168?<p className="muted text-xs">改回 48 小时会清理更早记录。</p>:null}
   {error||report?.error?<div className="flex items-center gap-2 mb-2"><p role="alert" className="danger text-xs">{error||report?.error}</p><Button size="sm" variant="ghost" disabled={busy} onClick={()=>setReload(value=>value+1)}>重新读取</Button></div>:null}
