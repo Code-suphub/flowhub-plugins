@@ -6,7 +6,7 @@ import {build} from 'esbuild';
 const hookKey=Symbol.for('flowhub.cache-app.hooks');
 const result=await build({entryPoints:[new URL('../src/App.tsx',import.meta.url).pathname],bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'controlled-app',setup(build){
  build.onResolve({filter:/^react(?:\/jsx-runtime)?$|^antd$|^@ant-design\/cssinjs$|^@local\/common-components\/react\/antd$|^@flowhub\/plugin-common\/react$|^\.\/applications$|^\.\/ResourceHistory$/},args=>({path:args.path,namespace:'controlled-app'}));
- build.onLoad({filter:/.*/,namespace:'controlled-app'},({path})=>({contents:path==='react'?`const hooks=()=>globalThis[Symbol.for('flowhub.cache-app.hooks')];${['useState','useRef','useEffect','useMemo','useDeferredValue'].map(name=>`export const ${name}=(...args)=>hooks().${name}(...args);`).join('')}`:
+ build.onLoad({filter:/.*/,namespace:'controlled-app'},({path})=>({contents:path==='react'?`const hooks=()=>globalThis[Symbol.for('flowhub.cache-app.hooks')];${['useState','useRef','useEffect','useMemo','useDeferredValue','useId'].map(name=>`export const ${name}=(...args)=>hooks().${name}(...args);`).join('')}`:
  path==='react/jsx-runtime'?`export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment='Fragment';`:
  path==='./ResourceHistory'?`export const ResourceHistory='ResourceHistory';`:
  path==='./applications'?`export const AppMark='AppMark';const empty={};export const useApplications=()=>empty;export const applicationIdentity=g=>({name:g.presentation?.name||g.name,description:g.source||'',originName:g.origin?.name||'',sourceText:''});export const sourceNames=s=>s.map(x=>x.name).join('、');`:
@@ -28,7 +28,8 @@ function fixture(t){
    useRef(initial){return records[cursor++]??(records[cursor-1]={current:initial});},
    useEffect(effect,deps){const index=cursor++,old=records[index],changed=!old||deps.some((dep,i)=>!Object.is(dep,old.deps[i]));const record=records[index]={...old,effect,deps};if(changed)pending.push(record);},
    useMemo(make,deps){const index=cursor++,old=records[index];if(!old||deps.some((dep,i)=>!Object.is(dep,old.deps[i])))records[index]={deps,value:make()};return records[index].value;},
-   useDeferredValue(value){return value;}
+   useDeferredValue(value){return value;},
+   useId(){return `fixture-${cursor++}`;}
  };
  globalThis[hookKey]=runtime;
  const api={preview:false,widget:false,invoke(method,params={}){return new Promise((resolve,reject)=>calls.push({method,params,resolve,reject}));}};
@@ -268,4 +269,18 @@ test('an unresolved installation exposes status verification and an explicit rev
  assert.ok(view.confirmation.content.includes('管理员授权'));assert.equal(view.calls.filter(call=>call.method==='privileged_enable').length,1,'retry must wait for the review confirmation');
  const pending=view.confirmation.onOk();view.render();assert.equal(view.calls.filter(call=>call.method==='privileged_enable').length,2);
  view.calls.filter(call=>call.method==='privileged_enable').at(-1).reject(Error('fixture cancelled'));await pending;await view.settle();
+});
+
+test('ranking summary shows four host metrics and safe fallbacks when fields are unavailable',async t=>{
+ const view=fixture(t);
+ const values=()=>view.nodes('div').find(node=>node.props.className==='system-strip').props.children
+   .map(item=>item.props.children[1].props.children).map(value=>Array.isArray(value)?value.join(''):value);
+ assert.deepEqual(values(),['—','— / —','—','—']);
+ const full={...snapshot(),system:{cpuUsage:0,usedMemory:0,totalMemory:32*1024**3,pressure:'warning',swapUsed:0}};
+ view.calls.find(call=>call.method==='ranking_snapshot').resolve(model.rankingFrom(full,'',false));await view.settle();
+ assert.deepEqual(values(),['0.0%','0 MiB / 32.00 GiB','偏高','0 MiB']);
+ view.nodes('Button').find(node=>node.props.children==='刷新').props.onClick();view.render();
+ view.calls.at(-1).resolve(model.rankingFrom({...snapshot(3),system:{cpuUsage:null,usedMemory:4*1024**3,pressure:null}},'',false));await view.settle();
+ assert.deepEqual(values(),['—','4.00 GiB / —','—','—']);
+ assert.equal(view.nodes('HelpPopover').find(node=>node.props.label==='统计口径与监控范围').props.children.includes('* 表示部分可读'),true);
 });
