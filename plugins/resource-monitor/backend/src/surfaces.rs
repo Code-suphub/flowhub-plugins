@@ -9,7 +9,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
-    collections::HashMap,
+    collections::{BTreeSet, HashMap},
     io::Read,
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -252,33 +252,53 @@ fn codex_database() -> Option<PathBuf> {
     candidates.pop().map(|(_, path)| path)
 }
 
-fn codex_titles(path: &Path) -> Result<Vec<(String, String, String)>, String> {
-    let connection = Connection::open_with_flags(
-        path,
-        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-    )
-    .map_err(|_| "无法只读打开 Codex 对话索引")?;
-    connection
-        .busy_timeout(Duration::from_millis(500))
-        .map_err(|_| "索引忙，请稍后重试")?;
-    let mut statement=connection.prepare("SELECT id, substr(title,1,200), substr(cwd,1,512) FROM threads WHERE archived=0 AND has_user_event=1 ORDER BY updated_at DESC LIMIT 100").map_err(|_|"当前 Codex 索引版本不支持标题读取")?;
-    let rows = statement
-        .query_map([], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
-            ))
-        })
-        .map_err(|_| "读取对话标题失败")?;
-    rows.collect::<Result<Vec<_>, _>>()
-        .map_err(|_| "读取对话标题失败".into())
+const CODEX_PAGE_SIZE: usize = 12;
+
+#[derive(Default)]
+struct CodexQuery {
+    scope: CodexScope,
+    offset: i64,
+    search: String,
 }
 
-fn codex_linked_titles(
-    path: &Path,
-    ids: &[String],
-) -> Result<HashMap<String, (String, String, bool)>, String> {
+#[derive(Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+enum CodexScope {
+    #[default]
+    Desktop,
+    Local,
+    Archived,
+    Workers,
+    Owners,
+}
+
+impl CodexQuery {
+    fn from_params(params: &Value) -> Self {
+        Self {
+            scope: match params["scope"].as_str() {
+                Some("local") => CodexScope::Local,
+                Some("archived") => CodexScope::Archived,
+                Some("workers") => CodexScope::Workers,
+                Some("owners") => CodexScope::Owners,
+                _ => CodexScope::Desktop,
+            },
+            offset: params["offset"].as_i64().unwrap_or_default().max(0),
+            search: params["search"].as_str().unwrap_or_default().trim().chars().take(200).collect(),
+        }
+    }
+}
+
+struct CodexIndex {
+    connection: Connection,
+    title_column: &'static str,
+    desktop_filter: &'static str,
+    conversation_filter: &'static str,
+    independent_filter: &'static str,
+    sort_column: &'static str,
+}
+
+impl CodexIndex {
+    fn open(path: &Path) -> Result<Self, String> {
     let connection = Connection::open_with_flags(
         path,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -287,26 +307,85 @@ fn codex_linked_titles(
     connection
         .busy_timeout(Duration::from_millis(500))
         .map_err(|_| "索引忙，请稍后重试")?;
-    let mut statement = connection
-        .prepare("SELECT substr(title,1,200), substr(cwd,1,512), archived FROM threads WHERE id=?1")
-        .map_err(|_| "Codex 索引版本不支持工作进程标题查询")?;
-    let mut result = HashMap::new();
-    for id in ids.iter().take(100) {
-        let row = statement
-            .query_row([id], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, i32>(2)? != 0,
-                ))
-            })
-            .optional()
-            .map_err(|_| "读取工作进程的对话标题失败")?;
-        if let Some(row) = row {
-            result.insert(id.clone(), row);
-        }
+        let columns: std::collections::HashSet<String> = connection
+            .prepare("SELECT name FROM pragma_table_info('threads')")
+            .and_then(|mut stmt| stmt.query_map([], |row| row.get(0))?.collect())
+            .map_err(|_| "无法读取 Codex 索引结构")?;
+        let has_source = columns.contains("source");
+        let title_column = if columns.contains("name") {
+            "coalesce(nullif(trim(name), ''), title, '')"
+        } else {
+            "coalesce(title, '')"
+        };
+        let desktop_filter = if has_source { "source = 'vscode'" } else { "1" };
+        let conversation_filter = if has_source && columns.contains("thread_source") {
+            "(thread_source = 'user' OR (thread_source = 'agent_created_thread' AND has_user_event = 1) OR (thread_source IS NULL AND (source = 'vscode' OR has_user_event = 1)))"
+        } else if has_source {
+            "(source = 'vscode' OR has_user_event = 1)"
+        } else {
+            "has_user_event = 1"
+        };
+        let independent_filter = if columns.contains("attached_thread_parent_id") {
+            "attached_thread_parent_id IS NULL"
+        } else {
+            "1"
+        };
+        let sort_column = if columns.contains("recency_at_ms") && columns.contains("updated_at_ms") {
+            "coalesce(recency_at_ms, updated_at_ms, updated_at * 1000)"
+        } else {
+            "updated_at"
+        };
+        Ok(Self { connection, title_column, desktop_filter, conversation_filter, independent_filter, sort_column })
     }
-    Ok(result)
+
+    fn page(&self, query: &CodexQuery) -> Result<Vec<CodexThread>, String> {
+        if matches!(query.scope, CodexScope::Workers | CodexScope::Owners) {
+            return Ok(vec![]);
+        }
+        let desktop = if query.scope == CodexScope::Local { "1" } else { self.desktop_filter };
+        let title = self.title_column;
+        let sql = format!(
+            "SELECT id, substr({title},1,200), substr(cwd,1,512), archived FROM threads
+             WHERE archived=?1 AND {desktop} AND {} AND {}
+             AND (?2='' OR instr(lower({title}),lower(?2))>0 OR instr(lower(cwd),lower(?2))>0)
+             ORDER BY {} DESC, id DESC LIMIT ?3 OFFSET ?4",
+            self.conversation_filter, self.independent_filter, self.sort_column,
+        );
+        let mut statement = self.connection.prepare(&sql)
+            .map_err(|_| "当前 Codex 索引版本不支持对话列表")?;
+        let rows = statement.query_map(
+            rusqlite::params![query.scope == CodexScope::Archived, query.search, CODEX_PAGE_SIZE as i64 + 1, query.offset],
+            CodexThread::read,
+        ).map_err(|_| "读取 Codex 对话列表失败")?;
+        rows.collect::<Result<_, _>>().map_err(|_| "读取 Codex 对话列表失败".into())
+    }
+
+    fn thread(&self, id: &str) -> Result<Option<CodexThread>, String> {
+        let sql = format!("SELECT id, substr({},1,200), substr(cwd,1,512), archived FROM threads WHERE id=?1", self.title_column);
+        self.connection.query_row(&sql, [id], CodexThread::read)
+            .optional().map_err(|_| "读取工作进程的对话名称失败".into())
+    }
+}
+
+struct CodexThread {
+    id: String,
+    title: String,
+    cwd: String,
+    archived: bool,
+}
+
+impl CodexThread {
+    fn read(row: &rusqlite::Row) -> rusqlite::Result<Self> {
+        let title: String = row.get(1)?;
+        Ok(Self {
+            id: row.get(0)?,
+            title: if title.trim().is_empty() || title.starts_with("## Referenced chats with Codex:") {
+                "未命名对话".into()
+            } else { title },
+            cwd: row.get(2)?,
+            archived: row.get(3)?,
+        })
+    }
 }
 
 impl Links {
@@ -321,10 +400,10 @@ impl Links {
         }
         let snapshot = accessibility::read(group, open);
         self.arc_tasks.insert(group.id.clone(), snapshot);
-        self.list(group, groups)
+        self.list(group, groups, &Value::Null)
     }
 
-    pub fn list(&mut self, group: &Group, groups: &[Group]) -> Result<Value, String> {
+    pub fn list(&mut self, group: &Group, groups: &[Group], params: &Value) -> Result<Value, String> {
         let path = app_path(group)?;
         self.targets.retain(|_, link| {
             link.created.elapsed() < Duration::from_secs(300) && link.group != group.id
@@ -336,6 +415,7 @@ impl Links {
             .retain(|_, snapshot| crate::now().saturating_sub(snapshot.at) < 300_000);
         let mut entries = vec![];
         let mut diagnostics = Value::Null;
+        let mut codex_page = Value::Null;
         let (kind, hint) = if context_kind(group) == Some("arc") {
             let tabs: Vec<ArcTab> = serde_json::from_slice(&run(
                 "/usr/bin/osascript",
@@ -377,76 +457,80 @@ impl Links {
             ("arc","普通窗口标签最多 500 项。读取任务管理器可关联当前标签进程；同一 PID 可能承载多个标签，不能重复相加。未关联不代表零占用。映射五分钟失效，导航或新开标签后请重新读取。")
         } else if context_kind(group) == Some("codex") {
             let database = codex_database().ok_or("没有找到本机 Codex 对话索引")?;
+            let index = CodexIndex::open(&database)?;
+            let query = CodexQuery::from_params(params);
+            let mut page = index.page(&query)?;
+            codex_page = json!({
+                "scope":query.scope,"offset":query.offset,"search":query.search,
+                "previousOffset":(query.offset > 0).then(|| (query.offset - CODEX_PAGE_SIZE as i64).max(0)),
+                "nextOffset":(page.len() > CODEX_PAGE_SIZE).then(|| query.offset.saturating_add(CODEX_PAGE_SIZE as i64)),
+            });
+            page.truncate(CODEX_PAGE_SIZE);
             let mut linked = attribution::codex_processes(group, groups, native::codex_thread);
-            for (id, title, cwd) in codex_titles(&database)? {
-                let Ok(id) = uuid::Uuid::parse_str(&id).map(|id| id.to_string()) else {
+            let mut writers: HashMap<String, Vec<Identity>> = HashMap::new();
+            let mut writer_servers = 0;
+            if let Some(directory) = database.parent()
+                .and_then(|home| home.join("thread-writer-locks").canonicalize().ok())
+            {
+                for process in group.processes.iter()
+                    .filter(|process| native::is_codex_app_server(&process.identity))
+                    .take(16)
+                {
+                    if let Ok(ids) = native::codex_writer_threads(&process.identity, &directory) {
+                        writer_servers += 1;
+                        for id in ids {
+                            writers.entry(id).or_default().push(process.identity.clone());
+                        }
+                    }
+                }
+            }
+            let mut selected = Vec::new();
+            for mut thread in page {
+                let Ok(id) = uuid::Uuid::parse_str(&thread.id).map(|id| id.to_string()) else {
                     continue;
                 };
-                let token = uuid::Uuid::new_v4().to_string();
                 let processes = linked.threads.remove(&id).unwrap_or_default();
-                entries.push(context_entry(
-                    &id,
-                    if title.is_empty() {
-                        "未命名对话"
-                    } else {
-                        &title
-                    },
-                    &cwd,
-                    Some(&token),
-                    &processes,
-                    "CODEX_THREAD_ID",
-                ));
-                self.targets.insert(
-                    token,
-                    Link {
-                        group: group.id.clone(),
-                        created: Instant::now(),
-                        destination: Destination::Codex { id: id.clone() },
-                    },
-                );
+                let owners = writers.remove(&id).unwrap_or_default();
+                thread.id = id;
+                selected.push((thread, processes, owners, false));
             }
-            let missing_ids: Vec<_> = linked.threads.keys().cloned().take(100).collect();
-            let mut older_titles = codex_linked_titles(&database, &missing_ids)?;
-            for (id, processes) in linked.threads.into_iter().take(100) {
-                // Active process markers may refer to an older or unindexed conversation.
+            let remaining: BTreeSet<_> = linked.threads.keys().chain(writers.keys()).cloned().collect();
+            for id in remaining {
+                let processes = linked.threads.remove(&id).unwrap_or_default();
+                let owners = writers.remove(&id).unwrap_or_default();
+                let thread = index.thread(&id)?.unwrap_or(CodexThread {
+                    id,
+                    title: "未在索引中的对话".into(),
+                    cwd: String::new(),
+                    archived: false,
+                });
+                selected.push((thread, processes, owners, !matches!(query.scope, CodexScope::Workers | CodexScope::Owners)));
+            }
+            for (thread, processes, owners, outside_page) in selected {
                 let token = uuid::Uuid::new_v4().to_string();
-                let (title, detail) = match older_titles.remove(&id) {
-                    Some((title, cwd, archived)) => (
-                        if title.is_empty() {
-                            "未命名对话".into()
-                        } else {
-                            title
-                        },
-                        if archived {
-                            format!("{cwd} · 已归档，仍有工作进程")
-                        } else {
-                            cwd
-                        },
-                    ),
-                    None => (
-                        "未在索引中的对话".into(),
-                        format!("对话 ID {id} · 由当前子进程标记识别"),
-                    ),
-                };
-                entries.push(context_entry(
-                    &id,
-                    &title,
-                    &detail,
+                let mut entry = context_entry(
+                    &thread.id,
+                    &thread.title,
+                    &thread.cwd,
                     Some(&token),
                     &processes,
-                    "CODEX_THREAD_ID",
-                ));
+                    if processes.is_empty() { "本机 Codex 索引" } else { "CODEX_THREAD_ID" },
+                );
+                entry["outsidePage"] = json!(outside_page);
+                entry["archived"] = json!(thread.archived);
+                entry["owners"] = json!(owners);
+                entries.push(entry);
                 self.targets.insert(
                     token,
                     Link {
                         group: group.id.clone(),
                         created: Instant::now(),
-                        destination: Destination::Codex { id },
+                        destination: Destination::Codex { id: thread.id },
                     },
                 );
             }
-            diagnostics = json!({"state":"ready","at":crate::now(),"unreadable":linked.unreadable,"hint":"只读取同用户、Codex 进程树中工作进程的 CODEX_THREAD_ID；不读取消息或导出其他环境字段。共享界面、GPU 和服务内存不分摊到对话。"});
-            ("codex","显示近期 100 个未归档对话及已识别的工作进程。指标仅是带对话标记的子进程合计，不是对话完整内存；包括历史对话，未关联不代表对话未运行。新任务启动后请重新读取关联。")
+            diagnostics = json!({"state":"ready","at":crate::now(),"unreadable":linked.unreadable,"writerServers":writer_servers,"hint":"工作进程按对话 ID 关联，后台持有由本机 Codex 的开放写入描述符确认。"});
+            ("codex","工作进程状态来自本机采样。没有识别到子进程的对话仍可能已加载或在运行。")
         } else {
             (
                 "unsupported",
@@ -470,7 +554,7 @@ impl Links {
             .filter_map(|id| id["pid"].as_i64())
             .collect();
         Ok(
-            json!({"kind":kind,"hint":hint,"entries":entries,"mapping":if linked{"process-linked"}else{"application-only"},"at":crate::now(),"diagnostics":diagnostics,"unmappedProcesses":group.processes.iter().filter(|p|!associated.contains(&(p.identity.pid as i64))).count()}),
+            json!({"kind":kind,"hint":hint,"entries":entries,"codexPage":codex_page,"mapping":if linked{"process-linked"}else{"application-only"},"at":crate::now(),"diagnostics":diagnostics,"unmappedProcesses":group.processes.iter().filter(|p|!associated.contains(&(p.identity.pid as i64))).count()}),
         )
     }
 
@@ -653,22 +737,57 @@ mod tests {
         assert!(command_error("/usr/bin/osascript", b"execution error (-1712)").contains("超时"));
     }
     #[test]
-    fn codex_index_reads_only_bounded_recent_titles_and_remains_read_only() {
+    fn legacy_codex_index_can_list_and_resolve_linked_conversations() {
         let path =
             std::env::temp_dir().join(format!("flowhub-contexts-{}.sqlite", uuid::Uuid::new_v4()));
         let connection = Connection::open(&path).unwrap();
         connection.execute_batch("CREATE TABLE threads(id TEXT,title TEXT,cwd TEXT,archived INTEGER,has_user_event INTEGER,updated_at INTEGER); INSERT INTO threads VALUES('a','Visible','/project',0,1,2),('b','Archived','/secret',1,1,3),('c','Agent','/agent',0,0,4);").unwrap();
-        let rows = codex_titles(&path).unwrap();
-        assert_eq!(
-            rows,
-            vec![("a".into(), "Visible".into(), "/project".into())]
-        );
-        let linked = codex_linked_titles(&path, &["b".into(), "missing".into()]).unwrap();
-        assert_eq!(
-            linked.get("b"),
-            Some(&("Archived".into(), "/secret".into(), true))
-        );
-        assert!(!linked.contains_key("missing"));
+        let index = CodexIndex::open(&path).unwrap();
+        let rows = index.page(&CodexQuery::default()).unwrap();
+        assert_eq!(rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), ["a"]);
+        let archived = index.thread("b").unwrap().unwrap();
+        assert_eq!(archived.title, "Archived");
+        assert!(archived.archived);
+        assert!(index.thread("missing").unwrap().is_none());
+        assert!(index.connection.is_readonly("main").unwrap());
+        drop(index);
+        drop(connection);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn codex_desktop_index_includes_named_empty_chats_and_excludes_internal_threads() {
+        let path = std::env::temp_dir().join(format!("flowhub-contexts-{}.sqlite", uuid::Uuid::new_v4()));
+        let connection = Connection::open(&path).unwrap();
+        connection.execute_batch(
+            "CREATE TABLE threads(id TEXT PRIMARY KEY,title TEXT,name TEXT,cwd TEXT,archived INTEGER,
+             has_user_event INTEGER,updated_at INTEGER,source TEXT,thread_source TEXT,attached_thread_parent_id TEXT);
+             INSERT INTO threads VALUES
+                 ('a','raw payload','Native title','/project',0,0,8,'vscode','user',NULL),
+                 ('b','Attachment',NULL,'/project',0,1,7,'vscode','user','a'),
+                 ('c','Terminal',NULL,'/local',0,1,6,'cli','user',NULL),
+                 ('d','Guardian',NULL,'/project',0,1,5,'vscode','guardian_review',NULL),
+                 ('e','Archive',NULL,'/archive',1,1,4,'vscode','user',NULL);"
+        ).unwrap();
+        for n in 0..CODEX_PAGE_SIZE {
+            connection.execute(
+                "INSERT INTO threads VALUES (?1,'Older',NULL,'/older',0,0,0,'vscode','user',NULL)",
+                [format!("older-{n}")],
+            ).unwrap();
+        }
+        let index = CodexIndex::open(&path).unwrap();
+        let first_page = index.page(&CodexQuery::default()).unwrap();
+        assert_eq!(first_page.len(), CODEX_PAGE_SIZE + 1);
+        assert_eq!((&*first_page[0].id, &*first_page[0].title), ("a", "Native title"));
+        let next = index.page(&CodexQuery { offset:CODEX_PAGE_SIZE as i64, ..Default::default() }).unwrap();
+        assert_eq!(next.len(), 1);
+        assert_ne!(next[0].id, first_page[CODEX_PAGE_SIZE - 1].id);
+        let search = |scope, search: &str| index.page(&CodexQuery { scope, search:search.into(), ..Default::default() }).unwrap();
+        assert_eq!(search(CodexScope::Desktop, "native").len(), 1);
+        assert!(search(CodexScope::Desktop, "Terminal").is_empty());
+        assert_eq!(search(CodexScope::Local, "Terminal")[0].id, "c");
+        assert_eq!(search(CodexScope::Archived, "")[0].id, "e");
+        drop(index);
         drop(connection);
         std::fs::remove_file(path).unwrap();
     }

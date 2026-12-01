@@ -47,10 +47,10 @@ pub fn codex_processes(
         // even if Codex itself was launched from a shell with a stale thread marker.
         if matches!(process.role.as_str(), "渲染进程" | "GPU")
             || group.app_path.as_ref().is_some_and(|path| {
-                process
-                    .identity
-                    .executable
-                    .starts_with(&format!("{path}/Contents/MacOS/"))
+                process.identity.executable.strip_prefix(path).is_some_and(|relative| {
+                    relative.starts_with("/Contents/MacOS/")
+                        || relative.starts_with("/Contents/Frameworks/")
+                })
             })
             || (process.name == "codex" && process.identity.executable.contains("/codex-cli/"))
         {

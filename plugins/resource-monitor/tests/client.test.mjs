@@ -18,12 +18,12 @@ test('independent process details expose one selected instance without applicati
   let controls=model.detailControls(group,{canQuit:false});
   assert.equal(controls.canStop,true);assert.equal(controls.instance.id,instance.id);
   assert.equal(controls.canOpen,false);assert.equal(controls.canQuit,false);assert.equal(controls.contextLabel,undefined);
-  assert.equal(controls.stopLabel,'结束此实例');
+  assert.equal(controls.stopLabel,'结束实例');
   const second={...instance,id:'emulator-two',root:{...instance.root,pid:999}};
   group.instances.push(second);
   controls=model.detailControls(group);
   assert.equal(controls.chooseInstance,true);assert.equal(controls.instance,undefined);
-  assert.equal(controls.stopLabel,'结束全部实例');
+  assert.equal(controls.stopLabel,'全部结束');
   assert.deepEqual(controls.stopIds,[instance.id,second.id]);
   assert.equal(model.detailControls(group,undefined,second.id).instance,second);
   controls=model.detailControls(group,undefined,'no-longer-running');
@@ -39,9 +39,9 @@ test('batch selection is explicit, protected instances are excluded and vanished
   group.instances=[{id:'one',root:group.processes[0],canTerminate:true},{id:'two',root:group.processes[1],canTerminate:true},{id:'root',root:{...group.processes[2],uid:0},canTerminate:false}];
   group.processes.push({...group.processes[0],uid:0,instanceId:'root',protected:true,protection:'其他用户或系统账户'});
   const all=model.detailControls(group);
-  assert.equal(all.stopLabel,'结束全部实例');assert.deepEqual(all.stopIds,['one','two']);assert.match(all.stopHint,/1 个受保护/);
+  assert.equal(all.stopLabel,'全部结束');assert.deepEqual(all.stopIds,['one','two']);assert.match(all.stopHint,/1 个受保护/);
   const selected=model.detailControls(group,undefined,undefined,['two']);
-  assert.equal(selected.stopLabel,'结束所选实例');assert.deepEqual(selected.stopIds,['two']);assert.equal(selected.canStop,true);
+  assert.equal(selected.stopLabel,'结束所选');assert.deepEqual(selected.stopIds,['two']);assert.equal(selected.canStop,true);
   const expired=model.detailControls(group,undefined,undefined,['gone']);
   assert.equal(expired.canStop,false);assert.deepEqual(expired.stopIds,['gone']);
   assert.equal(model.detailControls(group,undefined,undefined,['root']).canStop,false);
@@ -327,4 +327,55 @@ test('service self-labels are not displayed as external sources and original reg
   assert.equal(applicationIdentity(tmux,{}).sourceText,'');
   const app={...group,name:'Same Name',appPath:'/Applications/A.app',presentation:{name:null,sources:[{name:'Same Name',appPath:'/Applications/B.app',evidence:'different application'}]}};
   assert.equal(applicationIdentity(app,{}).sourceText,'Same Name','different applications with equal display names remain distinguishable by path');
+});
+
+test('process metrics default to footprint descending and keep missing values last in both directions',()=>{
+  const process=model.sampleSnapshot().groups[0].processes[0];
+  const low={...process,pid:1,footprint:10,memory:30,cpu:3};
+  const high={...process,pid:2,footprint:20,memory:10,cpu:8};
+  const missing={...process,pid:3,footprint:null,memory:NaN,cpu:null};
+  const exited={...high,pid:4,exited:true};
+  const limited={...high,pid:5,cpu:99,protection:'当前用户权限不足，无法读取'};
+  const pids=rows=>rows.map(row=>row.pid);
+  const rows=[missing,high,low,exited,limited];
+  assert.deepEqual(pids(model.sortProcesses(rows)),[2,5,1,3,4]);
+  assert.deepEqual(pids(model.sortProcesses(rows,'footprint','ascend')),[1,2,5,3,4]);
+  assert.deepEqual(pids(model.sortProcesses(rows,'memory','ascend')),[2,5,1,3,4]);
+  assert.deepEqual(pids(model.sortProcesses(rows,'cpu','descend')),[2,1,3,4,5]);
+  assert.deepEqual(pids(model.sortProcesses(rows,'cpu','ascend')),[1,2,3,4,5]);
+  assert.deepEqual(pids(rows),[3,2,1,4,5]);
+});
+
+test('locked process order preserves surviving identities and appends new processes and reused PIDs',()=>{
+  const [first,second]=model.sampleSnapshot().groups[0].processes;
+  const baseline=[second,first].map(model.processKey);
+  const refreshed={...second,footprint:900,cpu:100};
+  const reused={...first,started:first.started+1,footprint:999};
+  const extra={...first,pid:900,footprint:1};
+  const rows=[extra,first,reused,refreshed];
+  assert.deepEqual(model.sortProcesses(rows,'cpu','ascend',baseline),[refreshed,first,extra,reused]);
+  assert.deepEqual(model.sortProcesses(rows.filter(row=>row!==first),'footprint','descend',baseline),[refreshed,extra,reused]);
+});
+
+test('quick process filters compose with instance selection and normalized search',()=>{
+  const process=model.sampleSnapshot().groups[0].processes[0];
+  const mib=1024**2;
+  const low={...process,pid:1,instanceId:'one',cwd:'/Work/FlowHub',footprint:511*mib,memory:20,cpu:24.9};
+  const highFootprint={...low,pid:2,footprint:512*mib,role:'后台服务'};
+  const highRss={...low,pid:3,memory:512*mib};
+  const highCpu={...low,pid:4,cpu:25,instanceId:'two'};
+  const exited={...highCpu,pid:5,exited:true};
+  const moved={...highFootprint,pid:6,moved:true};
+  const rows=[low,highFootprint,highRss,highCpu,exited,moved];
+  const linked=new Map([[model.processKey(highFootprint),['标签页']]]);
+  const services=new Set([model.processKey(highRss),model.processKey(moved)]);
+  const filter=options=>model.filterProcesses(rows,options).map(row=>row.pid);
+  assert.deepEqual(filter({}),[1,2,3,4,5,6]);
+  assert.deepEqual(filter({filter:'high'}),[2,3,4]);
+  assert.deepEqual(filter({filter:'high',query:'  FLOWHUB  ',instanceId:'one'}),[2,3]);
+  assert.deepEqual(filter({query:'absent'}),[]);
+  assert.deepEqual(filter({filter:'service',services}),[2,3]);
+  assert.deepEqual(filter({filter:'unmapped',linked}),[1,3,4]);
+  assert.deepEqual(filter({filter:'unmapped'}),[]);
+  assert.deepEqual(filter({filter:'live'}),[1,2,3,4]);
 });

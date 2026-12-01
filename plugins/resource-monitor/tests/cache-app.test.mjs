@@ -11,7 +11,7 @@ const result=await build({entryPoints:[new URL('../src/App.tsx',import.meta.url)
  path==='./ResourceHistory'?`export const ResourceHistory='ResourceHistory';`:
  path==='./applications'?`export const AppMark='AppMark';const empty={};export const useApplications=()=>empty;export const applicationIdentity=g=>({name:g.presentation?.name||g.name,description:g.source||'',originName:g.origin?.name||'',sourceText:''});export const sourceNames=s=>s.map(x=>x.name).join('、');`:
  path==='@local/common-components/react/antd'?`export const createCommonAntdTheme=()=>({});`:
- `${['Alert','ConfigProvider','Descriptions','Drawer','Empty','Switch','Table','Tabs','Tag','StyleProvider','Button','HelpPopover','Input'].map(name=>`export const ${name}='${name}';`).join('')}export const Modal=Object.assign(function Modal(){},{displayName:'Modal',confirm:options=>globalThis[Symbol.for('flowhub.cache-app.hooks')].confirm(options)});export const theme={};`}));
+ `${['Alert','ConfigProvider','Descriptions','Drawer','Empty','Switch','Table','Tabs','Tag','StyleProvider','Button','HelpPopover','Input','Pagination','Select'].map(name=>`export const ${name}='${name}';`).join('')}export const Modal=Object.assign(function Modal(){},{displayName:'Modal',confirm:options=>globalThis[Symbol.for('flowhub.cache-app.hooks')].confirm(options)});export const theme={};`}));
 }}]});
 const {App}=await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 const modelBuild=await build({entryPoints:[new URL('../src/model.ts',import.meta.url).pathname],bundle:true,write:false,platform:'node',format:'esm'});
@@ -36,7 +36,7 @@ function fixture(t){
    render(){let runs=0;do{assert.ok(++runs<25);cursor=0;pending=[];dirty=false;tree=App({api,context:{}});for(const record of pending)record.cleanup?.();for(const record of pending)record.cleanup=record.effect();}while(dirty);return tree;},
    async settle(){await flush();if(dirty)view.render();await flush();if(dirty)view.render();},
    async advance(ms){time+=ms;for(const [id,timer] of [...timers])if(timer.at<=time){timers.delete(id);timer.callback();await view.settle();}},
-   nodes(type){const found=[];function visit(node){if(!node||typeof node!=='object')return;if(Array.isArray(node)){node.forEach(visit);return;}if(node.type===type||node.type?.displayName===type)found.push(node);visit(node.props?.children);visit(node.props?.action);}visit(tree);return found;},
+   nodes(type){const found=[];function visit(node){if(!node||typeof node!=='object')return;if(Array.isArray(node)){node.forEach(visit);return;}if(node.type===type||node.type?.displayName===type)found.push(node);visit(node.props?.children);visit(node.props?.action);visit(node.props?.title);if(node.type==='Tabs'){visit(node.props.tabBarExtraContent);visit(node.props.items?.find(item=>item.key===node.props.activeKey)?.children);}}visit(tree);return found;},
    table(){return view.nodes('Table').find(node=>node.props.columns[0].key==='name');},
    detail(){return view.nodes('Modal')[0];},
    open(row){const cell=view.table().props.columns[0].render(undefined,row);let button;function find(node){if(!node||typeof node!=='object')return;if(Array.isArray(node))return node.forEach(find);if(node.type==='button'&&node.props.className==='name-link')button=node;find(node.props?.children);}find(cell);button.props.onClick();view.render();},
@@ -83,7 +83,7 @@ test('open ranking and process detail recover automatically after backend reload
  reads.find(call=>call.method==='ranking_snapshot').resolve(model.rankingFrom(fresh,'',false));
  reads.find(call=>call.method==='group_detail').resolve(model.detailFrom(fresh,row.id));await view.settle();
  assert.equal(view.nodes('Alert').some(node=>node.props.title==='数据已过期，请刷新后再操作。'),false);
- assert.equal(view.nodes('Table').find(node=>node.props.pagination.pageSize===12).props.dataSource[0].memory,1234);
+ assert.equal(view.nodes('Table').find(node=>node.props.pagination.pageSize===12).props.dataSource.find(p=>p.pid===group.processes[0].pid).memory,1234);
  assert.equal(view.calls.some(call=>call.method==='refresh_summary'),false);
 });
 
@@ -94,19 +94,124 @@ test('detail bulk action switches from all operable instances to explicit checkb
  view.calls.find(call=>call.method==='ranking_snapshot').resolve(model.rankingFrom(full,'',false));await view.settle();
  view.open(view.table().props.dataSource.find(row=>row.id===group.id));
  view.calls.find(call=>call.method==='group_detail').resolve(model.detailFrom(full,group.id));await view.settle();
+ const tabs=view.nodes('Tabs').find(node=>node.props.id==='process-detail-tabs');
+ assert.equal(tabs.props.activeKey,'instances');
+ assert.deepEqual(tabs.props.items.map(item=>item.key),['instances','processes']);
  const instances=()=>view.nodes('Table').find(node=>node.props.rowSelection);
  assert.equal(instances().props.rowSelection.getCheckboxProps(group.instances[2]).disabled,true);
  const services=view.calls.find(call=>call.method==='services_snapshot');
  services.resolve({at:Date.now(),supported:true,services:[{id:'unrelated',appPath:'/Applications/Other.app'}]});await view.settle();
  assert.equal(view.nodes('Button').filter(node=>Array.isArray(node.props.children)&&node.props.children.includes('后台服务 (')).length,0);
- view.nodes('Button').find(node=>node.props.children==='结束全部实例').props.onClick();view.render();
+ view.nodes('Button').find(node=>node.props.children==='全部结束').props.onClick();view.render();
  let request=view.calls.at(-1);assert.equal(request.method,'terminate_preview');assert.deepEqual(request.params.instanceIds,['instance-0','instance-1']);
  request.reject(Error('fixture cancelled'));await view.settle();
  instances().props.rowSelection.onChange(['instance-1']);view.render();
- view.nodes('Button').find(node=>node.props.children==='结束所选实例').props.onClick();view.render();
+ view.nodes('Button').find(node=>node.props.children==='结束所选').props.onClick();view.render();
  request=view.calls.at(-1);assert.deepEqual(request.params.instanceIds,['instance-1']);
  assert.equal(view.calls.some(call=>call.method==='terminate_confirm'),false,'selection must only prepare a reviewable plan');
  request.reject(Error('fixture cancelled'));await view.settle();
+});
+
+test('single-instance detail opens processes, updates row order and expands the latest process data',async t=>{
+ const view=fixture(t),full=snapshot(),group=full.groups[0];
+ group.instances=[{id:'one',root:group.processes[0],canTerminate:true}];
+ group.processes=group.processes.map(process=>({...process,instanceId:'one'}));
+ view.calls.find(call=>call.method==='ranking_snapshot').resolve(model.rankingFrom(full,'',false));
+ await view.settle();
+ view.open(view.table().props.dataSource.find(row=>row.id===group.id));
+ view.calls.find(call=>call.method==='group_detail').resolve(model.detailFrom(full,group.id));
+ await view.settle();
+
+ const tabs=view.nodes('Tabs').find(node=>node.props.id==='process-detail-tabs');
+ assert.equal(tabs.props.activeKey,'processes');
+ assert.deepEqual(tabs.props.items.map(item=>item.key),['processes','instances']);
+ const table=()=>view.nodes('Table').find(node=>node.props.pagination.pageSize===12);
+ const pids=()=>table().props.dataSource.map(process=>process.pid);
+ assert.deepEqual(pids(),[401,400,402]);
+ table().props.onChange({}, {}, {columnKey:'memory',order:'ascend'},{action:'sort'});
+ view.render();
+ assert.deepEqual(pids(),[402,400,401]);
+ const first=table().props.dataSource[0];
+ const toggle=()=>table().props.columns[4].render(undefined,first).props.children[0];
+ toggle().props.onClick();view.render();
+ assert.deepEqual(table().props.expandable.expandedRowKeys,[model.processKey(first)]);
+ const lock=()=>view.nodes('Button').find(node=>node.props.children==='锁定顺序');
+ lock().props.onClick();view.render();
+ assert.equal(lock().props['aria-pressed'],true);
+
+ await view.advance(5000);
+ const newer=snapshot(4);
+ const refreshed=newer.groups[0];
+ refreshed.instances=group.instances;
+ refreshed.processes=group.processes.map(process=>process.pid===402?{...process,memory:3000000000,cwd:'/latest/sample'}:process);
+ refreshed.processes.push({...refreshed.processes[0],pid:499,memory:1});
+ view.calls.findLast(call=>call.method==='group_detail').resolve(model.detailFrom(newer,group.id));
+ await view.settle();
+ assert.deepEqual(pids(),[402,400,401,499]);
+ const expanded=table().props.expandable.expandedRowRender(table().props.dataSource[0]);
+ assert.equal(expanded.props.children[0].props.items.find(item=>item.key==='cwd').children.props.children,'/latest/sample');
+ toggle().props.onClick();view.render();
+ assert.deepEqual(table().props.expandable.expandedRowKeys,[]);
+ lock().props.onClick();view.render();
+ assert.deepEqual(pids(),[499,400,401,402]);
+ view.nodes('Select').find(node=>node.props['aria-label']==='进程快捷筛选').props.onChange('service');
+ view.render();
+ assert.deepEqual(pids(),[402]);
+});
+
+test('trend preference persists and storage errors keep the current collapse choice usable',async t=>{
+ const storage=new Map();
+ const storageKey='flowhub.resource-monitor.trend-collapsed';
+ let denied=true;
+ const originalWindow=Object.getOwnPropertyDescriptor(globalThis,'window');
+ Object.defineProperty(globalThis,'window',{configurable:true,value:{localStorage:{
+   getItem(key){if(denied)throw Error('读取被拒绝');return storage.get(key)??null;},
+   setItem(key,value){if(denied)throw Error('写入被拒绝');storage.set(key,value);},
+ }}});
+ t.after(()=>{if(originalWindow)Object.defineProperty(globalThis,'window',originalWindow);else delete globalThis.window;});
+ const view=fixture(t),full=await seed(view),group=full.groups[0];
+ view.open(view.table().props.dataSource.find(row=>row.id===group.id));
+ view.calls.find(call=>call.method==='group_detail').resolve(model.detailFrom(full,group.id));
+ await view.settle();
+ const toggle=()=>view.nodes('Button').find(node=>node.props['aria-controls']==='process-detail-trend');
+ const warning=()=>view.nodes('p').some(node=>node.props.role==='status'&&node.props.children.includes('趋势图偏好'));
+ assert.equal(toggle().props['aria-expanded'],true);
+ assert.ok(warning());
+ toggle().props.onClick();view.render();
+ assert.equal(toggle().props['aria-expanded'],false);
+ assert.ok(warning());
+ denied=false;
+ toggle().props.onClick();view.render();
+ assert.equal(storage.get(storageKey),'false');
+ assert.ok(!warning());
+ toggle().props.onClick();view.render();
+ assert.equal(storage.get(storageKey),'true');
+ view.detail().props.onCancel();view.render();
+ view.open(view.table().props.dataSource.find(row=>row.id===group.id));
+ view.calls.findLast(call=>call.method==='group_detail').resolve(model.detailFrom(full,group.id));
+ await view.settle();
+ assert.equal(toggle().props['aria-expanded'],false);
+});
+
+test('opaque sandbox storage SecurityError degrades cleanly without surfacing an error banner',async t=>{
+ const originalWindow=Object.getOwnPropertyDescriptor(globalThis,'window');
+ const securityError=()=>{const err=new Error('The operation is insecure.');err.name='SecurityError';return err;};
+ Object.defineProperty(globalThis,'window',{configurable:true,value:{location:{origin:'null'},localStorage:{
+   getItem(){throw securityError();},
+   setItem(){throw securityError();},
+ }}});
+ t.after(()=>{if(originalWindow)Object.defineProperty(globalThis,'window',originalWindow);else delete globalThis.window;});
+ const view=fixture(t),full=await seed(view),group=full.groups[0];
+ view.open(view.table().props.dataSource.find(row=>row.id===group.id));
+ view.calls.find(call=>call.method==='group_detail').resolve(model.detailFrom(full,group.id));
+ await view.settle();
+ const toggle=()=>view.nodes('Button').find(node=>node.props['aria-controls']==='process-detail-trend');
+ const warning=()=>view.nodes('p').some(node=>node.props.role==='status'&&String(node.props.children).includes('趋势图偏好'));
+ assert.equal(toggle().props['aria-expanded'],true);
+ assert.equal(warning(),false);
+ toggle().props.onClick();view.render();
+ assert.equal(toggle().props['aria-expanded'],false);
+ assert.equal(warning(),false);
 });
 
 test('authorization status has one in-flight query and a timeout preserves known approval',async t=>{

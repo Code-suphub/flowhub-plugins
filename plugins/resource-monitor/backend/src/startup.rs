@@ -2,7 +2,7 @@
 use crate::{
     model::Identity,
     native,
-    services::{command, command_until},
+    services::{command, command_until, service_name},
 };
 use objc2::rc::autoreleasepool;
 use objc2_app_kit::NSWorkspace;
@@ -11,7 +11,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     env, fs,
     io::Read,
     os::unix::fs::{MetadataExt, OpenOptionsExt},
@@ -196,13 +196,18 @@ fn plist_bytes(path: &Path, uid: u32) -> Option<Vec<u8>> {
 }
 
 fn read_plist(path: &Path, owner: u32) -> Option<(Value, Vec<u8>)> {
+    read_plist_until(path, owner, Instant::now() + Duration::from_millis(600))
+}
+
+fn read_plist_until(path: &Path, owner: u32, deadline: Instant) -> Option<(Value, Vec<u8>)> {
     if fs::canonicalize(path).ok()?.as_path() != path {
         return None;
     }
     let bytes = plist_bytes(path, owner)?;
-    let plist = serde_json::from_str(&run(
+    let plist = serde_json::from_slice(&command(
         "/usr/bin/plutil",
         &["-convert", "json", "-o", "-", "--", path.to_str()?],
+        deadline,
     )?)
     .ok()?;
     (plist_bytes(path, owner)? == bytes).then_some((plist, bytes))
@@ -335,6 +340,187 @@ fn state_name(state: Option<bool>) -> &'static str {
         Some(false) => "disabled",
         None => "unknown",
     }
+}
+
+struct UserAgent {
+    path: PathBuf,
+    program: PathBuf,
+    label: String,
+    bytes: Vec<u8>,
+    disabled: bool,
+    keep_alive: bool,
+}
+
+fn generic_agent_label(label: &str) -> bool {
+    !label.is_empty()
+        && label.len() <= 256
+        && label
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+        && !label.starts_with("com.apple.")
+        && !label.starts_with("application.")
+        && !label.to_ascii_lowercase().contains("flowhub")
+        && database_formula(label).is_none()
+        && label != ONEDRIVE_LAUNCHER
+        && label != VIVO_WATCH
+        && !VIVO_AGENTS.iter().any(|(id, _, _)| *id == label)
+}
+
+fn agent_plists(
+    directory: &Path,
+    owner: u32,
+    deadline: Instant,
+) -> Option<Vec<(PathBuf, Value, Vec<u8>)>> {
+    let files = match fs::read_dir(directory) {
+        Ok(files) => files,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(Vec::new()),
+        Err(_) => return None,
+    };
+    let mut plists = Vec::new();
+    for file in files {
+        let path = file.ok()?.path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("plist") {
+            continue;
+        }
+        if Instant::now() >= deadline || plists.len() == 512 {
+            return None;
+        }
+        if let Some((plist, bytes)) = read_plist_until(&path, owner, deadline) {
+            plists.push((path, plist, bytes));
+        }
+    }
+    (Instant::now() < deadline).then_some(plists)
+}
+
+fn user_agent(path: PathBuf, plist: &Value, bytes: Vec<u8>, uid: u32) -> Option<UserAgent> {
+    let label = plist["Label"].as_str()?;
+    if !generic_agent_label(label)
+        || (!plist["Disabled"].is_null() && !plist["Disabled"].is_boolean())
+        || !plist["UserName"].is_null()
+        || !plist["GroupName"].is_null()
+        || !plist["RootDirectory"].is_null()
+    {
+        return None;
+    }
+    let configured = plist["Program"]
+        .as_str()
+        .or_else(|| plist["ProgramArguments"][0].as_str())?;
+    if !Path::new(configured).is_absolute() {
+        return None;
+    }
+    let program = fs::canonicalize(configured).ok()?;
+    let metadata = program.metadata().ok()?;
+    if !metadata.is_file()
+        || (metadata.uid() != uid && metadata.uid() != 0)
+        || metadata.mode() & 0o022 != 0
+        || metadata.mode() & 0o111 == 0
+    {
+        return None;
+    }
+    let keep_alive = plist["KeepAlive"] == true
+        || plist["KeepAlive"]
+            .as_object()
+            .is_some_and(|conditions| !conditions.is_empty());
+    Some(UserAgent {
+        path,
+        program,
+        label: label.into(),
+        bytes,
+        disabled: plist["Disabled"] == true,
+        keep_alive,
+    })
+}
+
+fn user_agents(home: &Path, uid: u32, deadline: Instant) -> Option<Vec<UserAgent>> {
+    let own = agent_plists(&home.join("Library/LaunchAgents"), uid, deadline)?;
+    if own.is_empty() {
+        return Some(Vec::new());
+    }
+    let system = agent_plists(Path::new("/Library/LaunchAgents"), 0, deadline)?;
+    let mut seen = HashSet::new();
+    let mut ambiguous = HashSet::new();
+    for (_, plist, _) in &system {
+        if let Some(label) = plist["Label"].as_str() {
+            ambiguous.insert(label.to_owned());
+        }
+    }
+    for (_, plist, _) in &own {
+        if let Some(label) = plist["Label"].as_str() {
+            if !seen.insert(label) {
+                ambiguous.insert(label.to_owned());
+            }
+        }
+    }
+    // Preserve access to the correct app when a label is declared in multiple plists.
+    let mut agents: Vec<_> = own
+        .into_iter()
+        .filter_map(|(path, plist, bytes)| {
+            let label = plist["Label"].as_str()?;
+            (!ambiguous.contains(label))
+                .then(|| user_agent(path, &plist, bytes, uid))
+                .flatten()
+        })
+        .collect();
+    agents.sort_unstable_by(|a, b| a.label.cmp(&b.label));
+    Some(agents)
+}
+
+fn user_agent_entry(
+    agent: &UserAgent,
+    domain: &str,
+    uid: u32,
+    flags: Option<&HashMap<&str, bool>>,
+    jobs: Option<&str>,
+    deadline: Instant,
+) -> Option<StartupEntry> {
+    let path_str = agent.path.to_str()?;
+    let label = agent.label.as_str();
+    let listed = jobs.map(|text| listed(text, label));
+    let status = if listed != Some(false) && Instant::now() < deadline {
+        command(
+            "/bin/launchctl",
+            &["print", &format!("{domain}/{label}")],
+            deadline,
+        )
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+    } else {
+        None
+    };
+    let running = status.as_deref().and_then(|text| {
+        native::identity(field(text, "pid")?.parse().ok()?).filter(|process| process.uid == uid)
+    });
+    let verified = status.as_deref().map_or_else(
+        || listed == Some(false),
+        |text| {
+            matches_job(text, path_str, &agent.program)
+                && (field(text, "pid").is_none() || running.is_some())
+        },
+    );
+    let state = flags
+        .filter(|_| verified)
+        .map(|flags| flags.get(label).copied().unwrap_or(!agent.disabled));
+    let canonical_str = agent.program.to_str()?;
+    let revision = state
+        .map(|enabled| policy_revision(domain, path_str, canonical_str, enabled, &agent.bytes));
+    Some(StartupEntry {
+        row: Row {
+            id: label.into(),
+            name: service_name(label),
+            kind: "launch-agent",
+            state: state_name(state),
+            revision,
+            loaded: verified.then_some(status.is_some()),
+            keep_alive: verified.then_some(status.is_some() && agent.keep_alive),
+            pid: running
+                .as_ref()
+                .filter(|_| verified)
+                .map(|process| process.pid),
+            stop_revision: None,
+            system: false,
+            blocked_reason: None,
+        },
+        running,
+    })
 }
 
 fn vivo_program(label: &str, program: &str) -> bool {
@@ -533,6 +719,20 @@ pub fn snapshot() -> Result<Value, String> {
         })
         .collect();
     rows.extend(onedrive_entry(&home, &domain, flags.as_ref()));
+    let deadline = Instant::now() + Duration::from_secs(3);
+    if let Some(agents) = user_agents(&home, uid, deadline) {
+        rows.extend(agents.iter().filter_map(|agent| {
+            user_agent_entry(
+                agent,
+                &domain,
+                uid,
+                flags.as_ref(),
+                jobs.as_deref(),
+                deadline,
+            )
+            .map(|entry| entry.row)
+        }));
+    }
     rows.extend(VIVO_AGENTS.iter().filter_map(|(label, file, name)| {
         let path = PathBuf::from(format!("/Library/LaunchAgents/{file}.plist"));
         vivo_entry(&domain, label, &path, name, flags.as_ref(), jobs.as_deref())
@@ -580,8 +780,21 @@ pub fn set(params: &Value) -> Result<Value, String> {
     {
         let path = PathBuf::from(format!("/Library/LaunchAgents/{file}.plist"));
         vivo_entry(&domain, label, &path, name, flags.as_ref(), jobs.as_deref())
+    } else if generic_agent_label(id) {
+        let deadline = Instant::now() + Duration::from_secs(3);
+        user_agents(&home, uid, deadline).and_then(|agents| {
+            let agent = agents.iter().find(|agent| agent.label == id)?;
+            user_agent_entry(
+                agent,
+                &domain,
+                uid,
+                flags.as_ref(),
+                jobs.as_deref(),
+                deadline,
+            )
+        })
     } else {
-        return Err("只能设置已核验的 Homebrew 数据库或 vivo 服务".into());
+        return Err("此入口只支持已核验且在列表中的自启动服务".into());
     }
     .filter(|entry| {
         entry.row.revision.as_deref() == Some(revision)

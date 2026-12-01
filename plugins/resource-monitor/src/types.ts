@@ -1,5 +1,5 @@
 export interface Identity {pid:number;started:number;executable:string;uid:number}
-export interface BackgroundService {id:string;label:string;name:string;domain:string;plistPath:string;program:string;appPath:string|null;restart:string;restartHint:string;loaded:boolean;paused:boolean;identity:Identity|null;canStop:boolean;canResume:boolean;blockedReason:string}
+export interface BackgroundService {id:string;label:string;name:string;domain:string;plistPath:string;program:string;appPath:string|null;restart:string;restartHint:string;loaded:boolean;paused:boolean;identity:Identity|null;userOwned?:boolean;canStop:boolean;canResume:boolean;blockedReason:string}
 export interface ServiceSnapshot {at:number;supported:boolean;services:BackgroundService[]}
 export interface ServicePlan {token:string;expiresIn:number;action:'stop'|'resume';service:BackgroundService}
 export type ToolIconKey = 'python'|'postgresql'|'mysql'|'tmux'|'redis'|'android';
@@ -31,9 +31,30 @@ export interface SnapshotState {at:number;revision?:number;sampling?:boolean;sta
 export interface ScriptNode extends Identity {name:string;appPath:string|null}
 export interface ScriptRecord {id:string;process:ScriptNode;chain:ScriptNode[];responsible:ScriptNode|null;source:SourceOrigin|null;chainNote:string;firstSeen:number;lastSeen:number;running:boolean}
 export interface ScriptActivity extends SnapshotState {records:ScriptRecord[]}
-export interface ScriptObservation {id:string;windowId:number;owner:Identity;firstSeen:number;lastSeen:number;visible:boolean;candidateCount:number;requestApp?:string|null;candidates?:ScriptRecord[];canReplay?:boolean}
+export interface AdministratorAuthorization {
+  name:string;
+  pid:number;
+  path:string;
+  at:number;
+  status:'granted'|'canceled'|'failed';
+}
+export interface ScriptObservation {
+  id:string;
+  windowId:number;
+  owner:Identity;
+  firstSeen:number;
+  lastSeen:number;
+  visible:boolean;
+  candidateCount:number;
+  requestApp?:string|null;
+  administratorName?:string|null;
+  administratorAt?:number|null;
+  administrator?:AdministratorAuthorization|null;
+  candidates?:ScriptRecord[];
+  canReplay?:boolean;
+}
 export interface ScriptObserver {supported:boolean;enabled:boolean;keychainNames?:boolean;available:boolean;at:number;revision?:number;interval:number;records:ScriptRecord[];observations:ScriptObservation[];error?:string|null}
-export type StartupKind='mysql'|'postgresql'|'onedrive'|'vivo';
+export type StartupKind='mysql'|'postgresql'|'onedrive'|'vivo'|'launch-agent';
 export interface StartupRow {id:string;name:string;kind:StartupKind;state:'enabled'|'disabled'|'unknown';revision?:string|null;loaded?:boolean;keepAlive?:boolean;pid?:number;stopRevision?:string;system?:boolean;blockedReason?:string}
 export interface StartupSnapshot {rows:StartupRow[]}
 export interface FinderExtension {
@@ -60,10 +81,14 @@ export type SummaryLayout = 'auto'|'columns'|'compact';
 export interface Config {title?:string;summaryLayout?:SummaryLayout;sort?:Sort;display?:'all'|'top';limit?:number;showFootprint?:boolean;showRss?:boolean;showAccounting?:boolean;groupId?:string;selection?:{groupId?:string};sourceView?:string;scriptEventId?:string}
 export interface ApplicationState {canQuit:boolean;message:string;instances?:number;quitInstances?:string[];contextKind?:'arc'|'codex'|null}
 export interface QuitPlan {token:string;expiresIn:number;name:string;appPath:string;targets:Identity[];instanceId?:string;root?:Identity}
-export interface ContextEntry {id:string;token:string|null;title:string;detail:string;processes:Identity[];source:string;shared:boolean;ambiguous:boolean}
+export type CodexScope = 'desktop'|'local'|'archived'|'workers'|'owners';
+export interface CodexContextQuery {scope:CodexScope;offset:number;search:string}
+export interface CodexContextPage extends CodexContextQuery {nextOffset:number|null;previousOffset:number|null}
+export interface ContextEntry {id:string;token:string|null;title:string;detail:string;processes:Identity[];source:string;shared:boolean;ambiguous:boolean;archived?:boolean;outsidePage?:boolean;owners?:Identity[]}
 export interface PageContexts {
   kind:'arc'|'codex'|'unsupported';hint:string;mapping:'application-only'|'process-linked';at:number;entries:ContextEntry[];unmappedProcesses:number;
-  diagnostics?:{state:string;hint:string;at:number;unreadable?:number;unmatchedTasks?:number;readTasks?:number;partial?:boolean}|null;
+  codexPage?:CodexContextPage|null;
+  diagnostics?:{state:string;hint:string;at:number;unreadable?:number;writerServers?:number;unmatchedTasks?:number;readTasks?:number;partial?:boolean}|null;
 }
 export interface Context {preview?:boolean;title?:string;config?:Config;snapshot?:StatusSnapshot;canSaveConfig?:boolean}
 export interface Plan {token:string;force:boolean;expiresIn:number;targets:Process[];scope?:{kind:'instance'|'instances'|'process';name?:string;instanceId?:string;root?:Identity;instances?:Array<{id:string;root:Identity;count:number}>}}

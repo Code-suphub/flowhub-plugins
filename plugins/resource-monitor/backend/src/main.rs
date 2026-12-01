@@ -332,7 +332,7 @@ impl Monitor {
                     .find(|g| g.id == id)
                     .ok_or("应用已退出，请刷新")?;
                 match method {
-                    "contexts" => self.links.list(group, &self.snapshot.groups),
+                    "contexts" => self.links.list(group, &self.snapshot.groups, params),
                     "arc_tasks" => self.links.read_arc_tasks(
                         group,
                         &self.snapshot.groups,

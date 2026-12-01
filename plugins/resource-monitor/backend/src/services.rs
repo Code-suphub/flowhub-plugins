@@ -101,7 +101,7 @@ pub(crate) fn command_until(program: &str, args: &[&str], deadline: Instant) -> 
     (success && eof).then_some(bytes)
 }
 
-fn service_name(label: &str) -> String {
+pub(crate) fn service_name(label: &str) -> String {
     if let Some(package) = label.strip_prefix("homebrew.mxcl.") {
         return match package {
             "mysql" | "mysql@8.0" | "mysql@8.4" => "MySQL".into(),
