@@ -1,4 +1,4 @@
-import type {ApplicationState,Config,ContextEntry,Group,GroupDetail,GroupSummary,Identity,PageContexts,Process,RankingOrder,RankingSnapshot,RankingSort,ScriptActivity,Snapshot,StatusSnapshot,Sort,SortOrder} from './types';
+import type {ApplicationState,CodexContextQuery,Config,ContextEntry,Group,GroupDetail,GroupSummary,Identity,PageContexts,Process,RankingOrder,RankingSnapshot,RankingSort,ScriptActivity,Snapshot,StatusSnapshot,Sort,SortOrder} from './types';
 import {cardRowLimit} from './card-preferences';
 
 export function instanceStopReason(group:Group,instance:NonNullable<Group['instances']>[number]) {
@@ -20,9 +20,9 @@ export function detailControls(group:Group|undefined,state?:ApplicationState,sel
   const protectedCount=instances.filter(i=>!i.canTerminate).length;
   const stopHint=selectedId&&!instance||checkedIds.length&&invalid?'所选运行实例已退出或不可操作，请重新选择。':!instances.length?'当前没有仍在运行的实例。':!canStop&&instance&&group?instanceStopReason(group,instance):!canStop?'当前实例均受保护，无法结束。':
     !selectedId&&!checkedIds.length&&protectedCount?`将结束 ${stopIds.length} 个可操作实例，${protectedCount} 个受保护实例不在本次范围内。`:'';
-  return {instance,chooseInstance,canStop,stopIds,protectedCount,canOpen:application,stopHint,stopLabel:selectedId||instances.length===1?'结束此实例':checkedIds.length?'结束所选实例':'结束全部实例',
+  return {instance,chooseInstance,canStop,stopIds,protectedCount,canOpen:application,stopHint,stopLabel:selectedId||instances.length===1?'结束实例':checkedIds.length?'结束所选':'全部结束',
     canQuit:application&&(selectedId?!!instance&&!!state?.quitInstances?.includes(selectedId):!!state?.canQuit||(state?.quitInstances?.length??0)>1),
-    quitLabel:selectedId?'正常退出此实例':(state?.quitInstances?.length??0)>1?'选择实例退出':'正常退出应用',
+    quitLabel:selectedId?'退出实例':(state?.quitInstances?.length??0)>1?'选择退出':'退出应用',
     contextKind,contextLabel:contextKind==='arc'?'标签页':contextKind==='codex'?'对话与任务':undefined};
 }
 export const defaultRankingOrder:RankingOrder={key:'cpu',order:'descend'};
@@ -49,17 +49,26 @@ export function contextRows(contexts:PageContexts,snapshot:{groups:readonly {pro
   return contexts.entries.map(entry=>{
     const identities=[...new Map(entry.processes.map(p=>[processKey(p),p])).values()];
     const processes=expired?[]:identities.flatMap(id=>{const process=current.get(processKey(id));return process?[process]:[];});
+    const liveOwners=expired?[]:(entry.owners??[]).filter(owner=>current.has(processKey(owner)));
     const sum=(key:'memory'|'footprint'|'cpu')=>{const values=processes.flatMap(p=>p[key]==null?[]:[p[key]!]);return values.length?values.reduce((a,b)=>a+b,0):null;};
-    return {...entry,liveProcesses:processes,memory:sum('memory'),footprint:sum('footprint'),cpu:sum('cpu'),expired,
+    return {...entry,liveProcesses:processes,liveOwners,memory:sum('memory'),footprint:sum('footprint'),cpu:sum('cpu'),expired,
       incomplete:processes.length!==identities.length||processes.some(p=>p.memory==null||p.footprint==null),
       state:expired?'映射已过期':!identities.length?'未关联':!processes.length?'进程已退出':entry.shared?'共享进程':entry.ambiguous?'同名标签':processes.length<identities.length?'部分已退出':'已关联'};
   });
 }
 export type ContextRow=ReturnType<typeof contextRows>[number];
-export function sampleContexts(kind:'arc'|'codex',snapshot=sampleSnapshot()):PageContexts {
+export function sampleContexts(kind:'arc'|'codex',snapshot=sampleSnapshot(),request?:Partial<CodexContextQuery>):PageContexts {
   const group=snapshot.groups.find(g=>g.id===(kind==='arc'?'app:arc':'app:codex'))!,p=group.processes[kind==='arc'?1:2];
   const entry=(id:string,title:string,processes:Identity[],shared=false):ContextEntry=>({id,title,detail:kind==='codex'?'/Users/demo/projects/flowhub':'普通窗口标签',token:id,processes,source:kind==='codex'?'CODEX_THREAD_ID':'Arc 任务管理器',shared,ambiguous:false});
-  return {kind,mapping:'process-linked',at:snapshot.at,unmappedProcesses:2,diagnostics:{state:'ready',at:snapshot.at,hint:kind==='codex'?'模拟对话子进程关联，不包含共享界面内存。':'模拟任务管理器映射，同一 PID 不重复相加。'},hint:'只读模拟关联数据；未关联不代表零占用。',entries:[entry('demo-1','FlowHub 应用资源监控',[p],kind==='arc'),entry('demo-2','开发与调试',kind==='arc'?[p]:[],kind==='arc')]};
+  const scope=request?.scope??'desktop',search=request?.search??'';
+  const entries=[entry('demo-1','FlowHub 应用资源监控',[p],kind==='arc'),entry('demo-2','开发与调试',kind==='arc'?[p]:[],kind==='arc')];
+  if(kind==='codex'){
+    for(const row of entries)row.owners=[group.processes[0]];
+    if(scope==='archived')entries.push({...entry('demo-3','旧版监控验证',[]),archived:true});
+    for(const row of entries)row.outsidePage=!!row.archived!==(scope==='archived')||![row.title,row.detail].some(value=>value.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+  }
+  return {kind,mapping:'process-linked',at:snapshot.at,unmappedProcesses:2,diagnostics:{state:'ready',at:snapshot.at,writerServers:kind==='codex'?1:undefined,hint:kind==='codex'?'模拟对话子进程关联，不包含共享界面内存。':'模拟任务管理器映射，同一 PID 不重复相加。'},hint:'只读模拟关联数据；未关联不代表零占用。',entries,
+    codexPage:kind==='codex'?{scope,offset:0,search,previousOffset:null,nextOffset:null}:null};
 }
 export const bytes = (value:number|null|undefined) => {
   if (value == null || !Number.isFinite(value)) return '—';
@@ -78,6 +87,43 @@ export const processName = (p:Process) => p.displayName || p.name;
 export function matchesProcess(p:Process,q:string) {
   return [p.name,p.displayName??'',p.executable,p.launchExecutable??'',p.terminalOwner?.executable??'',p.cwd,p.parentName,String(p.pid),String(p.ppid),p.avd,p.runtimeProject?.name??'',p.runtimeProject?.root??'',p.runtimeProject?.entry??''].some(s=>s.toLocaleLowerCase().includes(q));
 }
+/** 进程表可排序的资源指标。 */
+export type ProcessSort = 'footprint'|'memory'|'cpu';
+/** 进程表的快捷筛选维度。 */
+export type ProcessFilter = 'all'|'high'|'service'|'unmapped'|'live';
+
+/** 高占用按足迹或 RSS ≥ 512 MiB、或 CPU ≥ 单核 25% 判定。 */
+export function filterProcesses(processes:readonly Process[],{query='',instanceId,filter='all',linked,services}:{
+  query?:string;instanceId?:string;filter?:ProcessFilter;linked?:ReadonlySet<string>|ReadonlyMap<string,unknown>;services?:ReadonlySet<string>;
+}={}) {
+  const search=query.trim().toLocaleLowerCase();
+  return processes.filter(process=>{
+    if((instanceId&&process.instanceId!==instanceId)||!matchesProcess(process,search))return false;
+    if(filter==='all')return true;
+    if(process.exited||process.moved)return false;
+    switch(filter){
+      case 'high': return (process.footprint??0)>=512*1024**2||(process.memory??0)>=512*1024**2||(process.cpu??0)>=25;
+      case 'service': return process.role==='后台服务'||!!services?.has(processKey(process));
+      case 'unmapped': return !!linked&&!linked.has(processKey(process));
+      case 'live': return true;
+    }
+  });
+}
+
+/** 排序始终把缺失指标放在末尾，同值保留采样顺序。锁定时按完整进程身份定位，新增行按采样顺序追加。 */
+export function sortProcesses(processes:readonly Process[],key:ProcessSort='footprint',order:SortOrder='descend',lockedKeys?:readonly string[]) {
+  if(lockedKeys){
+    const positions=new Map(lockedKeys.map((id,index)=>[id,index]));
+    return [...processes].sort((a,b)=>(positions.get(processKey(a))??lockedKeys.length)-(positions.get(processKey(b))??lockedKeys.length));
+  }
+  const value=(process:Process)=>{
+    const metric=process[key];
+    return process.exited||process.moved||metric==null||!Number.isFinite(metric)||
+      (key==='cpu'&&process.protection.startsWith('当前用户权限不足'))?null:metric;
+  };
+  return [...processes].sort((a,b)=>compareMetric(value(a),value(b),order));
+}
+
 export function matchesGroup(g:Omit<Group,'processes'|'instances'>,q:string) {
   return [g.name,g.source,g.appPath??'',g.origin?.name??'',g.origin?.appPath??'',g.presentation?.name??'',...(g.presentation?.sources??[]).flatMap(source=>[source.name,source.appPath??'']),...(g.presentation?.services??[]).flatMap(service=>[service.name,service.label])].some(s=>s.toLocaleLowerCase().includes(q));
 }

@@ -5,9 +5,10 @@ use std::{
     collections::HashSet,
     ffi::CStr,
     io::{Read, Write},
-    mem::{size_of, zeroed},
+    mem::{size_of, size_of_val, zeroed},
     sync::OnceLock,
-    os::{fd::AsRawFd, unix::net::UnixStream},
+    os::{fd::AsRawFd, unix::{ffi::OsStrExt, net::UnixStream}},
+    path::Path,
     time::Duration,
 };
 
@@ -419,6 +420,80 @@ pub fn codex_thread(target: &Identity) -> Result<Option<String>, ()> {
     Ok(thread)
 }
 
+pub fn is_codex_app_server(target: &Identity) -> bool {
+    if target.uid != uid()
+        || Path::new(&target.executable).file_name().and_then(|name| name.to_str()) != Some("codex")
+        || identity(target.pid).as_ref() != Some(target)
+    {
+        return false;
+    }
+    let Some(mut data) = process_arguments(target.pid) else { return false };
+    let app_server = argument_sections(&data)
+        .is_some_and(|(args, _)| args.iter().skip(1).any(|arg| *arg == b"app-server"));
+    data.fill(0);
+    app_server && identity(target.pid).as_ref() == Some(target)
+}
+
+// Darwin's struct vnode_fdinfowithpath from <sys/proc_info.h>.
+#[repr(C)]
+struct VnodeFdPath {
+    open_flags: u32,
+    status: u32,
+    offset: libc::off_t,
+    kind: i32,
+    guard_flags: u32,
+    vnode: libc::vnode_info_path,
+}
+
+fn writer_id(path: &Path, directory: &Path) -> Option<String> {
+    if path.parent()? != directory || path.extension()?.to_str()? != "lock" {
+        return None;
+    }
+    uuid::Uuid::parse_str(path.file_stem()?.to_str()?).ok().map(|id| id.to_string())
+}
+
+/// Inspect open descriptor paths only. Lock files themselves and their contents
+/// are never opened, and the result is valid only for this process identity.
+pub fn codex_writer_threads(target: &Identity, directory: &Path) -> Result<HashSet<String>, ()> {
+    const MAX_FDS: usize = 4096;
+    const PROC_PIDFDVNODEPATHINFO: libc::c_int = 2;
+    const FWRITE: u32 = 2;
+    if target.uid != uid() || identity(target.pid).as_ref() != Some(target) {
+        return Err(());
+    }
+    let fd_size = size_of::<libc::proc_fdinfo>();
+    let mut fds = vec![unsafe { zeroed::<libc::proc_fdinfo>() }; MAX_FDS];
+    let bytes = unsafe {
+        libc::proc_pidinfo(target.pid, libc::PROC_PIDLISTFDS, 0, fds.as_mut_ptr().cast(), (MAX_FDS * fd_size) as i32)
+    };
+    if bytes <= 0 || bytes as usize >= MAX_FDS * fd_size || bytes as usize % fd_size != 0 {
+        return Err(());
+    }
+    let mut threads = HashSet::new();
+    for fd in &fds[..bytes as usize / fd_size] {
+        if fd.proc_fdtype != libc::PROX_FDTYPE_VNODE as u32 {
+            continue;
+        }
+        let mut info: VnodeFdPath = unsafe { zeroed() };
+        let size = size_of::<VnodeFdPath>() as i32;
+        let result = unsafe {
+            libc::proc_pidfdinfo(target.pid, fd.proc_fd, PROC_PIDFDVNODEPATHINFO, (&mut info as *mut VnodeFdPath).cast(), size)
+        };
+        if result != size || info.open_flags & FWRITE == 0 {
+            continue;
+        }
+        let path = &info.vnode.vip_path;
+        let buffer = unsafe { std::slice::from_raw_parts(path.as_ptr().cast::<u8>(), size_of_val(path)) };
+        if let Ok(name) = CStr::from_bytes_until_nul(buffer) {
+            let path = Path::new(std::ffi::OsStr::from_bytes(name.to_bytes()));
+            if let Some(id) = writer_id(path, directory) {
+                threads.insert(id);
+            }
+        }
+    }
+    if identity(target.pid).as_ref() == Some(target) { Ok(threads) } else { Err(()) }
+}
+
 fn node_entry_argument(arguments: &[&[u8]]) -> Option<String> {
     let mut index = 1;
     while index < arguments.len() {
@@ -503,6 +578,26 @@ fn metadata(pid: i32, exe: &str) -> (String, String) {
 #[cfg(test)]
 mod argument_tests {
     use super::*;
+
+    #[test]
+    fn writer_descriptor_counts_only_open_files_in_the_exact_codex_lock_directory() {
+        let parent = std::env::temp_dir().join(format!("flowhub-writers-{}", uuid::Uuid::new_v4()));
+        let directory = parent.join("thread-writer-locks");
+        std::fs::create_dir_all(&directory).unwrap();
+        let id = uuid::Uuid::new_v4().to_string();
+        let path = directory.join(format!("{id}.lock"));
+        let other_path = parent.join(format!("{id}.lock"));
+        let file = std::fs::File::create(&path).unwrap();
+        let unrelated = std::fs::File::create(&other_path).unwrap();
+        let dir = directory.canonicalize().unwrap();
+        let current = identity(std::process::id() as i32).unwrap();
+        assert_eq!(codex_writer_threads(&current, &dir).unwrap(), HashSet::from([id]));
+        drop(file);
+        assert!(codex_writer_threads(&current, &dir).unwrap().is_empty());
+        drop(unrelated);
+        std::fs::remove_dir_all(parent).unwrap();
+    }
+
     #[test]
     fn root_control_needs_both_helper_authorization_and_eligible_target_without_removing_core_guards() {
         let vivo="/Applications/pcsuite.app/Contents/Resources/vivo_remote_watch";

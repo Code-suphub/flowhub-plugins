@@ -8,12 +8,12 @@ import type {Api,StartupRow,StartupSnapshot} from './types';
 
 const states={enabled:'已开启',disabled:'已关闭',unknown:'暂无法核实'};
 const homebrew='Homebrew · 当前用户登录服务';
-const sources={mysql:homebrew,postgresql:homebrew,onedrive:'OneDrive Launcher · 登录项',vivo:'vivo 办公套件 · 当前用户服务'};
+const sources={mysql:homebrew,postgresql:homebrew,onedrive:'OneDrive Launcher · 登录项',vivo:'vivo 办公套件 · 当前用户服务','launch-agent':'LaunchAgent · 当前用户登录服务'};
 type RootAccess='checking'|'ready'|'authorize'|'upgrade';
 type Selection={row:StartupRow;action:'policy'|'stop'};
 
 export function StartupSettings({api,scope,rootAccess,onAuthorize,onStopped,onClose}:{
-  api:Api;scope?:string;rootAccess:RootAccess;onAuthorize:()=>void;onStopped:()=>void;onClose:()=>void;
+  api:Api;scope?:string|string[];rootAccess:RootAccess;onAuthorize:()=>void;onStopped:()=>void;onClose:()=>void;
 }){
   const [data,setData]=useState<StartupSnapshot>();
   const [error,setError]=useState<DisplayError>('');
@@ -71,7 +71,7 @@ export function StartupSettings({api,scope,rootAccess,onAuthorize,onStopped,onCl
     finally{operating.current=false;if(alive.current)setBusy(false);}
   }
 
-  const rows=data?.rows.filter(row=>!scope||(scope==='vivo'?row.kind==='vivo':row.id===scope))??[];
+  const rows=data?.rows.filter(row=>!scope||(Array.isArray(scope)?scope.includes(row.id):scope==='vivo'?row.kind==='vivo':row.id===scope))??[];
   const restoring=selected?.row.state==='disabled';
   const stopping=selected?.action==='stop';
   const inactive=api.preview||loading||busy||!!selected;
@@ -83,14 +83,15 @@ export function StartupSettings({api,scope,rootAccess,onAuthorize,onStopped,onCl
     {notice?<Alert type={notice.warning?'warning':'success'} showIcon className="mb-3" title={notice.text}/>:null}
     <div className="grid gap-3">{rows.map(row=>{
       const database=row.kind==='mysql'||row.kind==='postgresql';
+      const launchAgent=row.kind==='launch-agent';
       const canShowStop=database&&row.state==='disabled'&&row.loaded;
       return <article className="background-service-record" key={row.id}>
       <div className="flex flex-wrap items-center gap-2"><strong>{row.name}</strong><Tag color={row.state==='enabled'?'green':undefined}>{states[row.state]}</Tag>
-        {database&&row.loaded!==undefined?<Tag>{row.loaded?'服务已加载':'服务未加载'}</Tag>:null}
+        {(database||launchAgent)&&row.loaded!==undefined?<Tag>{row.loaded?'服务已加载':'服务未加载'}</Tag>:null}
         {row.pid?<Tag>PID {row.pid}</Tag>:null}
       </div>
       <p className="muted text-xs mt-1">{row.system?'vivo 办公套件 · 系统服务（root）':row.blockedReason?'vivo 办公套件 · macOS 登录窗口':sources[row.kind]} · {row.id}</p>
-      {row.keepAlive||canShowStop?<p className="muted text-xs mt-2">{row.keepAlive?'结束进程后会自动重启。':'服务仍在运行，可能自动重启。'}{database&&!canShowStop?'关闭自启动后可停止服务。':''}</p>:null}
+      {row.keepAlive||canShowStop?<p className="muted text-xs mt-2">{row.keepAlive?'结束进程后会自动重启。':'服务仍在运行，可能自动重启。'}{launchAgent?'可在「后台服务」中暂停。':database&&!canShowStop?'关闭自启动后可停止服务。':''}</p>:null}
       {canShowStop&&!row.stopRevision?<p className="warning text-xs mt-2">暂无法核验停止条件，请刷新。</p>:null}
       <div className="flex flex-wrap items-center justify-end gap-2 mt-2">
         {row.blockedReason?<span className="muted text-xs">{row.blockedReason}</span>

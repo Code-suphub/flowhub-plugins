@@ -6,6 +6,7 @@ import {historyModel,type ResourceMetric,type ResourceReport} from './history-mo
 const metrics:[ResourceMetric,string][]=[['cpu','CPU'],['footprint','活跃足迹'],['rss','RSS']];
 const retention=[{value:'48',label:'48 小时'},{value:'168',label:'7 天'}];
 
+/** 展示当前应用的历史采样与全局保留设置。 */
 export const ResourceHistory=memo(function ResourceHistory({api,groupId}:{api:Api;groupId:string}){
  const [stored,setStored]=useState<ResourceReport>();const report=stored?.groupId===groupId?stored:undefined;
  const [metric,setMetric]=useState<ResourceMetric>('footprint'),[error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -39,18 +40,18 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId}:{api:Ap
  }
  const model=useMemo(()=>report?historyModel(report,metric):undefined,[report,metric]);
  return <section className="resource-history" aria-label="资源历史" data-history-group={groupId}>
-  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+  <Tabs value={metric} onValueChange={value=>setMetric(value as ResourceMetric)}>
+  <div className="resource-history-toolbar">
    <div className="flex items-center gap-1"><strong className="text-xs">历史曲线</strong><HelpPopover label="资源历史说明">后台运行期间，每分钟保存一次各应用的 CPU、活跃足迹和 RSS，页面关闭后继续记录。保留时间对所有应用生效；缩短时会清理过期记录。CPU 按单核 100% 计算，可超过 100%；这是采样时的读数，不是分钟均值。应用退出、重启或采样失败保留断点，未取得的指标不填零。只保存匿名应用标识、指标和时间。</HelpPopover></div>
-   <div className="flex items-center gap-2"><span className="muted text-xs">保留</span><Select ariaLabel="资源历史保留时间" options={retention} value={String(report?.hours??48)} disabled={!report||busy||api.preview} onChange={hours=>void change(Number(hours))}/></div>
+   {report?<TabsList aria-label="资源历史指标" className="flex gap-1">{metrics.map(([key,label])=><TabsTrigger key={key} value={key} className="resource-history-tab">{label}</TabsTrigger>)}</TabsList>:null}
+   <div className="resource-history-retention flex items-center gap-2"><span className="muted text-xs">保留</span><Select ariaLabel="资源历史保留时间" options={retention} value={String(report?.hours??48)} disabled={!report||busy||api.preview} onChange={hours=>void change(Number(hours))}/></div>
   </div>
-  {report?.hours===168?<p className="muted text-xs mb-2">改回 48 小时会清理更早记录。</p>:null}
+  {report?.hours===168?<p className="muted text-xs">改回 48 小时会清理更早记录。</p>:null}
   {error||report?.error?<div className="flex items-center gap-2 mb-2"><p role="alert" className="danger text-xs">{error||report?.error}</p><Button size="sm" variant="ghost" disabled={busy} onClick={()=>setReload(value=>value+1)}>重新读取</Button></div>:null}
-  {report?<Tabs value={metric} onValueChange={value=>setMetric(value as ResourceMetric)}>
-   <TabsList aria-label="资源历史指标" className="flex gap-1 mb-2">{metrics.map(([key,label])=><TabsTrigger key={key} value={key} className="resource-history-tab">{label}</TabsTrigger>)}</TabsList>
-   {metrics.map(([key,label])=><TabsPanel key={key} value={key}>
-    <div className="resource-history-plot">{report.points.length&&model?<HistoryChart points={model.points} from={report.from} to={report.to} max={model.max} unit={model.unit} gapMs={95_000} label={label+'历史曲线'} formatValue={point=>key==='cpu'?point.value!.toFixed(1)+'%':bytes(point.value!*model.factor)}/>:<EmptyState size="compact" title="暂无此应用的历史记录" description="后台会自动积累，下一分钟继续采样。"/>}</div>
-   </TabsPanel>)}
-  </Tabs>:!error?<p role="status" className="muted text-xs py-3">正在读取已保存的历史…</p>:null}
-  {report?.points.length?<p className="muted text-xs mt-1">每分钟记录 · {report.points.length} 次采样 · 最近 {new Date(report.points.at(-1)!.at).toLocaleString()}{report.truncated?' · 仅显示最近 12000 次采样':''}</p>:null}
+  {report?metrics.map(([key,label])=><TabsPanel key={key} value={key}>
+    <div className="resource-history-plot">{report.points.length&&model?<HistoryChart height={86} points={model.points} from={report.from} to={report.to} max={model.max} unit={model.unit} gapMs={95_000} label={label+'历史曲线'} formatValue={point=>key==='cpu'?point.value!.toFixed(1)+'%':bytes(point.value!*model.factor)}/>:<EmptyState size="compact" title="暂无此应用的历史记录" description="后台会自动积累，下一分钟继续采样。"/>}</div>
+   </TabsPanel>):!error?<p role="status" className="muted text-xs py-3">正在读取历史…</p>:null}
+  {report?.truncated?<p className="muted text-xs">仅显示最近 12000 次采样</p>:null}
+  </Tabs>
  </section>;
 });

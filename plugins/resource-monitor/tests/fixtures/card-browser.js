@@ -1,7 +1,7 @@
 (async()=>{
   const checks=[],errors=[];
   const assert=(condition,message)=>{if(!condition)throw Error(message);};
-  const wait=async(predicate,message)=>{for(let i=0;i<150;i++){if(predicate())return;await new Promise(done=>setTimeout(done,10));}throw Error(message);};
+  const wait=async(predicate,message)=>{for(let i=0;i<300;i++){if(predicate())return;await new Promise(done=>setTimeout(done,10));}throw Error(message);};
   const frames=[];
   const token='card-test-token';
   const snapshot={at:Date.now(),system:{totalMemory:34359738368,usedMemory:15247133900,cpuUsage:12.8,swapUsed:24105457336,pressure:'normal'},rows:Array.from({length:28},(_,index)=>({
@@ -28,6 +28,8 @@
   const postgresSummary={...fixtureSummary,id:'postgres',name:'PostgreSQL 14',appPath:null,processCount:1,instanceCount:1};
   const postgresGroup={...postgresSummary,processes:[postgresProcess],instances:[{...fixtureGroup.instances[0],id:postgresProcess.instanceId,root:postgresProcess}]};
   const onedriveStartup={id:'com.microsoft.OneDriveLauncher',name:'OneDrive',kind:'onedrive',state:'enabled',revision:null};
+  const userAgent={id:'test.fixture.wrapper',name:'Wrapper Agent',kind:'launch-agent',state:'enabled',revision:'7'.repeat(64),loaded:true,keepAlive:true,pid:181};
+  const scheduledAgent={id:'test.fixture.scheduled',name:'Scheduled Agent',kind:'launch-agent',state:'enabled',revision:'8'.repeat(64),loaded:false};
   const vivoAgent={id:'com.vivo.pcsuite.SyncService',name:'vivo 同步服务',kind:'vivo',state:'enabled',revision:'c'.repeat(64)};
   const vivoWatch={id:'com.vivo.control.watch',name:'vivo 远控守护服务',kind:'vivo',state:'enabled',revision:'d'.repeat(64),system:true};
   const vivoLogin={id:'com.vivo.control.serviceAgentLogin',name:'vivo 登录窗口远控服务',kind:'vivo',state:'unknown',revision:null,blockedReason:'此服务在 macOS 登录窗口运行，当前用户会话无法配置。'};
@@ -66,9 +68,9 @@
       }
       if(['startup_snapshot','startup_set','startup_stop','login_items_settings'].includes(data.method)){
         let result={ok:true};
-        if(data.method==='startup_snapshot')result={rows:[mysqlStartup,postgresStartup,onedriveStartup,vivoAgent,vivoWatch,vivoLogin]};
+        if(data.method==='startup_snapshot')result={rows:[mysqlStartup,postgresStartup,onedriveStartup,vivoAgent,vivoWatch,vivoLogin,userAgent,scheduledAgent]};
         if(data.method==='startup_set'){
-          const row=[mysqlStartup,postgresStartup,vivoAgent,vivoWatch].find(row=>row.id===data.params.id);
+          const row=[mysqlStartup,postgresStartup,vivoAgent,vivoWatch,userAgent,scheduledAgent].find(row=>row.id===data.params.id);
           assert(data.params.confirmed&&row&&data.params.revision===row.revision,'startup confirmation lost its exact service and revision');
           row.state=data.params.enabled?'enabled':'disabled';
           row.revision=(data.params.enabled?'a':'b').repeat(64);
@@ -101,8 +103,9 @@
           if(typeof data.params.enabled==='boolean')host.observerEnabled=data.params.enabled;
           if(typeof data.params.keychainNames==='boolean')host.keychainNames=data.params.keychainNames;
         }
-        const observation={id:'auth-fixture',windowId:42,owner:script,firstSeen:at-3000,lastSeen:at,visible:true,candidateCount:1,requestApp:host.keychainNames?'Arc':null};
-        const result=data.method==='script_observer_event'?{...observation,candidates:[scriptRecords[0]],canReplay:true}:data.method==='script_observer_replay'?{shown:true}:{supported:true,enabled:host.observerEnabled!==false,keychainNames:host.keychainNames===true,available:true,revision:at,at,interval:1,records:scriptRecords,observations:[observation]};
+        const administrator=host.adminResult?{name:'sfltool',pid:25277,path:'/usr/bin/sfltool',at:host.adminResult,status:'granted'}:null;
+        const observation={id:'auth-fixture',windowId:42,owner:script,firstSeen:at-3000,lastSeen:at,visible:!administrator,candidateCount:1,requestApp:host.keychainNames?'Arc':null,administratorName:host.adminLabel?'sfltool':null,administratorAt:administrator?.at};
+        const result=data.method==='script_observer_event'?{...observation,administrator,candidates:[scriptRecords[0]],canReplay:true}:data.method==='script_observer_replay'?{shown:true}:{supported:true,enabled:host.observerEnabled!==false,keychainNames:host.keychainNames===true,available:true,revision:at,at,interval:1,records:scriptRecords,observations:[observation]};
         event.source.postMessage({type:'flowhub:response',id:data.id,result},'*');return;
       }
       if(data.method==='set_view_preferences')changeView(data.params);
@@ -110,7 +113,7 @@
       const group=data.params?.groupId==='postgres'?postgresGroup:fixtureGroup;
       const rankingGroups=[{...fixtureSummary,processCount:3,instanceCount:3},postgresSummary];
       if(includeSystem)rankingGroups.push({...postgresSummary,id:systemRow.id,name:systemRow.name,system:true});
-      const payload=data.method==='group_detail'?{at,groupId:group.id,group,elsewhere:[],contextProcesses:[]}:data.method==='application_state'?{canQuit:false,message:'fixture'}:data.method==='terminate_preview'?{token:'fixture-review-only',expiresIn:30,targets:fixtureProcesses.filter(p=>data.params.instanceIds.includes(p.instanceId)),scope:{kind:'instances',name:'Codex',instances:fixtureGroup.instances.filter(i=>data.params.instanceIds.includes(i.id))}}:['ranking_snapshot','set_view_preferences'].includes(data.method)?{...result,groups:rankingGroups}:result;
+      const payload=data.method==='group_detail'?{at,groupId:group.id,group,elsewhere:[],contextProcesses:[]}:data.method==='application_state'?{canQuit:false,message:'fixture',contextKind:data.params.groupId==='app:codex'?'codex':null}:data.method==='terminate_preview'?{token:'fixture-review-only',expiresIn:30,targets:fixtureProcesses.filter(p=>data.params.instanceIds.includes(p.instanceId)),scope:{kind:'instances',name:'Codex',instances:fixtureGroup.instances.filter(i=>data.params.instanceIds.includes(i.id))}}:['ranking_snapshot','set_view_preferences'].includes(data.method)?{...result,groups:rankingGroups}:result;
       if(data.method==='terminate_confirm')throw Error('browser fixture must never execute termination');
       event.source.postMessage({type:'flowhub:response',id:data.id,result:payload},'*');return;
     }
@@ -380,6 +383,13 @@
     await wait(()=>doc(main).querySelector('.script-record-toggle')?.textContent.includes('钥匙串访问 · Arc'),'keychain requester missing from authorization history');
     assert(doc(main).querySelector('.script-record-detail').textContent.includes('/usr/bin/osascript'),'keychain evidence replaced the independent script chain');
     assert(main.messages.filter(message=>message.method==='script_observer_config'&&message.params.keychainNames===true).length===1,'keychain observation should configure once');
+    main.keychainNames=false;
+    main.adminLabel=true;
+    await wait(()=>doc(main).querySelector('.script-record-detail')?.textContent.includes('系统弹窗显示的请求方为 sfltool'),'administrator name should appear in the open record');
+    main.adminResult=Date.now();
+    await wait(()=>doc(main).querySelector('.script-record-detail')?.textContent.includes('/usr/bin/sfltool'),'authorization result should arrive without reopening the record');
+    const authDetails=doc(main).querySelector('.script-record-detail').textContent;
+    assert(authDetails.includes('25277')&&authDetails.includes('已授权'),'authorization detail omitted PID or result');
     const observationSwitch=doc(main).querySelector('[aria-label="自动观察与右上角提示"]');observationSwitch.click();
     await wait(()=>observationSwitch.getAttribute('aria-checked')==='false','observer switch did not pause');
     assert(main.messages.filter(message=>message.method==='script_observer_config'&&message.params.enabled===false).length===1,'observer switch duplicated its write');
@@ -389,6 +399,7 @@
     doc(main).querySelector('button[aria-label="查看 Codex 进程"]').click();
     await wait(()=>doc(main).querySelector('input[aria-label="选择实例 PID 103"]'),'instance checkboxes missing');
     await wait(()=>doc(main).querySelector('.detail-modal').textContent.includes('会自动重启'),'verified service restart hint missing');
+    main.element.style.height='640px';
     const history=()=>doc(main).querySelector('.resource-history');
     await wait(()=>history()?.querySelector('.fh-history-chart svg'),'saved history did not load');
     assert(history().querySelector('[role=tab][aria-selected=true]').textContent==='活跃足迹','default history metric changed');
@@ -401,38 +412,93 @@
       await wait(()=>history().querySelector('output')?.textContent.includes(value),'keyboard cursor lost selected metric');
       assert(Math.abs(history().offsetHeight-firstHeight)<2,'history metric changed outer size');
     }
-    for(const width of [1024,600,380])for(const theme of ['light','dark']){
+    await wait(()=>doc(main).getElementById('process-detail-tabs-tab-pages'),'Codex context tab missing');
+    const managementModal=()=>doc(main).querySelector('.process-detail-modal');
+    const detailTab=key=>doc(main).getElementById('process-detail-tabs-tab-'+key);
+    const activeTableBody=()=>managementModal().querySelector('.detail-tab-panel[aria-hidden=false] .detail-list-table .ant-table-body');
+    for(const width of [1400,600,380])for(const theme of ['light','dark']){
       main.element.style.width=width+'px';doc(main).documentElement.dataset.theme=theme;
+      doc(main).defaultView.dispatchEvent(new Event('flowhub-theme-change'));
       await new Promise(done=>setTimeout(done,20));
       assert(history().querySelector('.resource-history-plot').scrollHeight<240,'history plot is unbounded');
+      const chartSvg=historySvg(),chartRect=chartSvg.getBoundingClientRect(),vb=chartSvg.viewBox.baseVal;
+      assert(Math.abs(chartRect.width/chartRect.height-vb.width/vb.height)<0.05,'history chart SVG text is stretched');
       assert(doc(main).querySelectorAll('.resource-history').length===1,'duplicate history block');
-      const body=doc(main).querySelector('.detail-modal .ant-modal-body');assert(body.clientHeight>0&&body.scrollHeight>=body.clientHeight,'detail scroll region missing');
+      const body=doc(main).querySelector('.process-detail-modal .ant-modal-body');
+      assert(body.clientHeight>0&&body.scrollHeight<=body.clientHeight+1,'modal body should stay fixed');
+      assert(body.scrollWidth<=body.clientWidth+1,'detail needs page-level horizontal scrolling');
+      const table=activeTableBody();
+      assert(body.querySelector('.detail-list-table .ant-table-header thead')&&table?.querySelector('tbody .ant-table-row'),'instance table lost its fixed headers or rows');
+      const outerHeight=managementModal().offsetHeight;
+      for(const key of ['processes','pages','instances']){
+        detailTab(key).click();
+        await wait(()=>detailTab(key).getAttribute('aria-selected')==='true','detail tab did not activate');
+        assert(Math.abs(managementModal().offsetHeight-outerHeight)<1,`detail tabs changed the modal height: w=${width} theme=${theme} key=${key} outer=${outerHeight} now=${managementModal().offsetHeight} bh=${body.offsetHeight}`);
+      }
+      if(width<800){
+        const activeBody=activeTableBody();
+        activeBody.scrollLeft=activeBody.scrollWidth;
+        assert(activeBody.scrollLeft>0,'narrow table cannot scroll to its operation column');
+        activeBody.scrollLeft=0;
+      }
     }
     main.element.style.width='380px';
+    detailTab('processes').click();
+    await wait(()=>activeTableBody()?.querySelector('.name-link'),'process table missing');
+    const header=managementModal().querySelector('.detail-tab-panel[aria-hidden=false] .ant-table-header');
+    const filter=managementModal().querySelector('[aria-label="进程快捷筛选"]');
+    const sortHeader=[...header.querySelectorAll('th')].find(th=>th.textContent.includes('内存足迹'));
+    assert(sortHeader.getAttribute('aria-sort')==='descending','process default footprint sort missing');
+    sortHeader.click();
+    await wait(()=>sortHeader.getAttribute('aria-sort')==='ascending','process sorter did not respond');
+    const lock=()=>managementModal().querySelector('.lock-process-order');
+    lock().click();await wait(()=>lock().getAttribute('aria-pressed')==='true','process order lock missing');
+    lock().click();
+    const processNameButton=activeTableBody().querySelector('.name-link');
+    processNameButton.focus();
+    processNameButton.click();
+    await wait(()=>activeTableBody()?.querySelector('.process-inline-detail')?.textContent.includes('当前父进程'),'process sources did not expand in the row');
+    assert(processNameButton.getAttribute('aria-expanded')==='true','process name is missing expansion state');
+    const top=header.getBoundingClientRect().top;
+    const filterTop=filter.getBoundingClientRect().top;
+    activeTableBody().scrollTop=activeTableBody().scrollHeight;
+    assert(activeTableBody().scrollTop>0,'expanded process table did not scroll');
+    assert(header.getBoundingClientRect().top===top&&filter.getBoundingClientRect().top===filterTop,'table headers or filter moved with process rows');
+    processNameButton.click();
+    await wait(()=>processNameButton.getAttribute('aria-expanded')==='false','process row did not close');
+    const trendToggle=()=>managementModal().querySelector('.trend-toggle');
+    trendToggle().click();
+    await wait(()=>trendToggle().getAttribute('aria-expanded')==='false','trend region did not collapse');
+    assert(doc(main).getElementById('process-detail-trend').hidden,'collapsed plot still occupies space');
+    trendToggle().click();
+    await wait(()=>trendToggle().getAttribute('aria-expanded')==='true','trend region did not reopen');
+    detailTab('instances').click();
+    await wait(()=>activeTableBody()?.querySelector('input[aria-label="选择实例 PID 103"]'),'return to instance table failed');
+    checks.push('stable detail tabs; process sorting and lock; inline process details; fixed table header and filter; trend collapse');
     const retention=()=>history().querySelector('[aria-label="资源历史保留时间"]');
     retention().click();await wait(()=>history().querySelector('[role=option]'),'retention options missing');
     [...history().querySelectorAll('[role=option]')].find(option=>option.textContent==='7 天').click();
     await wait(()=>retention().textContent.includes('7 天'),'retention save was not reflected');
     assert(main.messages.some(m=>m.method==='resource_history_settings'&&m.params.hours===168),'retention did not use persistent API');
-    checks.push('persisted CPU/footprint/RSS; chart keyboard cursor; fixed plot; light/dark 1024/600/380; retention save');
+    checks.push('persisted CPU/footprint/RSS; chart keyboard cursor; fixed plot; light/dark 1400/600/380; retention save');
     const rootCheckbox=doc(main).querySelector('input[aria-label="选择实例 PID 103"]');
     assert(rootCheckbox.disabled,'root instance must remain protected');
     assert(doc(main).body.textContent.includes('root 进程：当前授权仅用于采集，不支持结束。'),'root protection reason missing');
     assert([...doc(main).querySelectorAll('.detail-modal button')].some(button=>button.textContent==='后台服务 (1)'),'matched application service shortcut missing');
-    assert([...doc(main).querySelectorAll('button')].some(button=>button.textContent==='结束全部实例'),'initial bulk label missing');
+    assert([...doc(main).querySelectorAll('button')].some(button=>button.textContent==='全部结束'),'initial bulk label missing');
     doc(main).querySelector('.ant-modal .ant-table-thead input[type="checkbox"]').click();
-    await wait(()=>[...doc(main).querySelectorAll('button')].some(button=>button.textContent==='结束所选实例'),'checkbox selection did not change bulk action');
+    await wait(()=>[...doc(main).querySelectorAll('button')].some(button=>button.textContent==='结束所选'),'checkbox selection did not change bulk action');
     assert(!rootCheckbox.checked,'select all included root instance');
-    [...doc(main).querySelectorAll('button')].find(button=>button.textContent==='结束所选实例').click();
+    [...doc(main).querySelectorAll('button')].find(button=>button.textContent==='结束所选').click();
     await wait(()=>doc(main).body.textContent.includes('结束这 2 个运行实例？'),'bulk review did not show instance count');
     const bulkRequest=main.messages.findLast(message=>message.method==='terminate_preview');
     assert(JSON.stringify(bulkRequest.params.instanceIds)===JSON.stringify(['instance-101','instance-102']),'bulk preview scope includes unselected/protected instances');
     const cancelReview=[...doc(main).querySelectorAll('.ant-modal-footer button')].find(button=>button.textContent.replace(/\s/g,'')==='取消');
     assert(cancelReview,'bulk review cancel button missing');
     await wait(()=>!cancelReview.disabled,'bulk review remained busy');cancelReview.click();
-    await wait(()=>{const action=[...doc(main).querySelectorAll('button')].find(button=>button.textContent==='结束所选实例');return action&&!action.disabled;},'cancel did not release the selected action');
+    await wait(()=>{const action=[...doc(main).querySelectorAll('button')].find(button=>button.textContent==='结束所选');return action&&!action.disabled;},'cancel did not release the selected action');
     main.failMethod='terminate_preview';
-    [...doc(main).querySelectorAll('button')].find(button=>button.textContent==='结束所选实例').click();
+    [...doc(main).querySelectorAll('button')].find(button=>button.textContent==='结束所选').click();
     await wait(()=>doc(main).querySelector('.detail-modal .request-diagnostics'),'failed request details missing');
     const failure=main.messages.findLast(message=>message.method==='terminate_preview');
     const diagnostic=doc(main).querySelector('.detail-modal .request-diagnostics');diagnostic.querySelector('summary').click();
@@ -503,11 +569,18 @@
     startupConfirm('确认关闭').click();
     await wait(()=>rootButton()?.textContent==='恢复自启动','vivo root policy did not update');
     assert(startupRow('vivo 同步服务').textContent.includes('已开启'),'root change affected a different vivo service');
+    const userAgentRow=()=>startupRow(userAgent.name);
+    assert(userAgentRow().textContent.includes('结束进程后会自动重启')&&startupRow(scheduledAgent.name).textContent.includes('服务未加载'),'generic LaunchAgent states missing');
+    userAgentRow().querySelector('button').click();
+    await wait(()=>startupConfirm('确认关闭'),'user LaunchAgent confirmation missing');
+    startupConfirm('确认关闭').click();
+    await wait(()=>userAgentRow().textContent.includes('已关闭服务已加载'),'startup policy interrupted an existing LaunchAgent');
+    assert(startupRow(scheduledAgent.name).textContent.includes('已开启'),'user LaunchAgent change affected a different job');
     const startupMessages=main.messages.slice(startupStart);
-    assert(startupMessages.filter(message=>message.method==='startup_set').length===3&&startupMessages.filter(message=>message.method==='startup_stop').length===1,'startup or stop changes were duplicated');
+    assert(startupMessages.filter(message=>message.method==='startup_set').length===4&&startupMessages.filter(message=>message.method==='startup_stop').length===1,'startup or stop changes were duplicated');
     assert(!startupMessages.some(message=>['terminate_confirm','service_preview','service_confirm'].includes(message.method)),'startup settings touched running services');
     startupDrawer().querySelector('.ant-drawer-close').click();await wait(()=>!startupDrawer(),'startup drawer did not close');
-    checks.push('MySQL startup status and separate confirmed stop; individual vivo root service; OneDrive settings navigation');
+    checks.push('MySQL startup status and separate confirmed stop; individual vivo root service; OneDrive settings navigation; verified user LaunchAgent startup and exact policy changes');
     doc(main).querySelector('button[aria-label="查看 PostgreSQL 14 进程"]').click();
     const postgresShortcut=()=>[...doc(main).querySelectorAll('.detail-modal button')].find(button=>button.textContent==='自启动 / 后台服务');
     await wait(postgresShortcut,'PostgreSQL service shortcut missing without privileged match');

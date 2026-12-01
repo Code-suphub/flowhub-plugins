@@ -1,5 +1,5 @@
 import {defaultRankingOrder,detailFrom,rankingFrom,sampleContexts,sampleScriptActivity,sampleSnapshot,statusFrom} from './model';
-import type {Api,Config,Context,GroupDetail,RankingOrder} from './types';
+import type {Api,CodexContextQuery,Config,Context,GroupDetail,RankingOrder} from './types';
 import {RequestError,requestLabel} from './errors';
 
 export function createApi(host:Window):Api {
@@ -85,7 +85,7 @@ export function createApi(host:Window):Api {
         ]} as T);
         if(method==='script_observer_status')return Promise.resolve({supported:true,enabled:false,available:true,at:Date.now(),interval:1,records:sampleScriptActivity().records,observations:[]} as T);
         if(method==='script_activity')return Promise.resolve(sampleScriptActivity() as T);
-        if(method==='contexts')return Promise.resolve(sampleContexts(params.groupId==='app:arc'?'arc':'codex') as T);
+        if(method==='contexts')return Promise.resolve(sampleContexts(params.groupId==='app:arc'?'arc':'codex',undefined,params as Partial<CodexContextQuery>) as T);
         if(method==='application_state')return Promise.resolve({canQuit:false,quitInstances:[],message:'预览模式不执行退出操作。',contextKind:params.groupId==='app:arc'?'arc':params.groupId==='app:codex'?'codex':null} as T);
         return Promise.reject(new Error('浏览器预览不执行清理操作'));
       }

@@ -40,7 +40,18 @@ export async function checkCardBrowser(packageRoot) {
   try {
     await new Promise(done=>server.listen(0,'127.0.0.1',done));
     const url=`http://127.0.0.1:${server.address().port}/__test.html`;
-    child=spawn(chrome,['--headless=new',`--user-data-dir=${profile}`,'--no-first-run','--disable-gpu','--disable-background-networking','--dump-dom','--virtual-time-budget=20000',url],{stdio:['ignore','pipe','pipe']});
+    const args=[
+      '--headless=new',
+      `--user-data-dir=${profile}`,
+      '--no-first-run',
+      '--disable-gpu',
+      '--disable-background-networking',
+      '--dump-dom',
+      '--virtual-time-budget=20000',
+    ];
+    // A temporary Chrome profile still uses the macOS login keychain by default.
+    if(process.platform==='darwin')args.push('--use-mock-keychain');
+    child=spawn(chrome,[...args,url],{stdio:['ignore','pipe','pipe']});
     let stdout='',stderr='';
     child.stdout.on('data',chunk=>{stdout+=chunk;});child.stderr.on('data',chunk=>{stderr+=chunk;});
     const code=await new Promise((done,reject)=>{
