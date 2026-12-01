@@ -608,7 +608,14 @@ export function App({api,context}:{api:Api;context:Context}) {
       <div className="monitor-sample">
         <span aria-hidden="true" className={`live-dot ${stale?'stale':!data?.at?'waiting':''}`}/>
         <span className="muted text-xs">{api.preview?'只读预览 · 模拟数据':data?.at?`本机 · ${new Date(data.at).toLocaleTimeString()} 更新 · ${stale?'采样已过期':data.sampling?'采样中':`每 ${data.interval||5} 秒采样`}`:'正在等待首次采样'}</span>
-        <HelpPopover className="labeled-help" label="统计口径与监控范围">默认每 5 秒采样，* 表示部分可读。活跃进程足迹是当前分组内进程的 phys_footprint 合计，包含脏页、压缩及换出等记账；RSS 是当前常驻内存。系统归属记账读取应用的系统资源组账本，可包含独立任务和已退出任务的余额，各行可能重叠。三者需要分别查看，结束进程后实际释放量另计。排行 CPU 按单核 100% 计，整机 CPU 上限为 100%。页面与对话可能共享进程。</HelpPopover>
+        <HelpPopover className="labeled-help" panelClassName="resource-help-panel" label="统计口径与监控范围">
+          <span className="resource-help-list">
+            <span><strong>采样</strong>默认每 5 秒采样；* 表示部分可读。</span>
+            <span><strong>内存</strong>活跃足迹接近活动监视器占用；RSS 为当前常驻；系统记账作应用级参考，三者不可相加，也不等于结束后的释放量。</span>
+            <span><strong>CPU</strong>排行按单核 100% 计（多核可超 100%），整机 CPU 上限为 100%。</span>
+            <span><strong>关联</strong>页面与对话可能共享进程，结束时以确认框为准。</span>
+          </span>
+        </HelpPopover>
         <Button size="sm" className="compact-button" disabled={refreshing} onClick={()=>void refresh(true)}>{refreshing?'刷新中…':'刷新'}</Button>
       </div>
       <div className="monitor-actions">
