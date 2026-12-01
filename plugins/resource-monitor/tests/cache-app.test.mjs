@@ -11,7 +11,7 @@ const result=await build({entryPoints:[new URL('../src/App.tsx',import.meta.url)
  path==='./ResourceHistory'?`export const ResourceHistory='ResourceHistory';`:
  path==='./applications'?`export const AppMark='AppMark';const empty={};export const useApplications=()=>empty;export const applicationIdentity=g=>({name:g.presentation?.name||g.name,description:g.source||'',originName:g.origin?.name||'',sourceText:''});export const sourceNames=s=>s.map(x=>x.name).join('、');`:
  path==='@local/common-components/react/antd'?`export const createCommonAntdTheme=()=>({});`:
- `${['Alert','ConfigProvider','Descriptions','Drawer','Empty','Switch','Table','Tabs','Tag','StyleProvider','Button','HelpPopover','Input','Pagination','Select'].map(name=>`export const ${name}='${name}';`).join('')}export const Modal=Object.assign(function Modal(){},{displayName:'Modal',confirm:options=>globalThis[Symbol.for('flowhub.cache-app.hooks')].confirm(options)});export const theme={};`}));
+ `${['Alert','ConfigProvider','Descriptions','Drawer','Empty','Popover','Switch','Table','Tabs','Tag','StyleProvider','Button','HelpPopover','Input','Pagination','Select'].map(name=>`export const ${name}='${name}';`).join('')}export const Modal=Object.assign(function Modal(){},{displayName:'Modal',confirm:options=>globalThis[Symbol.for('flowhub.cache-app.hooks')].confirm(options)});export const theme={};`}));
 }}]});
 const {App}=await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 const modelBuild=await build({entryPoints:[new URL('../src/model.ts',import.meta.url).pathname],bundle:true,write:false,platform:'node',format:'esm'});
@@ -283,6 +283,6 @@ test('ranking summary shows four host metrics and safe fallbacks when fields are
  view.calls.at(-1).resolve(model.rankingFrom({...snapshot(3),system:{cpuUsage:null,usedMemory:4*1024**3,pressure:null}},'',false));await view.settle();
  assert.deepEqual(values(),['—','4.00 GiB / —','—','—']);
  const nodeText=node=>typeof node==='string'||typeof node==='number'?String(node):Array.isArray(node)?node.map(nodeText).join(''):node?.props?.children?nodeText(node.props.children):'';
- const rankingHelpText=nodeText(view.nodes('HelpPopover').find(node=>node.props.label==='统计口径与监控范围'));
+ const rankingHelpText=nodeText(view.nodes('InfoPopover').find(node=>node.props.label==='统计口径与监控范围'));
  assert.equal(rankingHelpText.includes('* 表示部分可读')&&rankingHelpText.includes('单核 100%'),true);
 });
