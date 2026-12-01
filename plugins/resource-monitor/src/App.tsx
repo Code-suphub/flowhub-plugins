@@ -597,18 +597,35 @@ export function App({api,context}:{api:Api;context:Context}) {
     detailTabs.push({key:'pages',label:controls.contextLabel,children:contextTab});
   }
 
-  const pressure=data?.system.pressure;
-  const pressureLabel=pressure==='normal'?'正常':pressure==='warning'?'偏高':pressure==='critical'?'高':'未知';
+  const hostSystem=data?.system;
+  const pressure=hostSystem?.pressure;
+  const hostCpu=hostSystem?.cpuUsage;
+  const pausedServiceCount=background.data?.services.filter(service=>service.paused).length??0;
+  const pressureLabel=pressure==='normal'?'正常':pressure==='warning'?'偏高':pressure==='critical'?'高':'—';
   const stale=!!data&&(data.stale||!!data.at&&Date.now()-data.at>20000);
   return <main className="monitor p-3 md:p-4">
-    <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-      <div className="flex items-center gap-2"><span className={`live-dot ${stale?'stale':''}`}/><span className="muted text-xs">{api.preview?'只读预览 · 模拟数据':data?.at?`本机 · ${new Date(data.at).toLocaleTimeString()} 更新${data.sampling?' · 采样中':''}`:'正在等待首次采样'}</span><HelpPopover label="统计口径与监控范围">活跃进程足迹是当前分组内进程的 phys_footprint 合计，包含脏页、压缩及换出等记账；RSS 是当前常驻内存。系统归属记账读取应用的系统资源组账本，可包含独立任务和已退出任务的余额，各行可能重叠。三者不能相加，也不等于结束后释放的内存。CPU 按单核 100% 计。页面与对话可能共享进程。</HelpPopover></div>
-      <div className="flex flex-wrap items-center gap-2"><Button size="sm" className="compact-button" onClick={()=>openServices()}>后台服务{background.data?.services.some(service=>service.paused)?` (${background.data.services.filter(service=>service.paused).length} 已暂停)`: ''}</Button><Button size="sm" className="compact-button" onClick={()=>setStartupScope('all')}>自启动</Button><Button size="sm" className="compact-button" onClick={()=>setFinderScope({})}>访达扩展</Button><Button size="sm" className="compact-button" onClick={()=>setScriptsOpen(true)}>脚本来源{data?.scriptRunningCount?` (${data.scriptRunningCount})`:''}</Button><Button size="sm" className="compact-button" disabled={refreshing} onClick={()=>void refresh(true)}>{refreshing?'刷新中…':'刷新'}</Button>{!api.widget?<Button size="sm" className="compact-button" disabled={api.preview} onClick={()=>void api.invoke('flowhub_status').catch(e=>setError(displayError(e)))}>桌面与菜单栏</Button>:null}</div>
+    <div className="monitor-toolbar">
+      <div className="monitor-sample">
+        <span aria-hidden="true" className={`live-dot ${stale?'stale':!data?.at?'waiting':''}`}/>
+        <span className="muted text-xs">{api.preview?'只读预览 · 模拟数据':data?.at?`本机 · ${new Date(data.at).toLocaleTimeString()} 更新 · ${stale?'采样已过期':data.sampling?'采样中':`每 ${data.interval||5} 秒采样`}`:'正在等待首次采样'}</span>
+        <HelpPopover className="labeled-help" label="统计口径与监控范围">默认每 5 秒采样，* 表示部分可读。活跃进程足迹是当前分组内进程的 phys_footprint 合计，包含脏页、压缩及换出等记账；RSS 是当前常驻内存。系统归属记账读取应用的系统资源组账本，可包含独立任务和已退出任务的余额，各行可能重叠。三者需要分别查看，结束进程后实际释放量另计。排行 CPU 按单核 100% 计，整机 CPU 上限为 100%。页面与对话可能共享进程。</HelpPopover>
+        <Button size="sm" className="compact-button" disabled={refreshing} onClick={()=>void refresh(true)}>{refreshing?'刷新中…':'刷新'}</Button>
+      </div>
+      <div className="monitor-actions">
+        <div className="monitor-drawer-actions" role="group" aria-label="资源管理">
+          <Button size="sm" variant="ghost" className="compact-button" onClick={()=>openServices()}>后台服务{pausedServiceCount?` (${pausedServiceCount} 已暂停)`:''}</Button>
+          <Button size="sm" variant="ghost" className="compact-button" onClick={()=>setStartupScope('all')}>自启动</Button>
+          <Button size="sm" variant="ghost" className="compact-button" onClick={()=>setFinderScope({})}>访达扩展</Button>
+          <Button size="sm" variant="ghost" className="compact-button" onClick={()=>setScriptsOpen(true)}>脚本来源{data?.scriptRunningCount?` (${data.scriptRunningCount})`:''}</Button>
+        </div>
+        {!api.widget?<Button size="sm" className="compact-button monitor-desktop-action" disabled={api.preview} onClick={()=>void api.invoke('flowhub_status').catch(e=>setError(displayError(e)))}>桌面与菜单栏</Button>:null}
+      </div>
     </div>
-    <div className="system-strip grid grid-cols-3 gap-3 mb-3">
-      <div><span className="muted">物理内存</span><strong>{bytes(data?.system.totalMemory)}</strong></div>
+    <div className="system-strip" aria-label="整机资源摘要">
+      <div><span className="muted">整机 CPU</span><strong>{Number.isFinite(hostCpu)?cpu(hostCpu):'—'}</strong></div>
+      <div><span className="muted">物理内存（已用 / 总容量）</span><strong>{bytes(hostSystem?.usedMemory)} / {bytes(hostSystem?.totalMemory)}</strong></div>
       <div><span className="muted">内存压力</span><strong className={pressure==='critical'?'danger':pressure==='warning'?'warning':''}>{pressureLabel}</strong></div>
-      <div><span className="muted">已用交换空间</span><strong>{bytes(data?.system.swapUsed)}</strong></div>
+      <div><span className="muted">已用交换空间</span><strong>{bytes(hostSystem?.swapUsed)}</strong></div>
     </div>
     {hasOtherUserProcesses?<Alert type={privilegedStatus?.status==='enabled'?'success':'warning'} showIcon className="mb-3" title={privilegedStatus?.message??'正在检查系统进程采集服务…'} action={<div className="flex gap-2">{canEnable&&!privilegedFailure?<Button size="sm" className="compact-button" disabled={api.preview||privilegedBusy||!!privilegedStatus?.checking||!!privilegedStatus?.stale} onClick={()=>confirmPrivileged('enable')}>{privilegedBusy?'处理中…':privilegedStatus?.status==='needsUpdate'?'授权更新':privilegedStatus?.status==='unreachable'?'授权修复':'管理员授权安装'}</Button>:null}{helperInstalled?<Button size="sm" className="compact-button" disabled={api.preview||privilegedBusy||!!privilegedFailure} onClick={()=>confirmPrivileged('disable')}>停用并卸载</Button>:null}</div>}/>:null}
     {privilegedFailure?<Alert type="warning" showIcon className="mb-3" title={privilegedFailure.action==='enable'?'安装或升级结果尚未确认':'卸载结果尚未确认'} description={<><p>{errorText(privilegedFailure.error)}</p><p>若认证窗口仍打开，请先完成或取消认证。</p>{privilegedFailure.error instanceof RequestError?<RequestDetails error={privilegedFailure.error}/>:null}</>} action={<div className="flex flex-wrap gap-2"><Button size="sm" disabled={privilegedBusy||privilegedChecking} onClick={()=>void privilegedCheck.current()}>{privilegedChecking?'核实中…':'核实状态'}</Button>{canRetryPrivilege?<Button size="sm" disabled={api.preview||privilegedBusy||privilegedChecking} onClick={()=>confirmPrivileged(privilegedFailure.action)}>{privilegedFailure.action==='enable'?'重新授权安装':'重试卸载'}</Button>:null}</div>}/>:null}
@@ -623,7 +640,6 @@ export function App({api,context}:{api:Api;context:Context}) {
       <span className="muted text-xs ml-auto">{groups.length} 个应用与工具</span>
     </div>
     <Table<GroupSummary> className="ranking-table" size="small" rowKey="id" columns={columns} dataSource={groups} onChange={changeSort} sortDirections={['descend','ascend','descend']} showSorterTooltip={{target:'sorter-icon'}} loading={!data&&!error} scroll={{x:534}} pagination={{pageSize:20,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} locale={{emptyText:query?'没有匹配的应用或进程':'暂无应用数据',triggerDesc:'点击降序',triggerAsc:'点击升序'}}/>
-    <p className="muted text-xs mt-3">每 5 秒采样 · * 表示部分可读 · 系统归属记账与活跃足迹、RSS 分别统计</p>
 
     <Modal title={<span className="sr-only">{detailIdentity?.name??detail?.name??'进程详情'}</span>}
       open={!!detailId} onCancel={closeDetail} footer={null} width={1040} centered className="detail-modal process-detail-modal">

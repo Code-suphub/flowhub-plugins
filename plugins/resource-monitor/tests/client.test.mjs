@@ -379,3 +379,32 @@ test('quick process filters compose with instance selection and normalized searc
   assert.deepEqual(filter({filter:'unmapped'}),[]);
   assert.deepEqual(filter({filter:'live'}),[1,2,3,4]);
 });
+
+test('startup filters match names and registration IDs and keep unknown policy visible only under all',async()=>{
+  const {filterStartupRows}=await moduleAt('../src/startup-model.ts');
+  const mysql={id:'homebrew.mxcl.mysql',name:'MySQL',state:'enabled'};
+  const postgres={id:'homebrew.mxcl.postgresql@14',name:'PostgreSQL 14',state:'disabled'};
+  const unknown={id:'com.example.login',name:'登录窗口服务',state:'unknown'};
+  const rows=[mysql,postgres,unknown];
+  assert.deepEqual(filterStartupRows(rows,'  ','all'),rows);
+  assert.deepEqual(filterStartupRows(rows,' MYSQL ','enabled'),[mysql]);
+  assert.deepEqual(filterStartupRows(rows,'MXCL.POSTGRESQL@14','disabled'),[postgres]);
+  assert.deepEqual(filterStartupRows(rows,'Homebrew','disabled'),[postgres]);
+  assert.deepEqual(filterStartupRows(rows,'登录窗口','all'),[unknown]);
+  assert.deepEqual(filterStartupRows(rows,'MYSQL','disabled'),[]);
+  assert.deepEqual(filterStartupRows(rows,'登录窗口','enabled'),[]);
+});
+
+test('Finder search matches names, application paths and IDs; scoped access uses the exact application path',async()=>{
+  const {filterFinderExtensions}=await moduleAt('../src/finder-model.ts');
+  const first={id:'com.example.sync',name:'文件同步',appPath:'/Applications/Cloud.app'};
+  const second={id:'com.example.share',name:'文件共享',appPath:'/Applications/Cloud Beta.app'};
+  const rows=[first,second];
+  assert.deepEqual(filterFinderExtensions(rows,'   '),rows);
+  assert.deepEqual(filterFinderExtensions(rows,'同步'),[first]);
+  assert.deepEqual(filterFinderExtensions(rows,' APPLICATIONS/CLOUD BETA '),[second]);
+  assert.deepEqual(filterFinderExtensions(rows,'EXAMPLE.SHARE'),[second]);
+  assert.deepEqual(filterFinderExtensions(rows,'missing'),[]);
+  assert.deepEqual(filterFinderExtensions(rows,'share',first.appPath),[first]);
+  assert.deepEqual(filterFinderExtensions(rows,'',first.appPath.toLowerCase()),[]);
+});

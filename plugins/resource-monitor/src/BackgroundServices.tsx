@@ -1,13 +1,25 @@
 import {useEffect,useRef,useState} from 'react';
-import {Alert,Descriptions,Drawer,Empty,Modal,Tag} from 'antd';
-import {Button,Input} from '@flowhub/plugin-common/react';
+import {Alert,Descriptions,Empty,Modal,Tag} from 'antd';
+import {Button,Input,Select} from '@flowhub/plugin-common/react';
 import {RequestDetails} from './RequestDetails';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
 import type {Api,BackgroundService,ServicePlan,ServiceSnapshot} from './types';
-import {serviceInScope} from './service-model';
+import {ResourceDrawer} from './ResourceDrawer';
+import {filterServices,serviceInScope,serviceStatus,type ServiceFilter} from './service-model';
+
+const serviceFilters=[
+  {value:'all',label:'全部'},
+  {value:'running',label:'运行中'},
+  {value:'paused',label:'已暂停'},
+  {value:'idle',label:'未运行'},
+] satisfies {value:ServiceFilter;label:string}[];
+const statusLabels={running:'运行中',paused:'已暂停',idle:'已登记，等待触发'};
+const statusColors={running:'green',paused:'orange',idle:undefined};
+
 export {restartLabel,sameServiceProcess} from './service-model';
 
+/** 轮询服务登记，并在操作核对和执行期间暂停轮询。 */
 export function useBackgroundServices(api:Api,active:boolean){
   const [data,setData]=useState<ServiceSnapshot>(),[error,setError]=useState<DisplayError>('');
   const reading=useRef<Promise<void>|undefined>(undefined),operations=useRef(0),latest=useRef<()=>Promise<void>>(async()=>{});
@@ -34,8 +46,10 @@ export function useBackgroundServices(api:Api,active:boolean){
   return {data,error,refresh:()=>latest.current(),withOperation};
 }
 
+/** 展示登记服务及其暂停、恢复确认流程。 */
 export function BackgroundServices({api,data,error,scope,onClose,onRefresh,onChanged,onAuthorize,withOperation}:{api:Api;data?:ServiceSnapshot;error:DisplayError;scope?:{appPath?:string;ids?:string[];name?:string};onClose:()=>void;onRefresh:()=>Promise<void>;onChanged:()=>void;onAuthorize:()=>void;withOperation:<T>(action:()=>Promise<T>)=>Promise<T>}){
   const [query,setQuery]=useState(''),[plan,setPlan]=useState<ServicePlan>(),[busy,setBusy]=useState(false),[failure,setFailure]=useState<DisplayError>(''),[notice,setNotice]=useState('');
+  const [status,setStatus]=useState<ServiceFilter>('all');
   const [expires,setExpires]=useState(0),[remaining,setRemaining]=useState(0);
   const alive=useRef(true),operating=useRef(false);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
@@ -52,29 +66,37 @@ export function BackgroundServices({api,data,error,scope,onClose,onRefresh,onCha
     catch(reason){if(alive.current){setFailure(displayError(reason));setPlan(undefined);}}
     finally{operating.current=false;if(alive.current)setBusy(false);}
   }
-  const all=data?.services??[],needle=query.trim().toLocaleLowerCase();
-  const scoped=all.filter(service=>serviceInScope(service,scope));
-  const rows=scoped.filter(service=>!needle||[service.name,service.label,service.program,service.domain,service.identity?.pid?.toString()].some(text=>text?.toLocaleLowerCase().includes(needle)));
+  const scoped=data?.services.filter(service=>serviceInScope(service,scope))??[];
+  const rows=filterServices(scoped,query,status);
   const shownError=failure||error;
-  return <Drawer open title={scope?.name?`${scope.name} · 后台服务`:'后台服务'} width={720} zIndex={1400} onClose={()=>{if(!busy&&!plan)onClose();}} closable={!busy&&!plan} maskClosable={!busy&&!plan} keyboard={!busy&&!plan} className="background-service-drawer">
-    {api.preview?<Alert type="info" title="只读预览，不执行服务操作。" className="mb-3"/>:null}
-    {shownError?<Alert type="warning" showIcon title={errorText(shownError)} description={shownError instanceof RequestError?<RequestDetails error={shownError}/>:undefined} className="mb-3" action={/授权|升级|未连接|连接系统/.test(errorText(shownError))?<Button size="sm" onClick={onAuthorize}>检查授权</Button>:<Button size="sm" onClick={()=>{setFailure('');void onRefresh();}}>刷新列表</Button>}/>:null}
-    {notice?<Alert type="success" showIcon title={notice} className="mb-3"/>:null}
-    <div className="flex items-center gap-2 mb-3"><Input value={query} onChange={event=>setQuery(event.target.value)} placeholder="搜索服务名称、PID 或路径" aria-label="搜索后台服务"/><Button size="sm" disabled={busy} onClick={()=>void onRefresh()}>刷新</Button></div>
-    <div className="grid gap-3">{rows.map(service=><article className="background-service-record" key={service.id}>
-      <div className="flex flex-wrap items-center gap-2"><strong className="min-w-0 flex-1">{service.name}</strong><Tag color={service.paused?'orange':service.identity?'green':undefined}>{service.paused?'已暂停':service.identity?'运行中':'已登记，等待触发'}</Tag></div>
-      <div className="muted text-xs mt-1">{service.label} · {service.domain}{service.identity?` · PID ${service.identity.pid}`:''}</div>
-      {!service.paused?<div className="text-xs mt-2">{service.restartHint}</div>:null}
-      <details className="text-xs mt-2"><summary>配置与范围</summary><div className="path muted mt-1">程序：{service.program}<br/>配置：{service.plistPath}</div></details>
-      {service.blockedReason?<p className="warning text-xs mt-2">{service.blockedReason}</p>:null}
-      <div className="flex justify-end mt-2">{service.paused?<Button size="sm" disabled={api.preview||busy||!!plan||!service.canResume} onClick={()=>void prepare(service,'resume')}>恢复启动</Button>:<Button size="sm" variant="danger" disabled={api.preview||busy||!!plan||!service.canStop} onClick={()=>void prepare(service,'stop')}>停止后台服务</Button>}</div>
-    </article>)}</div>
-    {!rows.length?<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={data?'当前范围没有可管理的后台服务':error?'服务列表暂不可读取':'正在读取后台服务…'}/>:null}
+  return <ResourceDrawer open title={scope?.name?`${scope.name} · 后台服务`:'后台服务'} zIndex={1400} onClose={()=>{if(!busy&&!plan)onClose();}} closable={!busy&&!plan} mask={{closable:!busy&&!plan}} keyboard={!busy&&!plan} className="background-service-drawer">
+    <div className="resource-drawer-toolbar">
+      <Input className="drawer-search" value={query} onChange={event=>setQuery(event.target.value)}
+        placeholder="搜索服务名称、PID 或路径" aria-label="搜索后台服务"/>
+      <Select className="drawer-filter" aria-label="后台服务状态" options={serviceFilters}
+        value={status} onChange={value=>setStatus(value as ServiceFilter)}/>
+      <Button size="sm" className="compact-button" disabled={busy||!!plan} onClick={()=>{setFailure('');void onRefresh();}}>刷新</Button>
+    </div>
+    {api.preview?<Alert type="info" title="只读预览，不执行服务操作。" className="mt-2"/>:null}
+    {shownError?<Alert type="warning" showIcon title={errorText(shownError)} description={shownError instanceof RequestError?<RequestDetails error={shownError}/>:undefined} className="mt-2" action={/授权|升级|未连接|连接系统/.test(errorText(shownError))?<Button size="sm" onClick={onAuthorize}>检查授权</Button>:<Button size="sm" onClick={()=>{setFailure('');void onRefresh();}}>刷新列表</Button>}/>:null}
+    {notice?<Alert type="success" showIcon title={notice} className="mt-2"/>:null}
+    <div className="resource-drawer-list">
+      <div className="grid gap-3">{rows.map(service=>{
+        const state=serviceStatus(service);
+        return <article className="background-service-record" key={service.id}>
+        <div className="flex flex-wrap items-center gap-2"><strong className="min-w-0 flex-1">{service.name}</strong><Tag color={statusColors[state]}>{statusLabels[state]}</Tag></div>
+        <div className="muted text-xs mt-1">{service.label} · {service.domain}{service.identity?` · PID ${service.identity.pid}`:''}{!service.paused&&service.restartHint?` · ${service.restartHint}`:''}</div>
+        <details className="text-xs mt-2"><summary>配置与范围</summary><div className="path muted mt-1">程序：{service.program}<br/>配置：{service.plistPath}</div></details>
+        {service.blockedReason?<p className="warning text-xs mt-2">{service.blockedReason}</p>:null}
+        <div className="flex justify-end mt-2">{service.paused?<Button size="sm" disabled={api.preview||busy||!!plan||!service.canResume} onClick={()=>void prepare(service,'resume')}>恢复</Button>:<Button size="sm" variant="danger" disabled={api.preview||busy||!!plan||!service.canStop} onClick={()=>void prepare(service,'stop')}>暂停服务</Button>}</div>
+      </article>;})}</div>
+      {!rows.length?<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={data?(scoped.length?'没有符合筛选条件的后台服务':'当前范围没有可管理的后台服务'):error?'服务列表暂不可读取':'正在读取后台服务…'}/>:null}
+    </div>
     <Modal title={plan?.action==='stop'?'停止这个后台服务？':'恢复这个后台服务？'} open={!!plan} zIndex={1600} confirmLoading={busy} closable={!busy} mask={{closable:!busy}} keyboard={!busy} onCancel={()=>{if(!busy)setPlan(undefined);}} onOk={()=>void execute()} okText={remaining<=0?'确认已过期':plan?.action==='stop'?'确认停止服务':'确认恢复启动'} cancelText="取消" okButtonProps={{danger:plan?.action==='stop',disabled:api.preview||remaining<=0}} cancelButtonProps={{disabled:busy}}>
       <Alert type="warning" showIcon title={plan?.action==='stop'?'暂停服务并请求进程退出，可能中断连接或任务。':'按原配置恢复服务，可能立即启动相关进程。'} className="mb-3"/>
       {plan?.action==='stop'?<p className="muted text-xs mb-3">{plan.service.domain==='system'?'本次开机内暂停，影响所有用户。自启动设置保留。':'暂停仅限当前会话，自启动设置保留。'}</p>:null}
       {plan?<Descriptions column={1} size="small" items={[{key:'label',label:'服务',children:plan.service.label},{key:'domain',label:'范围',children:plan.service.domain},{key:'pid',label:'当前 PID',children:plan.service.identity?.pid??'未运行'},{key:'program',label:'程序',children:<span className="path">{plan.service.program}</span>},{key:'path',label:'配置文件',children:<span className="path">{plan.service.plistPath}</span>}]}/>:null}
       {failure?<Alert type="error" title={errorText(failure)} description={failure instanceof RequestError?<RequestDetails error={failure}/>:undefined}/>:null}
     </Modal>
-  </Drawer>;
+  </ResourceDrawer>;
 }

@@ -120,7 +120,7 @@ export function Card({api,context}:{api:Api;context:Context}) {
     </div>
     <footer className="flex flex-wrap items-center justify-between gap-1 mt-2 text-xs muted">
       <span>{config.display==='top'?'前 ':'全部 '}{rows.length} 项 · {hiddenSort?`按${hiddenSort} ${arrow}`:snapshot?.at?`${new Date(snapshot.at).toLocaleTimeString()} 更新`:'未采集'}</span>
-      <button type="button" className="text-link" disabled={api.preview} onClick={()=>api.navigate()}>打开排行 →</button>
+      <button type="button" className="text-link" disabled={api.preview} onClick={()=>api.navigate()}>完整排行</button>
     </footer>
     <DialogShell open={settingsOpen} onOpenChange={setSettingsOpen} title="显示设置" className="widget-settings-dialog" contentClassName="widget-settings-content"
       footer={!api.preview?<span className="mr-auto muted text-xs" role="status">{canSave?(saveState==='saving'?'保存中…':saveState==='failed'?'未保存':'修改自动保存'):'当前无法保存卡片设置'}</span>:undefined}>

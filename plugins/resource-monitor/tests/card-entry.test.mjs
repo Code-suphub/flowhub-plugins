@@ -63,10 +63,16 @@ test('packaged pages select standalone local scripts and pass desktop CSP resour
 });
 
 test('Vite preview selects the card source entry and retains external shared theme',async()=>{
-  const server=await createServer({configFile:new URL('../vite.config.mjs',import.meta.url).pathname,cacheDir:join(directory,'vite-cache'),optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false},logLevel:'error'});
+  const server=await createServer({configFile:new URL('../vite.config.mjs',import.meta.url).pathname,cacheDir:join(directory,'vite-cache'),optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,ws:false},logLevel:'error'});
   const http=createHttpServer(server.middlewares);
   try {
-    await new Promise(done=>http.listen(0,'127.0.0.1',done));
+    await new Promise((resolve,reject)=>{
+      http.once('error',reject);
+      http.listen(0,'127.0.0.1',()=>{
+        http.off('error',reject);
+        resolve();
+      });
+    });
     const base=`http://127.0.0.1:${http.address().port}`;
     for(const name of ['index.html','widget-card.html','widget-editor.html','widget-detail.html']) {
       const html=await fetch(`${base}/ui/${name}`).then(response=>response.text());
@@ -79,7 +85,11 @@ test('Vite preview selects the card source entry and retains external shared the
     const theme=await fetch(`${base}/__common/flowhub-theme.js`);
     assert.equal(theme.status,200);
     assert.match(await theme.text(),/flowhub:theme-ready/);
-  } finally {await new Promise(done=>http.close(done));await server.close();}
+  } finally {
+    try {
+      if(http.listening)await new Promise((resolve,reject)=>http.close(error=>error?reject(error):resolve()));
+    } finally {await server.close();}
+  }
 });
 
 test('built card and management surfaces preserve host interactions under desktop script CSP',{skip:!chromeExecutable()},async t=>{

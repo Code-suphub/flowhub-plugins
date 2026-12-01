@@ -38,7 +38,13 @@ export async function checkCardBrowser(packageRoot) {
   });
   let child;
   try {
-    await new Promise(done=>server.listen(0,'127.0.0.1',done));
+    await new Promise((resolve,reject)=>{
+      server.once('error',reject);
+      server.listen(0,'127.0.0.1',()=>{
+        server.off('error',reject);
+        resolve();
+      });
+    });
     const url=`http://127.0.0.1:${server.address().port}/__test.html`;
     const args=[
       '--headless=new',
@@ -47,7 +53,7 @@ export async function checkCardBrowser(packageRoot) {
       '--disable-gpu',
       '--disable-background-networking',
       '--dump-dom',
-      '--virtual-time-budget=20000',
+      '--virtual-time-budget=40000',
     ];
     // A temporary Chrome profile still uses the macOS login keychain by default.
     if(process.platform==='darwin')args.push('--use-mock-keychain');
@@ -64,7 +70,7 @@ export async function checkCardBrowser(packageRoot) {
     return JSON.parse(raw.replaceAll('&quot;','"').replaceAll('&gt;','>').replaceAll('&lt;','<').replaceAll('&amp;','&'));
   } finally {
     if(child&&child.exitCode===null)child.kill('SIGTERM');
-    await new Promise(done=>server.close(done));
+    if(server.listening)await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
     await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});
   }
 }
