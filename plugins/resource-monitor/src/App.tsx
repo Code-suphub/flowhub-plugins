@@ -8,6 +8,7 @@ import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailContro
 import {AppMark,applicationIdentity,useApplications} from './applications';
 import {readGroupDetail} from './api';
 import {ScriptDrawer} from './ScriptDrawer';
+import {InfoPopover} from './InfoPopover';
 import {StartupSettings} from './StartupSettings';
 import {FinderExtensions} from './FinderExtensions';
 import {BackgroundServices,restartLabel,sameServiceProcess,useBackgroundServices} from './BackgroundServices';
@@ -608,14 +609,6 @@ export function App({api,context}:{api:Api;context:Context}) {
       <div className="monitor-sample">
         <span aria-hidden="true" className={`live-dot ${stale?'stale':!data?.at?'waiting':''}`}/>
         <span className="muted text-xs">{api.preview?'只读预览 · 模拟数据':data?.at?`本机 · ${new Date(data.at).toLocaleTimeString()} 更新 · ${stale?'采样已过期':data.sampling?'采样中':`每 ${data.interval||5} 秒采样`}`:'正在等待首次采样'}</span>
-        <HelpPopover className="labeled-help" panelClassName="resource-help-panel" label="统计口径与监控范围">
-          <span className="resource-help-list">
-            <span><strong>采样</strong>默认每 5 秒采样；* 表示部分可读。</span>
-            <span><strong>内存</strong>活跃足迹接近活动监视器占用；RSS 为当前常驻；系统记账作应用级参考，三者不可相加，也不等于结束后的释放量。</span>
-            <span><strong>CPU</strong>排行按单核 100% 计（多核可超 100%），整机 CPU 上限为 100%。</span>
-            <span><strong>关联</strong>页面与对话可能共享进程，结束时以确认框为准。</span>
-          </span>
-        </HelpPopover>
         <Button size="sm" className="compact-button" disabled={refreshing} onClick={()=>void refresh(true)}>{refreshing?'刷新中…':'刷新'}</Button>
       </div>
       <div className="monitor-actions">
@@ -644,7 +637,17 @@ export function App({api,context}:{api:Api;context:Context}) {
     <div className="flex flex-wrap items-center gap-3 mb-3">
       <Input aria-label="搜索应用、进程、PID 或路径" maxLength={4096} placeholder="搜索应用、进程、PID 或路径" value={query} onChange={e=>setQuery(e.target.value)} className="search-input" style={searchStyle}/>
       <label className="flex items-center gap-2 muted text-xs" title="同步应用到桌面卡片"><Switch size="small" aria-label="包含系统进程" checked={system} loading={viewSaving} disabled={!data} onChange={includeSystem=>void changeView({includeSystem})}/>包含系统进程</label>
-      <span className="muted text-xs ml-auto">{groups.length} 个应用与工具</span>
+      <div className="flex items-center gap-1.5 muted text-xs ml-auto">
+        <span>{groups.length} 个应用与工具</span>
+        <InfoPopover label="统计口径与监控范围">
+          <span className="resource-help-list">
+            <span><strong>采样</strong>默认每 5 秒采样；* 表示部分可读。</span>
+            <span><strong>内存</strong>活跃足迹接近活动监视器占用；RSS 为当前常驻；系统记账作应用级参考，三者不可相加，也不等于结束后的释放量。</span>
+            <span><strong>CPU</strong>排行按单核 100% 计（多核可超 100%），整机 CPU 上限为 100%。</span>
+            <span><strong>关联</strong>页面与对话可能共享进程，结束时以确认框为准。</span>
+          </span>
+        </InfoPopover>
+      </div>
     </div>
     <Table<GroupSummary> className="ranking-table" size="small" rowKey="id" columns={columns} dataSource={groups} onChange={changeSort} sortDirections={['descend','ascend','descend']} showSorterTooltip={{target:'sorter-icon'}} loading={!data&&!error} scroll={{x:534}} pagination={{pageSize:20,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} locale={{emptyText:query?'没有匹配的应用或进程':'暂无应用数据',triggerDesc:'点击降序',triggerAsc:'点击升序'}}/>
 
