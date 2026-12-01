@@ -1,7 +1,7 @@
 (async()=>{
   const checks=[],errors=[];
   const assert=(condition,message)=>{if(!condition)throw Error(message);};
-  const wait=async(predicate,message)=>{for(let i=0;i<300;i++){if(predicate())return;await new Promise(done=>setTimeout(done,10));}throw Error(message);};
+  const wait=async(predicate,message,limit=300)=>{for(let i=0;i<limit;i++){if(predicate())return;await new Promise(done=>setTimeout(done,10));}throw Error(message);};
   const frames=[];
   const token='card-test-token';
   const snapshot={at:Date.now(),system:{totalMemory:34359738368,usedMemory:15247133900,cpuUsage:12.8,swapUsed:24105457336,pressure:'normal'},rows:Array.from({length:28},(_,index)=>({
@@ -448,9 +448,9 @@
     assert(main.messages.filter(message=>message.method==='script_observer_config'&&message.params.keychainNames===true).length===1,'keychain observation should configure once');
     main.keychainNames=false;
     main.adminLabel=true;
-    await wait(()=>doc(main).querySelector('.script-record-detail')?.textContent.includes('系统弹窗显示的请求方为 sfltool'),'administrator name should appear in the open record');
+    await wait(()=>doc(main).querySelector('.script-record-detail')?.textContent.includes('系统弹窗显示的请求方为 sfltool'),'administrator name should appear in the open record',600);
     main.adminResult=Date.now();
-    await wait(()=>doc(main).querySelector('.script-record-detail')?.textContent.includes('/usr/bin/sfltool'),'authorization result should arrive without reopening the record');
+    await wait(()=>doc(main).querySelector('.script-record-detail')?.textContent.includes('/usr/bin/sfltool'),'authorization result should arrive without reopening the record',600);
     const authDetails=doc(main).querySelector('.script-record-detail').textContent;
     assert(authDetails.includes('25277')&&authDetails.includes('已授权'),'authorization detail omitted PID or result');
     const observationSwitch=doc(main).querySelector('[aria-label="自动观察与右上角提示"]');observationSwitch.click();

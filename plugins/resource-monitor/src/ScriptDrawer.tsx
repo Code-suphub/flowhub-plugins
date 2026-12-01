@@ -76,11 +76,13 @@ export function ScriptDrawer({api,onClose,selectedEventId}:{api:Api;onClose:()=>
   return <ResourceDrawer title="脚本来源" open onClose={onClose} className="script-drawer">
     <div className="resource-drawer-toolbar">
       <span className="muted text-xs">{data?.at?`${date(data.at)} 采样${stale?' · 数据可能已过期':''}`:'正在读取脚本活动…'}</span>
-      <HelpPopover className="labeled-help" label="观察范围与隐私说明">
-        {api.preview?'只读预览 · 模拟记录。':''}查看系统认证窗口与脚本来源线索。脚本运行不代表请求了授权，同时出现也不能证明它是弹窗发起方。
-        <br/>{observer?'宿主每秒观察；关闭抽屉后继续，暂停开关可停止观察。脚本和认证窗口记录各保留最近 30 分钟、最多 64 条，重启 FlowHub 后清空。':'每 5 秒采样；记录保留最近 30 分钟、最多 64 条，重载采集服务后清空。'}
-        同一进程更新原记录。短暂活动仍可能遗漏。不采集截图、脚本正文、密码或完整命令行。
-        {observer?.keychainNames!==undefined?<><br/>{keychainHelp}</>:null}
+      <HelpPopover className="labeled-help" panelClassName="resource-help-panel" label="观察范围与隐私说明">
+        <span className="resource-help-list">
+          <span><strong>范围</strong>{api.preview?'只读预览 · 模拟记录。':''}同时展示认证窗口与脚本来源线索；脚本运行不代表请求了授权，也不能证明它是弹窗发起方。</span>
+          <span><strong>保留</strong>{observer?'宿主每秒观察，关闭后继续，开关可暂停；脚本与认证窗口各保留最近 30 分钟、最多 64 条，重启 FlowHub 清空。':'每 5 秒采样；保留最近 30 分钟、最多 64 条，重载采集服务后清空。'}</span>
+          <span><strong>隐私</strong>同一进程更新原记录，极短活动可能遗漏；不采集截图、脚本正文、密码或完整命令行。</span>
+          {observer?.keychainNames!==undefined?<span><strong>钥匙串识别</strong>{keychainHelp}</span>:null}
+        </span>
       </HelpPopover>
       <Button size="sm" className="compact-button ml-auto" disabled={loading} onClick={()=>native.legacy?refresh.current():void native.refresh()}>{loading?'读取中…':'刷新记录'}</Button>
     </div>

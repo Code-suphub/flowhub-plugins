@@ -282,5 +282,7 @@ test('ranking summary shows four host metrics and safe fallbacks when fields are
  view.nodes('Button').find(node=>node.props.children==='刷新').props.onClick();view.render();
  view.calls.at(-1).resolve(model.rankingFrom({...snapshot(3),system:{cpuUsage:null,usedMemory:4*1024**3,pressure:null}},'',false));await view.settle();
  assert.deepEqual(values(),['—','4.00 GiB / —','—','—']);
- assert.equal(view.nodes('HelpPopover').find(node=>node.props.label==='统计口径与监控范围').props.children.includes('* 表示部分可读'),true);
+ const nodeText=node=>typeof node==='string'||typeof node==='number'?String(node):Array.isArray(node)?node.map(nodeText).join(''):node?.props?.children?nodeText(node.props.children):'';
+ const rankingHelpText=nodeText(view.nodes('HelpPopover').find(node=>node.props.label==='统计口径与监控范围'));
+ assert.equal(rankingHelpText.includes('* 表示部分可读')&&rankingHelpText.includes('单核 100%'),true);
 });
