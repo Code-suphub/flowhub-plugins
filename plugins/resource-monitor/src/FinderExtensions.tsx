@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Empty,Modal,Tag} from 'antd';
-import {Button,HelpPopover,Input} from '@flowhub/plugin-common/react';
+import {Button,Input} from '@flowhub/plugin-common/react';
+import {InfoPopover} from './InfoPopover';
 import {displayError,errorText,RequestError,type DisplayError} from './errors';
 import {RequestDetails} from './RequestDetails';
 import type {Api,FinderExtension} from './types';
@@ -84,10 +85,11 @@ export function FinderExtensions({api,appPath,onClose,onChanged}:{
     <div className="resource-drawer-toolbar">
       {!appPath?<Input className="drawer-search" aria-label="搜索访达扩展" placeholder="搜索扩展名称、应用路径或 ID"
         value={query} onChange={event=>setQuery(event.target.value)}/>:null}
-      <div className="flex items-center gap-1 mr-auto">{appPath?<span className="muted text-xs">当前用户 · Finder Sync</span>:null}
-        <HelpPopover label="访达扩展运行方式">应用退出后，访达仍可加载扩展。</HelpPopover>
+      {appPath?<span className="muted text-xs mr-auto">当前用户 · Finder Sync</span>:null}
+      <div className="flex items-center gap-1.5 ml-auto">
+        <Button size="sm" className="compact-button" disabled={loading||busy||!!selected} onClick={()=>void refresh()}>{loading?'读取中…':'刷新'}</Button>
+        <InfoPopover label="访达扩展运行方式" zIndex={1500}>应用退出后，访达仍可加载扩展。</InfoPopover>
       </div>
-      <Button size="sm" className="compact-button" disabled={loading||busy||!!selected} onClick={()=>void refresh()}>{loading?'读取中…':'刷新'}</Button>
     </div>
     {error?<Alert type="warning" showIcon className="mt-2" title={errorText(error)}
       description={error instanceof RequestError?<RequestDetails error={error}/>:undefined}/>:null}

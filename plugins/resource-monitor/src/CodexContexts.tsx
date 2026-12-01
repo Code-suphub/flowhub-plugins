@@ -1,5 +1,6 @@
 import {useState} from 'react';
-import {Button,HelpPopover,Input,Pagination,Select} from '@flowhub/plugin-common/react';
+import {Button,Input,Pagination,Select} from '@flowhub/plugin-common/react';
+import {InfoPopover} from './InfoPopover';
 import {bytes} from './model';
 import type {ContextRow} from './model';
 import type {CodexContextQuery,CodexScope,PageContexts,Process} from './types';
@@ -78,17 +79,17 @@ export function CodexContexts({contexts,rows,unassigned,busy,canOpen,read,inspec
         <Select className="codex-context-scope" ariaLabel="显示对话范围" options={scopes} value={query.scope}
           disabled={busy} onChange={value=>changeScope(value as CodexScope)}/>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <Button size="sm" className="compact-button" disabled={busy} onClick={()=>read(query)}>
           {busy?'读取中…':contexts?'刷新关联':'读取对话与子进程'}
         </Button>
-        <HelpPopover label="Codex 关联与内存口径">
-          后台持有表示 Codex 的 app-server 当前打开了这条对话的写入文件，可能正在生成，也可能只在后台保留。
-          工作进程按 Codex 对话 ID 关联。
-          共享界面、渲染器、GPU、后台服务及无法识别的进程保留在应用层。
-          子进程足迹是关联进程的内存合计，不能用于估算关闭对话会释放多少内存。
-          关联五分钟后失效，可手动刷新。
-        </HelpPopover>
+        <InfoPopover label="Codex 关联与内存口径" zIndex={1500}>
+          <div className="resource-help-list">
+            <div><strong>后台持有</strong> Codex 的 app-server 打开了该对话写入文件，可能正在生成或在后台保留。</div>
+            <div><strong>进程关联</strong> 工作进程按 Codex 对话 ID 关联；共享界面、渲染器、GPU、后台服务及未识别进程留在应用层。</div>
+            <div><strong>子进程足迹</strong> 为关联进程内存合计，不代表关闭对话可释放的内存；关联五分钟后失效，可手动刷新。</div>
+          </div>
+        </InfoPopover>
       </div>
     </div>
     {contexts?<div>

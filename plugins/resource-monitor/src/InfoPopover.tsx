@@ -1,11 +1,13 @@
 import {useId,useState,type ReactNode} from 'react';
 import {Popover} from 'antd';
 
-/** 以无外框单层信息图标点击展开右对齐说明浮层。 */
-export function InfoPopover({label,children,zIndex}:{label:string;children:ReactNode;zIndex?:number}) {
+/** 以无外框单层信息图标点击展开说明浮层（默认右对齐）。 */
+export function InfoPopover({label,children,zIndex,placement='bottomRight'}:{
+  label:string;children:ReactNode;zIndex?:number;placement?:'bottomRight'|'bottomLeft'|'topRight'|'topLeft';
+}) {
   const [open,setOpen]=useState(false);
   const panelId=useId();
-  return <Popover open={open} onOpenChange={setOpen} trigger="click" placement="bottomRight"
+  return <Popover open={open} onOpenChange={setOpen} trigger="click" placement={placement}
     arrow={false} zIndex={zIndex} destroyOnHidden
     classNames={{container:'resource-help-panel'}}
     content={<div id={panelId} role="region" aria-label={label}>{children}</div>}>
