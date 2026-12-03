@@ -22,6 +22,11 @@
   const fixtureGroup={id:'app:codex',name:'Codex',source:'fixture',memory:3145728,footprint:6291456,cpu:0,appPath:'/Applications/Codex.app',processes:fixtureProcesses,instances:fixtureProcesses.map(p=>({id:p.instanceId,root:p,count:1,memory:p.memory,footprint:p.footprint,cpu:0,canTerminate:!p.protected})),system:false,canTerminate:false,incomplete:false};
   const {processes:unusedProcesses,instances:unusedInstances,...fixtureSummary}=fixtureGroup;
   const fixtureService={id:'a'.repeat(64),label:'test.fixture-service',name:'Fixture service',domain:'gui/501',plistPath:'/Users/example/Library/LaunchAgents/test.fixture-service.plist',program:'/Applications/Fixture Sync.app/Contents/Library/LoginItems/Fixture Sync Helper.app/Contents/MacOS/Fixture Sync Helper',appPath:'/Applications/Codex.app',restart:'always',restartHint:'服务会自动重新启动',loaded:true,paused:false,identity:fixtureProcesses[0],canStop:true,canResume:false,blockedReason:''};
+  fixtureGroup.instances[0].presentation={name:fixtureService.name,
+    sources:[{name:'Fixture Launcher',appPath:'/Applications/Fixture Launcher.app',evidence:'verified launch chain'}],
+    services:[{name:fixtureService.name,label:fixtureService.label,evidence:'registered launch agent'}]};
+  const projectEntry='/Users/example/Projects/fixture-project/server/start.mjs';
+  fixtureProcesses[1].runtimeProject={name:'fixture-project',root:'/Users/example/Projects/fixture-project',entry:projectEntry,evidence:'fixture manifest'};
   const mysqlStartup={id:'homebrew.mxcl.mysql',name:'MySQL',kind:'mysql',state:'enabled',revision:'a'.repeat(64),loaded:true};
   const postgresStartup={id:'homebrew.mxcl.postgresql@14',name:'PostgreSQL 14',kind:'postgresql',state:'enabled',revision:'1'.repeat(64),loaded:true,keepAlive:true,pid:63742};
   const postgresProcess={...fixtureProcesses[0],pid:63742,name:'postgres',executable:'/opt/homebrew/Cellar/postgresql@14/14.19/bin/postgres',groupId:'postgres',instanceId:'instance-63742'};
@@ -112,10 +117,27 @@
       }
       if(data.method==='set_view_preferences')changeView(data.params);
       if(data.method==='contexts'){
-        const result={at:Date.now(),kind:'codex',hint:'',mapping:'process-linked',unmappedProcesses:0,
-          entries:[{id:'fixture-conversation',title:'布局测试对话',detail:'/fixture',source:'fixture',
-            processes:[(host.restartedGroup??fixtureGroup).processes[0]],shared:false,ambiguous:false}]};
-        event.source.postMessage({type:'flowhub:response',id:data.id,result},'*');return;
+        const {scope='desktop',offset=0,search=''}=data.params;
+        const reply=(title='布局测试对话')=>{
+          const at=Date.now(),processes=(host.restartedGroup??fixtureGroup).processes;
+          const sharedOwner=processes.find(process=>process.pid===42001);
+          const singleOwner=processes.find(process=>process.pid===42002);
+          const result={at,kind:'codex',hint:'',mapping:'process-linked',unmappedProcesses:0,
+            diagnostics:{at,writerServers:1,state:'ready',hint:''},
+            codexPage:{scope,offset,search,previousOffset:null,nextOffset:null},
+            entries:Array.from({length:scope==='workers'?14:3},(_,index)=>({
+              id:`fixture-conversation-${index}`,title:scope==='workers'?`${title} ${String(index).padStart(2,'0')}`:
+                [title,'后台持有但未派生工作进程的对话','尚无关联的很长标题'.repeat(12)][index],
+              token:`fixture-open-${index}`,detail:index===2?`/fixture/${'nested-project/'.repeat(25)}`:'/fixture',source:'fixture',
+              processes:scope==='workers'||index===0?[processes[0]]:[],
+              owners:[index<2?sharedOwner:undefined,index===1?singleOwner:undefined].filter(Boolean),
+              shared:false,ambiguous:false,
+            }))};
+          event.source.postMessage({type:'flowhub:response',id:data.id,result},'*');
+        };
+        if(host.holdContextReply){host.holdContextReply=false;host.contextReply=reply;}
+        else reply();
+        return;
       }
       if(data.method==='focus_app'){
         assert(data.params.groupId===fixtureGroup.id,'open app lost its selected group');
@@ -124,14 +146,27 @@
       }
       const result=data.method==='script_activity'?{at,records:scriptRecords}:data.method==='application_metadata'?{applications:[]}:{at,groups:[{id:'app:codex',name:'Codex',source:'fixture',memory:1048576,footprint:2097152,cpu:1,processes:[],processCount:0,instanceCount:0,system:false,canTerminate:false,incomplete:false}],query:data.params?.query??'',includeSystem,sorting,hasRestrictedProcesses:!!host.restrictedFixture,matchedGroupIds:[],system:{},interval:5,memoryMetric:'footprint'};
       if(data.method==='terminate_preview'){
-        const instances=fixtureGroup.instances.filter(instance=>data.params.instanceIds.includes(instance.id));
+        const instances=fixtureGroup.instances.filter(instance=>data.params.instanceIds?.includes(instance.id)||data.params.instanceId===instance.id);
+        assert(data.params.groupId===fixtureGroup.id&&instances.length>0&&instances.every(instance=>instance.canTerminate),'termination included an invalid instance');
         const targets=instances.map(instance=>instance.root);
         for(let index=targets.length;index<(host.bulkTargetCount??0);index++){
           targets.push({...instances[index%instances.length].root,pid:200+index,name:'Fixture Helper (Renderer)',
             executable:'/Applications/Codex.app/Contents/Frameworks/Fixture Helper (Renderer).app/Contents/MacOS/Fixture Helper (Renderer)'});
         }
-        const result={token:'fixture-review-only',expiresIn:30,targets,scope:{kind:'instances',name:'Codex',instances}};
+        const scope=data.params.instanceIds?{kind:'instances',name:'Codex',instances}:{kind:'instance',name:'Codex',root:instances[0].root};
+        const result={token:'fixture-stop-review',expiresIn:30,targets,scope};
         event.source.postMessage({type:'flowhub:response',id:data.id,result},'*');return;
+      }
+      if(data.method==='quit_preview'){
+        assert(data.params.groupId===fixtureGroup.id&&data.params.instanceId==='instance-102','quit scope must be the explicitly selected instance');
+        const root=fixtureProcesses[1];
+        const result={token:'fixture-quit-review',expiresIn:30,name:'Codex',appPath:fixtureGroup.appPath,root,targets:[root]};
+        event.source.postMessage({type:'flowhub:response',id:data.id,result},'*');return;
+      }
+      if(data.method==='quit_confirm'){
+        assert(data.params.token==='fixture-quit-review'&&data.params.confirmed===true,'quit must use its exact confirmation');
+        const payload={requested:true,results:[{pid:102,requested:true}],snapshot:{...result,groups:[fixtureGroup,postgresGroup]}};
+        event.source.postMessage({type:'flowhub:response',id:data.id,result:payload},'*');return;
       }
       if(data.method==='restart_preview'){
         assert(data.params.groupId===fixtureGroup.id&&data.params.instanceId==='instance-101','restart scope must be the explicitly selected instance');
@@ -142,17 +177,28 @@
       if(data.method==='restart_confirm'){
         assert(data.params.token==='restart-review'&&data.params.confirmed===true,'restart must use its exact confirmation');
         const root={...fixtureProcesses[0],pid:104,started:fixtureProcesses[0].started+1,instanceId:'instance-104'};
-        host.restartedGroup={...fixtureGroup,processes:[root,...fixtureProcesses.slice(1)],
+        const codexProcess=(pid,ppid,name,role,mib,executable=`/fixture/${name}`)=>
+          ({...root,pid,ppid,name,role,executable,started:root.started+pid,memory:mib*2**20,footprint:mib*2**20});
+        const codexProcesses=[
+          codexProcess(42001,104,'codex','后台服务',1536),
+          codexProcess(42002,104,'codex','后台服务',64,'/fixture/codex-cli/codex'),
+          codexProcess(42003,42001,'node_repl','进程',32),
+          codexProcess(42004,104,'renderer','渲染进程',256),
+          codexProcess(42005,42001,'gpu','GPU',128),
+        ];
+        host.restartedGroup={...fixtureGroup,processes:[root,...fixtureProcesses.slice(1),...codexProcesses],
           instances:[{...fixtureGroup.instances[0],id:'instance-104',root},...fixtureGroup.instances.slice(1)]};
         host.quitInstances=['instance-104','instance-102'];
         const payload={requested:true,reopened:true,results:[{pid:101,requested:true}],snapshot:{...result,groups:[host.restartedGroup,postgresGroup]}};
         event.source.postMessage({type:'flowhub:response',id:data.id,result:payload},'*');return;
       }
-      const group=data.params?.groupId==='postgres'?postgresGroup:host.restartedGroup??fixtureGroup;
+      const group=data.params?.groupId==='postgres'?postgresGroup:host.drawerGroup??host.restartedGroup??fixtureGroup;
       const quitInstances=group.id===fixtureGroup.id&&!host.appExited?host.quitInstances??[]:[];
       const rankingGroups=host.appExited?[postgresSummary]:[{...fixtureSummary,processCount:3,instanceCount:3},postgresSummary];
       if(includeSystem)rankingGroups.push({...postgresSummary,id:systemRow.id,name:systemRow.name,system:true});
-      const payload=data.method==='group_detail'?{at,groupId:group.id,group:host.appExited&&group.id===fixtureGroup.id?null:group,elsewhere:[],contextProcesses:[]}:data.method==='application_state'?{canQuit:quitInstances.length===1,quitInstances,message:'fixture',contextKind:data.params.groupId==='app:codex'&&!host.appExited?'codex':null}:['ranking_snapshot','set_view_preferences'].includes(data.method)?{...result,groups:rankingGroups}:result;
+      const elsewhere=group.id===fixtureGroup.id?(host.drawerElsewhere??[]).filter(process=>data.params.trackedPids?.includes(process.pid))
+        .map(({pid,started,uid,executable})=>({pid,started,uid,executable})):[];
+      const payload=data.method==='group_detail'?{at,groupId:group.id,group:host.appExited&&group.id===fixtureGroup.id?null:group,elsewhere,contextProcesses:[]}:data.method==='application_state'?{canQuit:quitInstances.length===1,quitInstances,message:'fixture',contextKind:data.params.groupId==='app:codex'&&!host.appExited?'codex':null}:['ranking_snapshot','set_view_preferences'].includes(data.method)?{...result,groups:rankingGroups}:result;
       if(data.method==='terminate_confirm')throw Error('browser fixture must never execute termination');
       event.source.postMessage({type:'flowhub:response',id:data.id,result:payload},'*');return;
     }
@@ -185,6 +231,27 @@
     return host;
   };
   const doc=host=>host.element.contentDocument;
+  // Virtual time can leave iframe animations at their initial frame.
+  const finishMotion=element=>element.getAnimations().forEach(animation=>animation.finish());
+  const modalClosed=modal=>{
+    if(modal?.classList.contains('ant-zoom-leave-active')){
+      finishMotion(modal);
+      // Headless virtual time may finish the CSS animation without delivering its end event.
+      modal.dispatchEvent(new modal.ownerDocument.defaultView.Event('animationend',{bubbles:true}));
+    }
+    return !modal?.getBoundingClientRect().width;
+  };
+  function assertToolbarRow(container,items,label){
+    const bounds=container.getBoundingClientRect();
+    const boxes=items.map(item=>item.getBoundingClientRect());
+    const centerY=box=>box.top+box.height/2;
+    for(const [index,box] of boxes.entries()){
+      assert(box.width>0&&box.height>0&&box.left>=bounds.left-1&&box.right<=bounds.right+1
+        &&box.top>=bounds.top-1&&box.bottom<=bounds.bottom+1,`${label}: control ${index} is clipped`);
+      assert(Math.abs(centerY(box)-centerY(boxes[0]))<1,`${label}: controls are misaligned`);
+      assert(index===0||box.left>=boxes[index-1].right-.5,`${label}: controls overlap`);
+    }
+  }
   async function checkReviewLayout(host,confirm,{scrolls=false}={}){
     const {element}=host;
     const originalWidth=element.style.width,originalHeight=element.style.height;
@@ -450,7 +517,25 @@
     const rankingHelp=doc(main).querySelector('[aria-label="统计口径与监控范围"]');
     assert(rankingHelp&&!sampleBar.contains(rankingHelp)&&doc(main).defaultView.getComputedStyle(rankingHelp).borderTopWidth==='0px','ranking help should be a borderless icon outside the sample bar');
     assert(sampleBar.querySelector('.live-dot')&&[...sampleBar.querySelectorAll('button')].some(button=>button.textContent==='刷新'),'ranking refresh is missing from the sample group');
-    assert(doc(main).querySelector('.monitor-drawer-actions').querySelectorAll('button').length===4&&doc(main).querySelector('.monitor-desktop-action'),'ranking action groups are missing');
+    const managementTrigger=doc(main).querySelector('button[aria-label="系统管理"]');
+    const managementMenu=()=>doc(main).querySelector('[role="menu"][aria-label="系统管理"]');
+    const managementItems=()=>[...(managementMenu()?.querySelectorAll('[role="menuitem"]')??[])];
+    const openManagementMenu=async()=>{
+      managementTrigger.scrollIntoView({block:'nearest'});
+      managementTrigger.focus({preventScroll:true});
+      managementTrigger.click();
+      await wait(()=>managementItems().length===4,'system management menu did not open');
+      return managementItems();
+    };
+    const chooseManagementItem=async label=>{
+      const item=(await openManagementMenu()).find(button=>button.textContent===label);
+      assert(item,`system management menu is missing ${label}`);
+      item.click();
+      await wait(()=>!managementMenu(),`system management menu stayed open after ${label}`);
+    };
+    assert(managementTrigger?.getAttribute('aria-haspopup')==='menu'
+      &&doc(main).querySelector('.monitor-actions').querySelectorAll('button').length===2
+      &&doc(main).querySelector('.monitor-desktop-action'),'ranking action groups are missing');
     rankingHelp.focus();rankingHelp.click();
     await wait(()=>rankingHelp.getAttribute('aria-expanded')==='true'&&doc(main).getElementById(rankingHelp.getAttribute('aria-controls'))?.textContent.includes('* 表示部分可读'),'ranking sampling help did not open on click');
     rankingHelp.click();
@@ -487,10 +572,36 @@
     reopenedCpu.click();
     await wait(()=>reopenedCpu.textContent.includes('↓'),'card did not restore CPU descending');
     checks.push('shared ranking metric and direction; hidden metrics stay sorted without adding a column');
-    // Modal leave motion needs animation frames; Chrome throttles an offscreen iframe.
-    main.element.scrollIntoView({block:'center'});
-    const scriptEntry=[...doc(main).querySelectorAll('button')].find(button=>button.textContent==='脚本来源');
-    assert(scriptEntry,'script source entry missing');scriptEntry.click();
+    // Keep the management iframe in view across resizes so Chromium runs its modal animation frames.
+    Object.assign(main.element.style,{position:'fixed',top:'0',left:'0'});
+    // The dump-dom virtual clock advances timers independently of iframe repaint frames.
+    const mainWindow=main.element.contentWindow;
+    mainWindow.requestAnimationFrame=callback=>mainWindow.setTimeout(()=>callback(mainWindow.performance.now()),16);
+    mainWindow.cancelAnimationFrame=id=>mainWindow.clearTimeout(id);
+    const menuKey=key=>doc(main).activeElement.dispatchEvent(new mainWindow.KeyboardEvent('keydown',{key,bubbles:true}));
+    const originalManagementWidth=main.element.style.width;
+    for(const width of [1400,600,380]){
+      main.element.style.width=width+'px';
+      await wait(()=>mainWindow.innerWidth===width,'management menu viewport did not resize');
+      const toolbar=managementTrigger.closest('.monitor-toolbar');
+      const {left,right}=toolbar.getBoundingClientRect();
+      assert(toolbar.scrollWidth<=toolbar.clientWidth+1&&[...toolbar.querySelectorAll('button')].every(button=>{
+        const box=button.getBoundingClientRect();
+        return box.left>=left-1&&box.right<=right+1;
+      }),`ranking toolbar overflow at ${width}px`);
+      managementTrigger.focus();menuKey('ArrowDown');
+      await wait(()=>managementItems().length===4&&doc(main).activeElement===managementItems()[0],'system management menu did not focus its first item');
+      assert(managementItems().map(item=>item.textContent).join('|')==='后台服务|自启动|访达扩展|脚本来源','system management menu labels changed');
+      const popup=managementMenu().getBoundingClientRect();
+      assert(popup.left>=0&&popup.right<=width,`system management menu clipped at ${width}px`);
+      menuKey('End');
+      assert(doc(main).activeElement===managementItems()[3],'system management End did not reach the last item');
+      menuKey('Escape');
+      await wait(()=>!managementMenu()&&doc(main).activeElement===managementTrigger,'system management Escape did not restore focus');
+    }
+    main.element.style.width=originalManagementWidth;
+    checks.push('system management menu labels, keyboard focus and viewport fit at 1400/600/380px');
+    await chooseManagementItem('脚本来源');
     await wait(()=>doc(main).querySelectorAll('.script-record').length===2,'script drawer did not load preview activity');
     assert(doc(main).querySelector('.ant-drawer-title').textContent==='脚本来源','script drawer title missing');
     const scriptDrawer=()=>doc(main).querySelector('.script-drawer');
@@ -563,13 +674,16 @@
     checks.push('script source drawer; source app; launch chain; recent/running records; close cleanup');
     doc(main).querySelector('button[aria-label="查看 Codex 进程"]').click();
     await wait(()=>doc(main).querySelector('input[aria-label="选择实例 PID 103"]'),'instance checkboxes missing');
-    await wait(()=>doc(main).querySelector('.detail-modal').textContent.includes('会自动重启'),'verified service restart hint missing');
+    await wait(()=>doc(main).querySelector('.instance-list-table button.process-tag')?.title===fixtureService.restartHint,'verified service restart hint missing');
     main.element.style.height='640px';
     const history=()=>doc(main).querySelector('.resource-history');
     await wait(()=>history()?.querySelector('.fh-history-chart svg'),'saved history did not load');
     assert(history().querySelector('[role=tab][aria-selected=true]').textContent==='活跃足迹','default history metric changed');
     const historyTab=label=>[...history().querySelectorAll('[role=tab]')].find(tab=>tab.textContent===label);
     const historySvg=()=>history().querySelector('.fh-history-chart svg');
+    historyTab('活跃足迹').focus();
+    historyTab('活跃足迹').dispatchEvent(new main.element.contentWindow.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+    await wait(()=>doc(main).activeElement===historyTab('RSS')&&historySvg()?.getAttribute('aria-label')==='RSS历史曲线','segmented metric did not follow keyboard focus');
     const firstHeight=history().offsetHeight;
     for(const [label,value] of [['CPU','4.0%'],['RSS','1.50 GiB'],['活跃足迹','3.00 GiB']]){
       historyTab(label).click();await wait(()=>historySvg()?.getAttribute('aria-label')===label+'历史曲线','history metric did not switch');
@@ -579,27 +693,150 @@
     }
     await wait(()=>doc(main).getElementById('process-detail-tabs-tab-pages'),'Codex context tab missing');
     const managementModal=()=>doc(main).querySelector('.process-detail-modal');
+    const closeDetailButton=()=>managementModal().querySelector('.detail-header button[aria-label="关闭"]');
+    const detailDismissed=()=>!managementModal()?.getBoundingClientRect().width||managementModal().classList.contains('ant-zoom-leave');
     const detailTab=key=>doc(main).getElementById('process-detail-tabs-tab-'+key);
+    const trendToggle=()=>managementModal().querySelector('.trend-toggle');
+    const trendRegion=()=>doc(main).getElementById('process-detail-trend');
+    const trendPreference=()=>main.element.contentWindow.localStorage.getItem('flowhub.resource-monitor.trend-collapsed');
+    const selectionTools=()=>managementModal().querySelector('.ant-tabs-extra-content .instance-selection-tools');
+    const selectionStop=()=>selectionTools()?.querySelector('.instance-selection-stop');
+    const selectionClear=()=>[...selectionTools().querySelectorAll('button')].find(button=>button.textContent==='清除');
     const activeTableBody=()=>managementModal().querySelector('.detail-tab-panel[aria-hidden=false] .detail-list-table .ant-table-body');
+    const instanceRow=pid=>activeTableBody()?.querySelector(`input[aria-label="选择实例 PID ${pid}"]`)?.closest('tr');
+    const instanceAction=(pid,label)=>[...(instanceRow(pid)?.querySelectorAll('.instance-row-actions button')??[])].find(button=>button.textContent===label);
+    const instanceName=pid=>instanceRow(pid)?.querySelector('.name-link');
+    const rowDrawer=()=>doc(main).querySelector('.ant-drawer-open #resource-row-detail');
+    const rowDrawerTitle=()=>rowDrawer()?.querySelector('.ant-drawer-title').textContent;
+    const rowDrawerClose=()=>rowDrawer()?.querySelector('button[aria-label="关闭详情"]');
+    const rowDrawerAction=label=>[...(rowDrawer()?.querySelectorAll('.ant-drawer-footer button')??[])]
+      .find(button=>button.textContent===label);
+    const processRow=pid=>activeTableBody()?.querySelector(`button[aria-label="详情 PID ${pid}"]`)?.closest('tr');
+    const escape=element=>element.dispatchEvent(new main.element.contentWindow.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+    const afterRowDrawerClose=async trigger=>{
+      await wait(()=>!rowDrawer()&&doc(main).activeElement===trigger,'closing the row drawer did not restore focus');
+      assert(!detailDismissed(),'closing the row drawer also closed the process detail modal');
+      assert(!activeTableBody()?.querySelector('.row-detail-selected'),'closed row drawer left a highlighted row');
+    };
+    const refreshDetail=()=>doc(main).dispatchEvent(new main.element.contentWindow.Event('visibilitychange'));
+    async function checkRowDrawerLayout({longBody=false}={}){
+      const originalWidth=main.element.style.width,originalHeight=main.element.style.height;
+      const originalTheme=doc(main).documentElement.dataset.theme;
+      main.element.style.height='360px';
+      const hit=element=>{
+        const {x,y,width,height}=element.getBoundingClientRect();
+        return element.contains(doc(main).elementFromPoint(x+width/2,y+height/2));
+      };
+      for(const width of [600,380]){
+        main.element.style.width=width+'px';
+        doc(main).documentElement.dataset.theme=width===600?'light':'dark';
+        doc(main).defaultView.dispatchEvent(new Event('flowhub-theme-change'));
+        await wait(()=>{
+          const drawer=rowDrawer();
+          const wrapper=drawer?.closest('.ant-drawer-content-wrapper');
+          if(wrapper)finishMotion(wrapper);
+          return drawer&&doc(main).defaultView.innerWidth===width&&Math.abs(drawer.getBoundingClientRect().right-width)<1;
+        },'row drawer did not settle at '+width);
+        const drawer=rowDrawer(),wrapper=drawer.closest('.ant-drawer-content-wrapper');
+        const rect=drawer.getBoundingClientRect(),body=drawer.querySelector('.row-detail-scroll');
+        const footer=drawer.querySelector('.ant-drawer-footer');
+        assert(Math.abs(rect.width-Math.min(460,width))<1&&rect.left>=-1&&rect.bottom<=360,'row drawer exceeded its viewport at '+width);
+        assert(wrapper.scrollWidth<=wrapper.clientWidth+1&&body.scrollWidth<=body.clientWidth+1,'row drawer overflowed horizontally at '+width);
+        assert(rowDrawerClose()&&hit(rowDrawerClose()),'drawer close button is missing or covered at '+width);
+        const footerTop=footer.getBoundingClientRect().top;
+        const buttons=[...footer.querySelectorAll('button')];
+        if(longBody){
+          assert(body.scrollHeight>body.clientHeight&&body.clientHeight>0,'long drawer attributes are not scrollable at '+width);
+          body.scrollTop=body.scrollHeight;
+          assert(body.scrollTop>0,'drawer attributes could not scroll at '+width);
+        }
+        assert(footerTop>=body.getBoundingClientRect().bottom&&footerTop===footer.getBoundingClientRect().top
+          &&buttons.length>0&&buttons.every(hit),'drawer footer was clipped, covered or moved while scrolling at '+width);
+        body.scrollTop=0;
+      }
+      main.element.style.width=originalWidth;
+      main.element.style.height=originalHeight;
+      doc(main).documentElement.dataset.theme=originalTheme;
+      doc(main).defaultView.dispatchEvent(new Event('flowhub-theme-change'));
+    }
     for(const width of [1400,600,380])for(const theme of ['light','dark']){
       main.element.style.width=width+'px';doc(main).documentElement.dataset.theme=theme;
       doc(main).defaultView.dispatchEvent(new Event('flowhub-theme-change'));
       await new Promise(done=>setTimeout(done,20));
+      finishMotion(managementModal());
       assert(history().querySelector('.resource-history-plot').scrollHeight<240,'history plot is unbounded');
       const chartSvg=historySvg(),chartRect=chartSvg.getBoundingClientRect(),vb=chartSvg.viewBox.baseVal;
       assert(Math.abs(chartRect.width/chartRect.height-vb.width/vb.height)<0.05,'history chart SVG text is stretched');
       assert(doc(main).querySelectorAll('.resource-history').length===1,'duplicate history block');
+      const viewport=`${width}px ${theme}`;
+      const toolbar=history().querySelector('.resource-history-toolbar');
+      const summaryTools=managementModal().querySelector('.detail-summary-tools');
+      const actions=toolbar.querySelector('.resource-history-retention');
+      const segments=toolbar.querySelector('.resource-history-segments');
+      const toggle=trendToggle();
+      assert(toolbar.contains(toggle)&&!summaryTools.contains(toggle)&&actions.lastElementChild===toggle
+        &&toggle.textContent==='收起趋势图'&&toggle.getAttribute('aria-controls')===trendRegion().id,'expanded trend toggle has wrong owner or state');
+      assertToolbarRow(toolbar,[actions.firstElementChild,actions.querySelector('[aria-label="资源历史保留时间"]'),actions.querySelector('.info-popover-trigger'),toggle],`history actions at ${viewport}`);
+      assert(Math.abs(toggle.getBoundingClientRect().right-toolbar.getBoundingClientRect().right)<1,`history toggle is not right-aligned at ${viewport}`);
+      const tabItems=[...segments.querySelectorAll('[role=tab]')];
+      assertToolbarRow(segments,tabItems,`history segments at ${viewport}`);
+      const computed=element=>doc(main).defaultView.getComputedStyle(element);
+      const selectedMetric=historyTab('活跃足迹');
+      finishMotion(selectedMetric);
+      const segmentStyle=computed(segments),selectedStyle=computed(selectedMetric);
+      assert(segmentStyle.borderRadius==='7px'&&segmentStyle.borderBottomWidth==='0px'
+        &&segmentStyle.backgroundColor!=='rgba(0, 0, 0, 0)'&&selectedStyle.backgroundColor!==segmentStyle.backgroundColor
+        &&selectedStyle.backgroundColor!=='rgba(0, 0, 0, 0)'&&selectedStyle.borderBottomWidth===selectedStyle.borderTopWidth
+        &&selectedStyle.borderBottomColor===selectedStyle.borderTopColor,`history indicator is not a segmented control at ${viewport}`);
+      assert(managementModal().querySelector('.detail-tabs .ant-tabs-ink-bar')?.getBoundingClientRect().height>0,`main tabs lost their underline at ${viewport}`);
+      const actionBox=actions.getBoundingClientRect(),segmentsBox=segments.getBoundingClientRect();
+      assert(actionBox.left>=segmentsBox.right-.5||actionBox.top>=segmentsBox.bottom-.5,`history action row overlaps segments at ${viewport}`);
+      toggle.focus();toggle.click();
+      await wait(()=>summaryTools.contains(trendToggle())&&doc(main).activeElement===trendToggle(),'focus did not follow collapsed toggle');
+      assert(trendToggle().textContent==='展开趋势图'&&trendToggle().getAttribute('aria-expanded')==='false'
+        &&trendToggle().getAttribute('aria-controls')===trendRegion().id&&trendRegion().hidden&&trendPreference()==='true','collapsed trend state was not persisted');
+      assertToolbarRow(summaryTools,[summaryTools.firstElementChild,summaryTools.querySelector('.info-popover-trigger'),trendToggle()],`summary at ${viewport}`);
+      assert(Math.abs(trendToggle().getBoundingClientRect().right-summaryTools.getBoundingClientRect().right)<1,`expand button is not right-aligned at ${viewport}`);
+      trendToggle().click();
+      await wait(()=>toolbar.contains(trendToggle())&&doc(main).activeElement===trendToggle(),'focus did not follow expanded toggle');
+      assert(!trendRegion().hidden&&trendToggle().getAttribute('aria-expanded')==='true'&&trendPreference()==='false'
+        &&historyTab('活跃足迹').getAttribute('aria-selected')==='true','expanding trend lost its state or metric');
       const body=doc(main).querySelector('.process-detail-modal .ant-modal-body');
       assert(body.clientHeight>0&&body.scrollHeight<=body.clientHeight+1,'modal body should stay fixed');
       assert(body.scrollWidth<=body.clientWidth+1,'detail needs page-level horizontal scrolling');
+      const header=body.querySelector('.detail-header'),close=closeDetailButton();
+      const closeRect=close.getBoundingClientRect(),iconRect=close.querySelector('svg').getBoundingClientRect();
+      const centerY=rect=>rect.top+rect.height/2;
+      assert(!managementModal().querySelector('.ant-modal-close'),'native modal close button still renders');
+      assert(close.offsetWidth===28&&close.offsetHeight===28&&Math.abs(closeRect.right-header.getBoundingClientRect().right)<1,'close control is not 28×28 at the right edge');
+      assert(Math.abs(centerY(closeRect)-centerY(header.querySelector('.detail-title').getBoundingClientRect()))<1,'close control and app identity are misaligned');
+      assert(Math.abs(centerY(closeRect)-centerY(iconRect))<1&&Math.abs(closeRect.left+closeRect.width/2-(iconRect.left+iconRect.width/2))<1,'close icon is not centered');
+      if(width===1400){
+        assert([...header.querySelectorAll('button')].every(button=>Math.abs(centerY(closeRect)-centerY(button.getBoundingClientRect()))<1),'desktop header actions do not share a centerline');
+        const stop=header.querySelector('.detail-stop');
+        const previous=stop.previousElementSibling;
+        assert(stop.offsetLeft-previous.offsetLeft-previous.offsetWidth>=12,'destructive action is too close to the preceding action');
+      }
       const table=activeTableBody();
       assert(body.querySelector('.detail-list-table .ant-table-header thead')&&table?.querySelector('tbody .ant-table-row'),'instance table lost its fixed headers or rows');
       const outerHeight=managementModal().offsetHeight;
+      const outerWidth=managementModal().offsetWidth;
       for(const key of ['processes','pages','instances']){
         detailTab(key).click();
         await wait(()=>detailTab(key).getAttribute('aria-selected')==='true','detail tab did not activate');
-        assert(Math.abs(managementModal().offsetHeight-outerHeight)<1,`detail tabs changed the modal height: w=${width} theme=${theme} key=${key} outer=${outerHeight} now=${managementModal().offsetHeight} bh=${body.offsetHeight}`);
+        assert(managementModal().offsetHeight===outerHeight&&managementModal().offsetWidth===outerWidth,`detail tabs changed modal size at ${viewport}: ${key}`);
       }
+      assert(!selectionTools(),'instance toolbar appeared without a selection');
+      instanceRow(101).querySelector('input').click();
+      await wait(()=>selectionStop()&&!selectionStop().disabled,'selected instance did not expose the nearby stop action');
+      const selection=selectionTools();
+      assert(selection.firstElementChild.textContent==='已选 1 个','selection count is incorrect');
+      const nav=managementModal().querySelector('.detail-tabs > .ant-tabs-nav');
+      assertToolbarRow(nav,[selection.firstElementChild,selectionClear(),selectionStop()],`instance selection at ${viewport}`);
+      const tabsBox=nav.querySelector('.ant-tabs-nav-wrap').getBoundingClientRect(),selectionBox=selection.getBoundingClientRect();
+      assert(selectionBox.left>=tabsBox.right-.5||selectionBox.top>=tabsBox.bottom-.5,`instance selection overlaps main tabs at ${viewport}`);
+      selectionClear().click();
+      await wait(()=>!selectionTools()&&instanceRow(101)?.querySelector('input').checked===false,'clear did not reset the instance selection');
       if(width<800){
         const activeBody=activeTableBody();
         activeBody.scrollLeft=activeBody.scrollWidth;
@@ -607,6 +844,15 @@
         activeBody.scrollLeft=0;
       }
     }
+    const closeByKeyboard=closeDetailButton();
+    closeByKeyboard.focus();
+    assert(doc(main).activeElement===closeByKeyboard,'detail close button could not receive focus');
+    closeByKeyboard.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+    await wait(detailDismissed,'Escape did not dismiss the detail modal');
+    doc(main).querySelector('button[aria-label="查看 Codex 进程"]').click();
+    await wait(()=>!detailDismissed()&&detailTab('processes'),'detail did not reopen after Escape');
+    checks.push('28×28 detail close control; centered icon and header alignment at 1400/600/380; destructive action spacing; keyboard focus and Escape');
+    checks.push('segmented CPU/footprint/RSS and keyboard cursor; trend toggle placement, focus and preference; aligned trend and selection controls at 1400/600/380 in light/dark');
     main.element.style.width='380px';
     detailTab('processes').click();
     await wait(()=>activeTableBody()?.querySelector('.name-link'),'process table missing');
@@ -619,19 +865,48 @@
     const lock=()=>managementModal().querySelector('.lock-process-order');
     lock().click();await wait(()=>lock().getAttribute('aria-pressed')==='true','process order lock missing');
     lock().click();
-    const processNameButton=activeTableBody().querySelector('.name-link');
-    processNameButton.focus();
+    const processNameButton=processRow(102).querySelector('.name-link');
+    finishMotion(managementModal());
+    processNameButton.focus({preventScroll:true});
+    const tableGeometry=()=>[header.offsetTop,filter.offsetTop,activeTableBody().querySelector('tbody').offsetHeight];
+    const beforeDrawer=tableGeometry();
     processNameButton.click();
-    await wait(()=>activeTableBody()?.querySelector('.process-inline-detail')?.textContent.includes('当前父进程'),'process sources did not expand in the row');
-    assert(processNameButton.getAttribute('aria-expanded')==='true','process name is missing expansion state');
-    const top=header.getBoundingClientRect().top;
-    const filterTop=filter.getBoundingClientRect().top;
-    activeTableBody().scrollTop=activeTableBody().scrollHeight;
-    assert(activeTableBody().scrollTop>0,'expanded process table did not scroll');
-    assert(header.getBoundingClientRect().top===top&&filter.getBoundingClientRect().top===filterTop,'table headers or filter moved with process rows');
-    processNameButton.click();
-    await wait(()=>processNameButton.getAttribute('aria-expanded')==='false','process row did not close');
-    const trendToggle=()=>managementModal().querySelector('.trend-toggle');
+    await wait(()=>rowDrawerTitle()?.endsWith('PID 102')&&rowDrawer().textContent.includes('当前父进程'),'process name did not open the drawer');
+    assert(processNameButton.getAttribute('aria-haspopup')==='dialog'&&processNameButton.getAttribute('aria-controls')===rowDrawer().id
+      &&processRow(102).classList.contains('row-detail-selected')&&!processRow(101).classList.contains('row-detail-selected'),'process drawer selection or dialog semantics missing');
+    assert(rowDrawer().getAttribute('role')==='dialog','process drawer is missing its dialog role');
+    await wait(()=>rowDrawer().contains(doc(main).activeElement),'process drawer did not take focus');
+    const afterDrawer=tableGeometry();
+    assert(beforeDrawer.every((value,index)=>Math.abs(value-afterDrawer[index])<1),
+      `opening the drawer changed table geometry: ${beforeDrawer} → ${afterDrawer}`);
+    const longCwd='/Users/example/projects/'+('unbroken-directory-name'.repeat(18))+'/live-worker';
+    const updatedProcess={...fixtureProcesses[1],cwd:longCwd,cpu:17.2};
+    main.drawerGroup={...fixtureGroup,processes:[fixtureProcesses[0],updatedProcess,fixtureProcesses[2]]};
+    const pollStart=main.messages.length;
+    await wait(()=>rowDrawer()?.textContent.includes(longCwd)&&rowDrawer().textContent.includes('17.2%'),'process drawer did not follow the scheduled sample',750);
+    assert(main.messages.slice(pollStart).some(message=>message.method==='group_detail')
+      &&!main.messages.slice(pollStart).some(message=>message.method==='refresh_summary'),'drawer refresh did not use the normal detail poll');
+    await checkRowDrawerLayout({longBody:true});
+    main.drawerGroup={...fixtureGroup,processes:[fixtureProcesses[0],fixtureProcesses[2]],instances:[fixtureGroup.instances[0],fixtureGroup.instances[2]]};
+    main.drawerElsewhere=[updatedProcess];
+    refreshDetail();
+    await wait(()=>rowDrawer()?.querySelector('[role=status]').textContent.includes('已移到其他分组'),'process drawer did not show that the selected process moved');
+    assert(rowDrawerAction('结束').disabled,'moved process could still be ended');
+    delete main.drawerElsewhere;
+    refreshDetail();
+    await wait(()=>rowDrawer()?.querySelector('[role=status]').textContent.includes('已退出'),'process drawer did not show that the selected process exited');
+    const processDrawerClose=rowDrawerClose();
+    processDrawerClose.focus();
+    escape(processDrawerClose);
+    await afterRowDrawerClose(processNameButton);
+    delete main.drawerGroup;
+    refreshDetail();
+    const nextProcessDetails=processRow(101).querySelector('button[aria-label="详情 PID 101"]');
+    nextProcessDetails.click();
+    await wait(()=>rowDrawerTitle()?.endsWith('PID 101'),'process action did not switch the drawer target');
+    rowDrawerClose().click();
+    await afterRowDrawerClose(nextProcessDetails);
+    checks.push('process drawer opens from name and action, tracks scheduled updates and moved/exited identities, keeps table height, wraps paths at 600/380, and restores focus after Escape and close');
     const detailHelp=managementModal().querySelector('[aria-label="口径与归组"]');
     assert(detailHelp&&!managementModal().querySelector('.fh-help__trigger')&&doc(main).defaultView.getComputedStyle(detailHelp).borderTopWidth==='0px','detail accounting help should use borderless InfoPopover');
     detailHelp.click();
@@ -644,23 +919,59 @@
     await wait(()=>historyHelp.getAttribute('aria-expanded')==='true'&&doc(main).getElementById(historyHelp.getAttribute('aria-controls'))?.textContent.includes('采样频率'),'history help did not open');
     historyHelp.click();
     await wait(()=>historyHelp.getAttribute('aria-expanded')==='false','history help did not close');
-    trendToggle().click();
-    await wait(()=>trendToggle().getAttribute('aria-expanded')==='false','trend region did not collapse');
-    assert(doc(main).getElementById('process-detail-trend').hidden,'collapsed plot still occupies space');
-    trendToggle().click();
-    await wait(()=>trendToggle().getAttribute('aria-expanded')==='true','trend region did not reopen');
     detailTab('instances').click();
     await wait(()=>activeTableBody()?.querySelector('input[aria-label="选择实例 PID 103"]'),'return to instance table failed');
-    checks.push('stable detail tabs; process sorting and lock; inline process details; fixed table header and filter; trend collapse');
+    assert(!rowDrawer()&&instanceName(101).getAttribute('aria-expanded')==='false','instance drawer should start closed');
+    assert(!instanceRow(101).textContent.includes('Fixture Launcher')&&!instanceRow(101).textContent.includes('/Applications/'),'instance summary leaked full source or executable path');
+    assert(instanceRow(102).querySelector('.process-row-clue').textContent.includes('启动 · start.mjs')&&!instanceRow(102).textContent.includes(projectEntry),'instance summary did not shorten the entry path');
+    instanceName(101).focus();
+    assert(doc(main).activeElement===instanceName(101),'instance name could not receive focus');
+    instanceName(101).click();
+    await wait(()=>rowDrawer()?.textContent.includes(fixtureService.label),'instance name did not open its registered service details');
+    assert(instanceName(101).getAttribute('aria-expanded')==='true'&&instanceRow(101).classList.contains('row-detail-selected')
+      &&rowDrawer().textContent.includes(fixtureService.restartHint)
+      &&rowDrawer().textContent.includes(fixtureProcesses[0].executable)&&rowDrawer().textContent.includes('verified launch chain')
+      &&rowDrawer().textContent.includes(new main.element.contentWindow.Date(fixtureProcesses[0].started/1000).toLocaleString()),'instance detail fields are incomplete');
+    await checkRowDrawerLayout();
+    rowDrawerClose().click();
+    await afterRowDrawerClose(instanceName(101));
+
+    const nextInstanceAction=instanceAction(102,'详情');
+    nextInstanceAction.click();
+    await wait(()=>rowDrawer()?.textContent.includes(projectEntry)&&rowDrawerTitle().endsWith('PID 102'),'instance action did not switch to the selected row');
+    assert(instanceName(101).getAttribute('aria-expanded')==='false'&&instanceRow(102).classList.contains('row-detail-selected'),'instance selection did not follow drawer');
+    main.drawerGroup={...fixtureGroup,instances:fixtureGroup.instances.map(instance=>instance.root.pid===102?{...instance,cpu:33.3}:instance)};
+    await wait(()=>rowDrawer()?.textContent.includes('33.3%'),'instance drawer did not follow the scheduled sample',750);
+    delete main.drawerGroup;
+    rowDrawerAction('查看进程').click();
+    await afterRowDrawerClose(detailTab('processes'));
+    await wait(()=>detailTab('processes').getAttribute('aria-selected')==='true'&&activeTableBody()?.textContent.includes('PID 102'),'view processes did not select the target instance');
+    assert(activeTableBody().querySelectorAll('.ant-table-row').length===1&&!activeTableBody().textContent.includes('PID 101'),'view processes included another instance');
+    [...managementModal().querySelectorAll('.detail-toolbar button')].find(button=>button.textContent==='选择其他实例').click();
+    await wait(()=>instanceRow(103),'return from filtered processes failed');
+    instanceRow(101).querySelector('button.process-tag').click();
+    const instanceServiceDrawer=()=>doc(main).querySelector('.background-service-drawer');
+    await wait(()=>instanceServiceDrawer()?.textContent.includes(fixtureService.label),'instance background-service shortcut failed');
+    instanceServiceDrawer().querySelector('.ant-drawer-close').click();
+    await wait(()=>!instanceServiceDrawer(),'instance background-service drawer did not close');
+    checks.push('instance drawer switches rows, updates from scheduled samples, fits 600/380, preserves full source details and navigates to instance-scoped processes');
+    checks.push('stable detail tabs; process sorting and lock; fixed table header and filter');
     const retention=()=>history().querySelector('[aria-label="资源历史保留时间"]');
     retention().click();await wait(()=>history().querySelector('[role=option]'),'retention options missing');
     [...history().querySelectorAll('[role=option]')].find(option=>option.textContent==='7 天').click();
     await wait(()=>retention().textContent.includes('7 天'),'retention save was not reflected');
     assert(main.messages.some(m=>m.method==='resource_history_settings'&&m.params.hours===168),'retention did not use persistent API');
-    checks.push('persisted CPU/footprint/RSS; chart keyboard cursor; fixed plot; light/dark 1400/600/380; retention save');
+    checks.push('history retention save');
     const rootCheckbox=doc(main).querySelector('input[aria-label="选择实例 PID 103"]');
-    assert(rootCheckbox.disabled,'root instance must remain protected');
-    assert(doc(main).body.textContent.includes('root 进程：当前授权仅用于采集，不支持结束。'),'root protection reason missing');
+    const rootReason='root 进程：当前授权仅用于采集，不支持结束。';
+    const rootAction=instanceAction(103,'结束实例');
+    assert(rootCheckbox.disabled&&rootAction.disabled&&rootAction.title===rootReason&&instanceRow(103).textContent.includes('受保护'),'root instance must remain protected with an explanation');
+    assert(!instanceRow(103).textContent.includes(rootReason),'full protection reason overflowed into the summary');
+    instanceName(103).click();
+    await wait(()=>rowDrawer()?.textContent.includes(rootReason),'protected instance drawer omitted its protection reason');
+    assert(rowDrawerAction('结束实例').disabled&&rowDrawerAction('结束实例').title===rootReason,'protected drawer action lost its disabled reason');
+    escape(rowDrawerClose());
+    await afterRowDrawerClose(instanceName(103));
     assert([...doc(main).querySelectorAll('.detail-modal button')].some(button=>button.textContent==='后台服务 (1)'),'matched application service shortcut missing');
     const allStop=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='全部结束');
     assert(allStop(),'initial bulk label missing');
@@ -697,19 +1008,21 @@
     main.element.style.height=frameHeight;
     checks.push('bulk confirmation centered at 845×531 and 380×360; long list scrolls with both footer actions visible');
     doc(main).querySelector('.ant-modal .ant-table-thead input[type="checkbox"]').click();
-    await wait(()=>[...doc(main).querySelectorAll('button')].some(button=>button.textContent==='结束所选'),'checkbox selection did not change bulk action');
+    await wait(()=>selectionStop()?.textContent==='结束所选'&&selectionTools().textContent.includes('已选 2 个'),'checkbox selection did not change nearby bulk action');
     assert(!rootCheckbox.checked,'select all included root instance');
-    [...doc(main).querySelectorAll('button')].find(button=>button.textContent==='结束所选').click();
+    selectionStop().click();
     await wait(()=>review()?.querySelectorAll('.confirm-target').length===2
       &&review().textContent.includes('结束这 2 个运行实例？'),'selected review did not show the two targets');
     const bulkRequest=main.messages.findLast(message=>message.method==='terminate_preview');
     assert(JSON.stringify(bulkRequest.params.instanceIds)===JSON.stringify(['instance-101','instance-102']),'bulk preview scope includes unselected/protected instances');
+    assert(selectionStop().disabled,'selected stop was still enabled during review');
     const cancelReview=cancelReviewButton();
     assert(cancelReview,'bulk review cancel button missing');
     await wait(()=>!cancelReview.disabled,'bulk review remained busy');cancelReview.click();
-    await wait(()=>{const action=[...doc(main).querySelectorAll('button')].find(button=>button.textContent==='结束所选');return action&&!action.disabled;},'cancel did not release the selected action');
+    await wait(()=>selectionStop()&&!selectionStop().disabled,'cancel did not release the selected action');
+    assert(!main.messages.some(message=>message.method==='terminate_confirm'),'cancelling the selected preview executed termination');
     main.failMethod='terminate_preview';
-    [...doc(main).querySelectorAll('button')].find(button=>button.textContent==='结束所选').click();
+    selectionStop().click();
     await wait(()=>doc(main).querySelector('.detail-modal .request-diagnostics'),'failed request details missing');
     const failure=main.messages.findLast(message=>message.method==='terminate_preview');
     const diagnostic=doc(main).querySelector('.detail-modal .request-diagnostics');diagnostic.querySelector('summary').click();
@@ -723,9 +1036,10 @@
     diagnostic.querySelector('button').click();await wait(()=>doc(main).activeElement===report,'clipboard fallback did not focus report');
     assert(report.selectionStart===0&&report.selectionEnd===report.value.length,'clipboard fallback did not select report');
     checks.push('request method/elapsed/trace; matched diagnostic event; copy and clipboard-denied fallback');
-    doc(main).querySelector('.detail-modal .ant-modal-close').click();
+    closeDetailButton().click();
+    await wait(()=>modalClosed(managementModal()),'detail modal still covers the system management trigger');
     checks.push('instance select-all; dynamic bulk label; explicit preview scope; visible root restriction; cancellation');
-    [...doc(main).querySelectorAll('button')].find(button=>button.textContent==='后台服务').click();
+    await chooseManagementItem('后台服务');
     await wait(()=>doc(main).querySelector('.background-service-record'),'background service drawer missing');
     const serviceDrawer=()=>doc(main).querySelector('.background-service-drawer');
     const serviceAction=label=>[...(serviceDrawer()?.querySelectorAll('button')??[])].find(button=>button.textContent===label);
@@ -743,13 +1057,13 @@
     await wait(()=>serviceConfirm&&!serviceConfirm.disabled,'service confirmation remained disabled');
     await checkReviewLayout(main,serviceConfirm,{scrolls:true});
     serviceConfirm.click();
-    await wait(()=>doc(main).querySelector('.monitor-drawer-actions').textContent.includes('1 已暂停'),'background list did not refresh paused state');
+    await wait(()=>managementTrigger.textContent==='系统管理 (1)','background list did not refresh paused count');
     assert(!serviceAction('恢复')&&!serviceAction('暂停服务'),'running and PID filters kept the paused row');
     searchDrawer(serviceDrawer(),'搜索后台服务','fixture-service');
     await chooseDrawerStatus(serviceDrawer(),'后台服务状态','已暂停');
     await wait(()=>serviceAction('恢复'),'paused service disappeared with its process');
     serviceDrawer().querySelector('.ant-drawer-close').click();await wait(()=>!serviceDrawer(),'service drawer did not close');
-    [...doc(main).querySelectorAll('button')].find(button=>button.textContent.startsWith('后台服务')).click();
+    await chooseManagementItem('后台服务 (1 已暂停)');
     await wait(()=>serviceAction('恢复'),'paused service was not recoverable after reopening');
     await chooseDrawerStatus(serviceDrawer(),'后台服务状态','已暂停');
     serviceAction('恢复').click();
@@ -764,7 +1078,7 @@
     serviceDrawer().querySelector('.ant-drawer-close').click();await wait(()=>!serviceDrawer(),'service drawer did not close after resume');
     checks.push('service restart hints; explicit stop/resume reviews; paused rows survive closing; exact service tokens; no PID termination');
     const startupStart=main.messages.length;
-    [...doc(main).querySelectorAll('button')].find(button=>button.textContent==='自启动').click();
+    await chooseManagementItem('自启动');
     const startupDrawer=()=>doc(main).querySelector('.startup-drawer');
     const startupAction=label=>[...(startupDrawer()?.querySelectorAll('button')??[])].find(button=>button.textContent===label);
     const startupRow=name=>[...(startupDrawer()?.querySelectorAll('article')??[])].find(row=>row.querySelector('strong')?.textContent===name);
@@ -853,10 +1167,11 @@
     await wait(()=>startupDrawer().textContent.includes('已关闭服务未加载')&&!startupAction('停止服务'),'PostgreSQL stop did not confirm unload or retain startup policy');
     assert(main.messages.slice(postgresStart).filter(message=>message.method==='startup_stop').length===1,'PostgreSQL stop was repeated');
     startupDrawer().querySelector('.ant-drawer-close').click();await wait(()=>!startupDrawer(),'PostgreSQL startup drawer did not close');
-    doc(main).querySelector('.detail-modal .ant-modal-close').click();
+    closeDetailButton().click();
+    await wait(detailDismissed,'detail close button did not dismiss the modal');
     checks.push('PostgreSQL detail shortcut without privileged match; KeepAlive hint; policy and stop target the exact service');
     const finderStart=main.messages.length;
-    [...doc(main).querySelectorAll('button')].find(button=>button.textContent==='访达扩展').click();
+    await chooseManagementItem('访达扩展');
     const finderDrawer=()=>doc(main).querySelector('.finder-extensions-drawer');
     const finderAction=label=>[...(finderDrawer()?.querySelectorAll('article button')??[])].find(button=>button.textContent===label&&!button.disabled);
     const finderConfirm=label=>[...doc(main).querySelectorAll('.finder-extension-review .ant-modal-footer button')].find(button=>button.textContent.replace(/\s/g,'')===label);
@@ -934,13 +1249,63 @@
     doc(main).dispatchEvent(new main.element.contentWindow.Event('visibilitychange'));
     await wait(chooseRestart,'restart was missing for running GUI instances');
     chooseRestart().click();
-    const instanceRow=pid=>doc(main).querySelector(`input[aria-label="选择实例 PID ${pid}"]`)?.closest('tr');
-    const restartInstance=()=>[...(instanceRow(101)?.querySelectorAll('button')??[])].find(button=>button.textContent==='重启');
+    const restartInstance=()=>instanceAction(101,'重启');
     await wait(restartInstance,'restart did not take the user to the eligible instances');
-    assert(![...instanceRow(103).querySelectorAll('button')].some(button=>button.textContent==='重启'),'protected instance exposed restart');
+    assert(!instanceAction(103,'重启')&&!instanceAction(103,'退出'),'protected instance exposed quit or restart');
     assert(!main.messages.slice(restartStart).some(message=>message.method==='restart_preview'),'choosing an instance list targeted an app');
+    for(const width of [1400,600,380]){
+      main.element.style.width=width+'px';
+      await wait(()=>doc(main).defaultView.innerWidth===width,'instance action viewport did not resize');
+      const table=activeTableBody();
+      table.scrollLeft=table.scrollWidth;
+      const actions=instanceRow(101).querySelector('.instance-row-actions');
+      const {left,right}=actions.getBoundingClientRect();
+      const tableRect=table.getBoundingClientRect();
+      assert(left>=tableRect.left-1&&right<=tableRect.right+1,'instance action column is clipped at '+width);
+      const rowHeights=[101,102,103].map(pid=>instanceRow(pid).getBoundingClientRect().height);
+      assert(Math.max(...rowHeights)-Math.min(...rowHeights)<1,`instance row heights diverged at ${width}: ${rowHeights.join(', ')}`);
+      for(const pid of [101,102,103]){
+        const buttons=[...instanceRow(pid).querySelectorAll('.instance-row-actions button')];
+        assert(buttons.length===(pid===103?3:5),'instance actions missing at '+width);
+        const top=buttons[0].getBoundingClientRect().top;
+        for(const button of buttons){
+          const box=button.getBoundingClientRect();
+          const text=doc(main).createRange();
+          text.selectNodeContents(button);
+          const lineHeight=Math.max(...[...text.getClientRects()].map(rect=>rect.height));
+          assert(Math.abs(box.top-top)<1&&box.right<=right+1&&text.getBoundingClientRect().height<=lineHeight+1,
+            `instance action wrapped or overflowed at ${width}: ${button.textContent}`);
+        }
+      }
+    }
+    checks.push('instance action buttons and row heights align at 1400/600/380; narrow table scroll exposes all actions');
     const confirmationButton=label=>[...doc(main).querySelectorAll('.ant-modal-footer button')]
       .find(button=>!button.disabled&&button.getClientRects().length>0&&button.textContent.replace(/\s/g,'')===label);
+    const stopStart=main.messages.length;
+    instanceAction(102,'详情').click();
+    await wait(()=>rowDrawerAction('退出')&&rowDrawerAction('重启'),'eligible instance drawer lost quit or restart');
+    rowDrawerAction('结束实例').click();
+    await wait(()=>confirmationButton('确认结束'),'single-instance termination confirmation did not open');
+    assert(review().textContent.includes('结束此运行实例？')&&review().querySelectorAll('.confirm-target').length===1
+      &&review().querySelector('.confirm-target').textContent.includes('PID 102'),'termination review included another instance');
+    const stopRequest=main.messages.slice(stopStart).find(message=>message.method==='terminate_preview');
+    assert(stopRequest?.params.instanceId==='instance-102'&&!stopRequest.params.instanceIds,'single-instance termination scope is incorrect');
+    escape(confirmationButton('确认结束'));
+    await wait(()=>rowDrawerAction('结束实例')&&!rowDrawerAction('结束实例').disabled,'Escape did not cancel the review alone');
+    assert(!main.messages.slice(stopStart).some(message=>message.method==='terminate_confirm'),'cancelled termination still executed');
+    rowDrawerClose().click();
+    await afterRowDrawerClose(instanceAction(102,'详情'));
+
+    const quitStart=main.messages.length;
+    instanceAction(102,'退出').click();
+    await wait(()=>confirmationButton('确认退出此实例'),'quit confirmation did not open');
+    assert(confirmationButton('确认退出此实例').closest('.ant-modal').textContent.includes('PID 102')
+      &&!main.messages.slice(quitStart).some(message=>message.method==='quit_confirm'),'quit requested the wrong instance or ran before confirmation');
+    confirmationButton('确认退出此实例').click();
+    await wait(()=>managementModal().textContent.includes('已发送正常退出请求'),'quit request was not reflected in the detail');
+    assert(main.messages.slice(quitStart).filter(message=>message.method==='quit_confirm').length===1,'quit was submitted more than once');
+    checks.push('single-instance termination review and cancellation; selected-instance quit confirmation');
+
     restartInstance().click();
     await wait(()=>confirmationButton('确认重启此实例'),'restart confirmation did not open');
     assert(!main.messages.slice(restartStart).some(message=>message.method==='restart_confirm'),'restart ran before confirmation');
@@ -951,10 +1316,16 @@
     assert(!main.messages.slice(restartStart).some(message=>message.method==='restart_confirm'),'cancelling restart still executed it');
     restartInstance().click();
     await wait(()=>restartInstance()?.disabled&&confirmationButton('确认重启此实例'),'restart review did not reopen');
-    confirmationButton('确认重启此实例').click();
+    const confirmRestart=confirmationButton('确认重启此实例');
+    const restartModal=confirmRestart.closest('.ant-modal'),restartWrap=confirmRestart.closest('.ant-modal-wrap');
+    confirmRestart.click();
     await wait(()=>instanceRow(104)&&!instanceRow(101),'the new process did not replace the selected running instance in the detail');
     assert(instanceRow(102)&&instanceRow(103),'restart affected other instances');
     assert(main.messages.slice(restartStart).filter(message=>message.method==='restart_confirm').length===1,'restart was submitted more than once');
+    await wait(()=>{
+      finishMotion(restartModal);
+      return !restartWrap.getClientRects().length;
+    },'restart review still covered the detail after confirmation');
     checks.push('restart selects one eligible instance, requires confirmation and refreshes the replaced PID');
 
     main.element.style.width='520px';main.element.style.height='400px';
@@ -970,23 +1341,223 @@
     main.element.style.width='845px';main.element.style.height='531px';
     await wait(()=>doc(main).defaultView.innerHeight===531,'short conversation fixture was not resized');
     assert(trendToggle().getAttribute('aria-expanded')==='true','conversation fixture must keep the trend visible');
-    const readConversations=()=>[...doc(main).querySelectorAll('.codex-contexts button')].find(button=>button.textContent==='读取对话与子进程');
-    await wait(readConversations,'read conversations action was missing');
-    readConversations().click();
     const workerButton=()=>doc(main).querySelector('.codex-worker-link');
-    await wait(workerButton,'related process action was missing');
+    await wait(workerButton,'Codex conversations did not load on entering the tab');
     const conversationPane=workerButton().closest('.codex-contexts');
     assert(conversationPane.clientHeight>0&&conversationPane.scrollHeight>conversationPane.clientHeight,'short conversation panel had no usable scroll area');
-    workerButton().scrollIntoView({block:'nearest'});
+    let workerHit;
     await wait(()=>{
-      const button=workerButton(),box=button.getBoundingClientRect();
-      return button.contains(doc(main).elementFromPoint(box.x+box.width/2,box.y+box.height/2));
-    },'scrolling the conversation panel did not expose the related process action');
+      finishMotion(managementModal());
+      const button=workerButton();
+      button.scrollIntoView({block:'nearest'});
+      const box=button.getBoundingClientRect();
+      const hit=doc(main).elementFromPoint(box.x+box.width/2,box.y+box.height/2);
+      workerHit={box,hit:hit?.className,scrolled:conversationPane.scrollTop};
+      return button.contains(hit);
+    },'scrolling the conversation panel did not expose the related process action').catch(error=>{
+      throw Error(`${error.message}: ${JSON.stringify(workerHit)}`);
+    });
     workerButton().click();
     await wait(()=>doc(main).querySelector('.context-detail-modal .ant-modal-title')?.textContent==='布局测试对话','related process details did not open');
-    doc(main).querySelector('.context-detail-modal .ant-modal-close').click();
+    const contextModal=()=>doc(main).querySelector('.context-detail-modal');
+    const closeContextModal=async()=>{
+      contextModal().querySelector('.ant-modal-close').click();
+      await wait(()=>modalClosed(contextModal()),'related process modal did not finish closing');
+    };
+    const relatedName=contextModal().querySelector('.process-row-heading .name-link');
+    relatedName.click();
+    await wait(()=>rowDrawerTitle()?.endsWith('PID 104'),'related process did not open in the row drawer');
+    await wait(()=>rowDrawer().contains(doc(main).activeElement),'related process drawer did not take focus');
+    escape(rowDrawerClose());
+    await wait(()=>!rowDrawer()&&doc(main).activeElement===relatedName,'related row did not regain focus after Escape');
+    assert(contextModal().getBoundingClientRect().width>0&&!detailDismissed(),'Escape closed a modal below the related process drawer');
+    await closeContextModal();
     checks.push('Codex conversation tab is reachable at 520×400 and the process action scrolls into view with the trend expanded at 845×531');
-    doc(main).querySelector('.detail-modal .ant-modal-close').click();
+
+    const browser=doc(main).defaultView;
+    const toolbar=conversationPane.querySelector('.codex-context-toolbar');
+    const scope=()=>toolbar.querySelector('button[aria-label="显示对话范围"]');
+    const draft=toolbar.querySelector('input[aria-label="搜索 Codex 对话"]');
+    const submit=toolbar.querySelector('button[type=submit]');
+    const [refresh,help]=toolbar.querySelectorAll('.codex-context-actions button');
+    const table=conversationPane.querySelector('.codex-conversations');
+    const shortcuts=[...conversationPane.querySelectorAll('.codex-summary-shortcut')];
+    const [owners,workers]=shortcuts;
+    const codexSummary=conversationPane.querySelector('.codex-context-summary');
+    const shared=conversationPane.querySelector('.codex-shared-summary');
+    const sharedMetrics=[...shared.querySelectorAll('.codex-summary-metric')];
+    const viewShared=shared.querySelector('.codex-shared-processes');
+    assert(sharedMetrics.map(metric=>metric.textContent).join('|')===
+      '界面渲染与 GPU384 MiB2 个进程|上下文服务1.59 GiB3 个进程|应用本体及其他4 MiB2 个进程'
+      &&viewShared.textContent==='查看进程（7）','shared role counts or footprints differ from the fixture');
+    const originalTheme=doc(main).documentElement.dataset.theme;
+    for(const width of [1400,845,601,600,560,380])for(const theme of ['light','dark']){
+      main.element.style.width=width+'px';
+      doc(main).documentElement.dataset.theme=theme;
+      browser.dispatchEvent(new browser.Event('flowhub-theme-change'));
+      await wait(()=>browser.innerWidth===width,'Codex layout viewport did not resize');
+      finishMotion(managementModal());
+      const label=`Codex at ${width}px ${theme}`;
+      if(width>600){
+        assertToolbarRow(toolbar,[scope(),draft,submit,refresh,help],label);
+        assert(toolbar.getBoundingClientRect().height<=32,`${label}: single-line toolbar is too tall`);
+      }else{
+        assertToolbarRow(toolbar,[scope(),draft,submit],label+' search row');
+        assertToolbarRow(toolbar,[refresh,help],label+' actions row');
+        assert(refresh.getBoundingClientRect().top>=draft.getBoundingClientRect().bottom
+          &&toolbar.getBoundingClientRect().height<=64,`${label}: narrow toolbar did not wrap compactly`);
+      }
+      for(const element of [conversationPane,toolbar,table,codexSummary,shared,...sharedMetrics,...shared.querySelectorAll('.codex-shared-value')]){
+        assert(element.scrollWidth<=element.clientWidth+1,`${label}: ${element.className} overflows horizontally`);
+      }
+      const baseline=shortcuts[0].lastElementChild.getBoundingClientRect().bottom;
+      for(const metric of [...shortcuts,...sharedMetrics]){
+        const metricLabel=metric.firstElementChild.getBoundingClientRect(),value=metric.lastElementChild.getBoundingClientRect();
+        assert(value.top>=metricLabel.bottom&&Math.abs(value.left-metricLabel.left)<.5,`${label}: metric is not stacked`);
+        if(shortcuts.includes(metric))assert(Math.abs(value.bottom-baseline)<1,`${label}: shortcut baseline differs`);
+      }
+      const sharedBounds=shared.getBoundingClientRect();
+      const linkBounds=viewShared.getBoundingClientRect();
+      assert(linkBounds.left>=sharedBounds.left&&linkBounds.right<=sharedBounds.right
+        &&linkBounds.top>=sharedBounds.top&&linkBounds.bottom<=sharedBounds.bottom,`${label}: process shortcut is clipped`);
+      for(const button of shortcuts){
+        const style=browser.getComputedStyle(button);
+        assert(style.borderTopWidth==='1px'&&style.borderTopColor!=='rgba(0, 0, 0, 0)'
+          &&style.backgroundColor!=='rgba(0, 0, 0, 0)',`${label}: summary shortcut lacks a visible button style`);
+      }
+      const rows=[...table.tBodies[0].rows];
+      assert(rows.length===3&&rows[1].cells[1].textContent.includes('后台持有 PID')
+        &&rows[1].querySelector('.codex-worker-memory').textContent==='—',`${label}: missing mixed conversation states`);
+      assert(rows[1].querySelector('button.name-link.context-title')&&rows[2].querySelector('span.context-title'),
+        `${label}: conversation title interactivity does not match its associations`);
+      for(const row of rows){
+        const directory=row.querySelector('.codex-conversation-directory');
+        const path=directory.querySelector('.codex-conversation-path');
+        const copy=directory.querySelector('.copy-button');
+        const cell=row.cells[0].getBoundingClientRect(),button=copy.getBoundingClientRect();
+        assert(directory.scrollWidth<=directory.clientWidth+1&&button.left>=path.getBoundingClientRect().right
+          &&button.right<=cell.right&&button.width>=copy.scrollWidth-1,`${label}: directory copy button is clipped`);
+      }
+      const longPath=rows[2].querySelector('.codex-conversation-path');
+      assert(longPath.scrollWidth>longPath.clientWidth&&browser.getComputedStyle(longPath).textOverflow==='ellipsis',
+        `${label}: long directory is not ellipsized`);
+      if(width===380&&theme==='dark'){
+        copied='';
+        Object.defineProperty(browser.navigator,'clipboard',{configurable:true,value:{writeText:async text=>{copied=text;}}});
+        const copy=rows[2].querySelector('.copy-button');
+        copy.click();
+        await wait(()=>copy.dataset.copyStatus==='copied'&&copied===longPath.title,'directory copy lost the full path');
+        assert(copy.getBoundingClientRect().right<=rows[2].cells[0].getBoundingClientRect().right,'directory copy feedback is clipped');
+      }
+      const ownerDetails=[...rows[1].querySelectorAll('.codex-owner-service')];
+      assert(ownerDetails.length===2&&ownerDetails[0].textContent.includes('共享 2 条 · 1.50 GiB')
+        &&ownerDetails[0].title.includes('共享该进程内存，无法按条平分')
+        &&ownerDetails[1].textContent.includes('1 条 · 64 MiB'),`${label}: owner footprints are missing or incorrectly attributed`);
+      for(const detail of ownerDetails){
+        const rect=detail.getBoundingClientRect(),state=rows[1].cells[1].getBoundingClientRect();
+        assert(detail.scrollWidth<=detail.clientWidth+1&&rect.left>=state.left&&rect.right<=state.right,
+          `${label}: owner footprint overflows the state cell`);
+      }
+      if(width===380)assert(ownerDetails[1].getBoundingClientRect().top>ownerDetails[0].getBoundingClientRect().top,
+        `${label}: multiple owner footprints did not wrap`);
+      if(width>560){
+        const headers=[...table.tHead.rows[0].cells].map(cell=>cell.getBoundingClientRect());
+        for(const row of rows)for(const [index,cell] of [...row.cells].entries()){
+          const box=cell.getBoundingClientRect(),header=headers[index];
+          assert(Math.abs(box.left-header.left)<.5&&Math.abs(box.right-header.right)<.5,`${label}: column ${index+1} edges differ`);
+        }
+      }else{
+        const header=table.tHead.getBoundingClientRect();
+        assert(header.height===1&&header.width===1,`${label}: table headings are visible in the card layout`);
+        for(const row of rows){
+          const [name,state,memory,action]=[...row.cells].map(cell=>cell.getBoundingClientRect());
+          const bounds=row.getBoundingClientRect();
+          assert(Math.max(name.bottom,action.bottom)<=Math.min(state.top,memory.top)
+            &&name.right<action.left&&state.right<memory.left&&memory.right<=bounds.right
+            &&row.querySelector('.codex-mobile-memory-label').getBoundingClientRect().height>0,`${label}: conversation card is clipped or misarranged`);
+        }
+      }
+      const dot=workerButton().querySelector('.live-dot').getBoundingClientRect();
+      const state=rows[0].cells[1].getBoundingClientRect();
+      assert(dot.width>0&&dot.left>=state.left&&dot.right<=state.right,`${label}: status dot escaped the second column`);
+    }
+    main.element.style.width='845px';
+    doc(main).documentElement.dataset.theme=originalTheme;
+    browser.dispatchEvent(new browser.Event('flowhub-theme-change'));
+    table.tBodies[0].rows[1].querySelector('button.context-title').click();
+    await wait(()=>contextModal()?.querySelector('section[aria-label="后台持有服务进程"]'),'owner-only conversation did not open service details');
+    const serviceSection=contextModal().querySelector('section[aria-label="后台持有服务进程"]');
+    assert(serviceSection.textContent.includes('PID 42001 · 共享 2 条 · 1.50 GiB')
+      &&serviceSection.textContent.includes('PID 42002 · 1 条 · 64 MiB'),'related dialog omitted owner sharing or service footprint');
+    const ownerHelp=serviceSection.querySelector('[aria-label="后台持有服务进程统计口径"]');
+    ownerHelp.click();
+    await wait(()=>doc(main).getElementById(ownerHelp.getAttribute('aria-controls'))?.textContent.includes('无法按条平分'),
+      'owner process help did not explain shared memory attribution');
+    ownerHelp.click();
+    const dialogDirectory=contextModal().querySelector('.context-detail-directory');
+    dialogDirectory.querySelector('.copy-button').click();
+    await wait(()=>copied==='/fixture','related dialog did not copy the conversation directory');
+    const ownerDetailsAction=serviceSection.querySelector('[aria-label="详情 PID 42002"]');
+    ownerDetailsAction.click();
+    await wait(()=>rowDrawerTitle()?.endsWith('PID 42002'),'owner details did not open the side drawer');
+    const ownerPath=[...rowDrawer().querySelectorAll('.copyable-path')].find(path=>path.querySelector('.path').textContent==='/fixture/codex-cli/codex');
+    assert(ownerPath,'owner drawer omitted the executable path');
+    ownerPath.querySelector('.copy-button').click();
+    await wait(()=>copied==='/fixture/codex-cli/codex','owner drawer did not copy the executable path');
+    escape(rowDrawerClose());
+    await wait(()=>!rowDrawer()&&doc(main).activeElement===ownerDetailsAction,'owner details did not regain focus after Escape');
+    await closeContextModal();
+    checks.push('Codex owner-only title, shared owner footprints, service drawer, and full directory and executable clipboard payloads');
+    const inactiveBackground=browser.getComputedStyle(owners).backgroundColor;
+    owners.click();
+    await wait(()=>owners.getAttribute('aria-pressed')==='true'&&table.tBodies[0].rows.length===2,'owner shortcut did not filter conversations');
+    finishMotion(owners);
+    assert(browser.getComputedStyle(owners).backgroundColor!==inactiveBackground,'selected owner shortcut has no background highlight');
+    checks.push('Codex column boundaries, role totals, shared and single-owner footprints, wrapping and toolbar in both themes at 1400/845/601/600/560/380px');
+
+    workers.click();
+    const pageOutput=()=>conversationPane.querySelector('nav[aria-label="对话分页"] output');
+    await wait(()=>pageOutput()?.textContent.trim()==='1 / 2','worker scope did not load two pages');
+    pageOutput().parentElement.querySelector('button[aria-label="下一页"]').click();
+    await wait(()=>pageOutput()?.textContent.trim()==='2 / 2','worker pagination did not advance');
+    draft.focus();
+    Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype,'value').set.call(draft,'未提交的搜索');
+    draft.dispatchEvent(new browser.Event('input',{bubbles:true}));
+    main.holdContextReply=true;
+    await wait(()=>main.contextReply,'visible Codex tab did not poll',750);
+    const poll=main.messages.findLast(message=>message.method==='contexts');
+    assert(poll.params.scope==='workers'&&poll.params.offset===0&&poll.params.search==='','poll changed the committed query');
+    assert(doc(main).activeElement===draft&&draft.value==='未提交的搜索'&&!draft.disabled
+      &&!scope().disabled&&!conversationPane.querySelector('.codex-open-dialog').disabled
+      &&!pageOutput().parentElement.querySelector('button[aria-label="上一页"]').disabled
+      &&conversationPane.getAttribute('aria-busy')==='false','silent poll blocked an active conversation control');
+    workerButton().click();
+    const previousTitle=()=>contextModal()?.querySelector('.ant-modal-title')?.textContent;
+    await wait(()=>previousTitle()==='布局测试对话 12','page two opened the wrong conversation');
+    main.contextReply('实时更新对话');
+    await wait(()=>previousTitle()==='实时更新对话 12','related process details did not follow the refreshed conversation by ID');
+    assert(draft.value==='未提交的搜索'&&scope().textContent.includes('有工作进程')&&pageOutput()?.textContent.trim()==='2 / 2',
+      'refresh replaced the draft, scope or current result page');
+    await closeContextModal();
+    checks.push('Codex first read and silent poll preserve draft, scope, pagination and the open related process modal');
+    Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype,'value').set.call(draft,'布局测试对话');
+    draft.dispatchEvent(new browser.Event('input',{bubbles:true}));
+    submit.click();
+    await wait(()=>!draft.disabled&&pageOutput()?.textContent.trim()==='1 / 2','Codex search did not filter or reset the result page');
+    pageOutput().parentElement.querySelector('button[aria-label="下一页"]').click();
+    await wait(()=>pageOutput()?.textContent.trim()==='2 / 2','filtered Codex search did not reach page two');
+    const clearSearch=toolbar.querySelector('button[aria-label="清除搜索"]');
+    const beforeClear=main.messages.length;
+    clearSearch.click();
+    await wait(()=>main.messages.slice(beforeClear).some(message=>message.method==='contexts'&&message.params.scope==='workers'
+      &&message.params.offset===0&&message.params.search===''),'clearing Codex search did not send the reset query');
+    await wait(()=>draft.value===''&&pageOutput()?.textContent.trim()==='1 / 2','clearing Codex search did not reset the input and result page');
+    checks.push('Codex search clear immediately sends the empty query and resets worker pagination');
+    viewShared.click();
+    await wait(()=>detailTab('processes').getAttribute('aria-selected')==='true'&&processRow(42003),'shared process shortcut did not open the process list');
+    assert(activeTableBody().querySelectorAll('.ant-table-row').length===7&&!processRow(104),
+      'shared process shortcut did not show exactly the unassigned processes');
+    closeDetailButton().click();
 
     main.restrictedFixture=true;
     doc(main).dispatchEvent(new main.element.contentWindow.Event('visibilitychange'));
@@ -1005,7 +1576,25 @@
     await wait(()=>detail.messages.some(message=>message.type==='flowhub:widget-ready'),'detail ready missing');
     detail.send({type:'flowhub:widget-init',context:{preview:true,config:{selection:{groupId:'app:codex'}}}});
     await wait(()=>doc(detail).querySelector('.ant-modal-title')?.textContent.includes('Codex'),'selected detail failed to open');
-    checks.push('management table and selected native detail preview');
+    doc(detail).getElementById('process-detail-tabs-tab-processes').click();
+    const previewName=()=>doc(detail).querySelector('.process-detail-modal .detail-tab-panel[aria-hidden=false] .process-row-heading .name-link');
+    await wait(previewName,'read-only preview did not load process rows');
+    previewName().click();
+    const previewDrawer=()=>doc(detail).querySelector('.ant-drawer-open #resource-row-detail');
+    await wait(previewDrawer,'read-only preview could not inspect a process');
+    const previewEnd=[...previewDrawer().querySelectorAll('.ant-drawer-footer button')].find(button=>button.textContent==='结束');
+    assert(previewEnd?.disabled,'read-only preview enabled process termination');
+    previewEnd.click();
+    assert(!detail.messages.some(message=>message.type==='flowhub:widget-rpc'),'read-only process inspection posted RPC');
+    checks.push('management table and process drawer in read-only detail preview');
+    previewDrawer().querySelector('button[aria-label="关闭详情"]').click();
+    await wait(()=>!previewDrawer(),'read-only process drawer did not close');
+    doc(detail).getElementById('process-detail-tabs-tab-pages').click();
+    const previewConversation=()=>doc(detail).querySelector('.codex-open-dialog');
+    await wait(previewConversation,'read-only preview did not automatically load Codex conversations');
+    assert(previewConversation().disabled,'read-only preview enabled a Codex jump');
+    assert(!detail.messages.some(message=>message.type==='flowhub:widget-rpc'),'read-only Codex tab posted RPC');
+    checks.push('read-only Codex first read and disabled jumps');
     for(const element of frames)assert(element.contentWindow.__probe.errors.length===0,element.contentWindow.__probe.errors.join('; '));
     assert(errors.length===0,errors.join('; '));
     document.querySelector('#result').textContent=JSON.stringify({ok:true,checks});

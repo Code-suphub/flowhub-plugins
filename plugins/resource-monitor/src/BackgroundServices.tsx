@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Descriptions,Empty,Modal,Tag} from 'antd';
-import {Button,Input,Select} from '@flowhub/plugin-common/react';
+import {Button,Select} from '@flowhub/plugin-common/react';
+import {SearchInput} from './SearchInput';
 import {RequestDetails} from './RequestDetails';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
@@ -72,7 +73,7 @@ export function BackgroundServices({api,data,error,scope,onClose,onRefresh,onCha
   const shownError=failure||error;
   return <ResourceDrawer open title={scope?.name?`${scope.name} · 后台服务`:'后台服务'} zIndex={1400} onClose={()=>{if(!busy&&!plan)onClose();}} closable={!busy&&!plan} mask={{closable:!busy&&!plan}} keyboard={!busy&&!plan} className="background-service-drawer">
     <div className="resource-drawer-toolbar">
-      <Input className="drawer-search" value={query} onChange={event=>setQuery(event.target.value)}
+      <SearchInput className="drawer-search" value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}
         placeholder="搜索服务名称、PID 或路径" aria-label="搜索后台服务"/>
       <Select className="drawer-filter" aria-label="后台服务状态" options={serviceFilters}
         value={status} onChange={value=>setStatus(value as ServiceFilter)}/>

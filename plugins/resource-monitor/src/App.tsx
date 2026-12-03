@@ -1,25 +1,28 @@
-import {useDeferredValue,useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,ConfigProvider,Descriptions,Modal,Switch,Table,Tabs,Tag,theme} from 'antd';
+import {useCallback,useDeferredValue,useEffect,useMemo,useRef,useState} from 'react';
+import {Alert,ConfigProvider,Descriptions,Drawer,Modal,Switch,Table,Tabs,Tag,theme} from 'antd';
 import type {TableColumnsType,TableProps} from 'antd';
 import {StyleProvider} from '@ant-design/cssinjs';
 import {createCommonAntdTheme} from '@local/common-components/react/antd';
-import {Button,Input,Select} from '@flowhub/plugin-common/react';
+import {Button,DropdownMenu,Select} from '@flowhub/plugin-common/react';
 import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailControls,detailFrom,filterProcesses,filterRanking,instanceStopReason,matchesProcess,newerSnapshot,rankingFrom,processKey,processName,sortProcesses,updateDetail} from './model';
 import {AppMark,applicationIdentity,useApplications} from './applications';
 import {readGroupDetail} from './api';
 import {ScriptDrawer} from './ScriptDrawer';
 import {InfoPopover} from './InfoPopover';
+import {SearchInput} from './SearchInput';
+import {PathValue} from './CopyAction';
 import {StartupSettings} from './StartupSettings';
 import {FinderExtensions} from './FinderExtensions';
 import {BackgroundServices,restartLabel,sameServiceProcess,useBackgroundServices} from './BackgroundServices';
 import {ResourceHistory} from './ResourceHistory';
-import {CodexContexts} from './CodexContexts';
+import {CodexContexts,defaultCodexQuery} from './CodexContexts';
+import {codexOwnerFootprintLabel,codexOwnerThreadCounts} from './codex-context-model';
 import {RequestDetails} from './RequestDetails';
 import {confirmationLayout} from './confirmationLayout';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
 import type {ContextRow,ProcessFilter,ProcessSort} from './model';
-import type {Api,ApplicationState,CodexContextQuery,Context,Group,GroupDetail,GroupSummary,Instance,PageContexts,Plan,Process,QuitPlan,RankingSnapshot,RankingSort,Snapshot,SortOrder,TerminateResult,ViewPreferences} from './types';
+import type {Api,ApplicationState,CodexContextQuery,Context,ContextEntry,Group,GroupDetail,GroupSummary,Instance,PageContexts,Plan,Process,QuitPlan,RankingSnapshot,RankingSort,Snapshot,SortOrder,TerminateResult,ViewPreferences} from './types';
 
 /** 将宿主语义色同步到 Ant Design 组件。 */
 export function Theme({children}:{children:React.ReactNode}) {
@@ -37,7 +40,7 @@ const processFilters:{value:ProcessFilter;label:string}[]=[
 ];
 const defaultProcessSort:{key:ProcessSort;order:SortOrder}={key:'footprint',order:'descend'};
 const processSortDirections:SortOrder[]=['descend','ascend','descend'];
-const searchStyle={width:'min(330px,100%)',minHeight:30};
+const shortStartTime=new Intl.DateTimeFormat(undefined,{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const identity=(p:Process)=>({pid:p.pid,started:p.started,executable:p.executable,uid:p.uid});
 const permissionLimited=(p:Process)=>p.protection.startsWith('当前用户权限不足');
 function databaseStartupId(process:Process){
@@ -52,6 +55,10 @@ function databaseStartupId(process:Process){
   }
 }
 type PrivilegedStatus={ok:boolean;status:string;message:string;rootControl?:boolean;serviceControl?:boolean;vivoStartupSupported?:boolean;vivoStartupControl?:boolean;checking?:boolean;warning?:string;stale?:boolean};
+type RowDetailTarget =
+  | {kind:'instance';instance:Instance}
+  | {kind:'process';process:Process;related:boolean};
+const rowDrawerId='resource-row-detail';
 const settledPrivilege=(value:PrivilegedStatus,action:'enable'|'disable')=>!value.checking&&!value.stale&&!value.warning&&value.status===(action==='enable'?'enabled':'notRegistered');
 
 /** 资源排名与进程详情共用当前采样和操作确认状态。 */
@@ -60,7 +67,8 @@ export function App({api,context}:{api:Api;context:Context}) {
   const dataRef=useRef<RankingSnapshot|undefined>(undefined);
   const [error,setError]=useState<DisplayError>('');const [notice,setNotice]=useState('');
   const [query,setQuery]=useState('');const deferredQuery=useDeferredValue(query);
-  const sorting=data?.sorting??defaultRankingOrder;
+  const {key:savedSortKey,order:sortOrder}=data?.sorting??defaultRankingOrder;
+  const sortKey=savedSortKey==='accounting'?'footprint':savedSortKey;
   const [viewSaving,setViewSaving]=useState(false);
   const viewWriting=useRef(false);
   const system=data?.includeSystem??false;
@@ -72,10 +80,24 @@ export function App({api,context}:{api:Api;context:Context}) {
   const [processFilter,setProcessFilter]=useState<ProcessFilter>('all');
   const [processSort,setProcessSort]=useState(defaultProcessSort);
   const [lockedProcessKeys,setLockedProcessKeys]=useState<string[]>();
-  const [expandedProcess,setExpandedProcess]=useState<string>();
-  const [expandedContextProcess,setExpandedContextProcess]=useState<string>();
+  const [rowDrawer,setRowDrawer]=useState<{target:RowDetailTarget;open:boolean}>();
+  const rowTrigger=useRef<HTMLElement|null>(null);
+  const rowDrawerOpen=!!rowDrawer?.open;
+  function openRowDetail(target:RowDetailTarget,trigger:HTMLElement){
+    rowTrigger.current=trigger;
+    setRowDrawer({target,open:true});
+  }
+  function closeRowDetail(){
+    setRowDrawer(current=>current?.open?{...current,open:false}:current);
+  }
+  function resetRowDetail(){
+    rowTrigger.current=null;
+    setRowDrawer(undefined);
+  }
   const [trendCollapsed,setTrendCollapsed]=useState(false);
   const [trendPreferenceError,setTrendPreferenceError]=useState('');
+  const trendToggleRef=useRef<HTMLButtonElement>(null);
+  const restoreTrendFocus=useRef(false);
   const isOpaqueSandbox=()=>typeof window!=='undefined'&&window.location?.origin==='null';
   const isStorageSecurityError=(error:unknown)=>error instanceof Error&&(error.name==='SecurityError'||/insecure/i.test(error.message));
   useEffect(()=>{
@@ -83,8 +105,15 @@ export function App({api,context}:{api:Api;context:Context}) {
     try{setTrendCollapsed(window.localStorage.getItem(trendStorageKey)==='true');}
     catch(error){if(!isStorageSecurityError(error))setTrendPreferenceError(`无法读取趋势图偏好：${errorText(displayError(error))}`);}
   },[]);
+  useEffect(()=>{
+    if(restoreTrendFocus.current){
+      restoreTrendFocus.current=false;
+      trendToggleRef.current?.focus();
+    }
+  },[trendCollapsed]);
   function toggleTrend(){
     const collapsed=!trendCollapsed;
+    restoreTrendFocus.current=trendToggleRef.current===document.activeElement;
     setTrendCollapsed(collapsed);
     if(isOpaqueSandbox())return;
     try{window.localStorage.setItem(trendStorageKey,String(collapsed));setTrendPreferenceError('');}
@@ -105,8 +134,10 @@ export function App({api,context}:{api:Api;context:Context}) {
   const [contexts,setContexts]=useState<PageContexts>();const [contextError,setContextError]=useState<DisplayError>('');
   contextsRef.current=contexts;
   const [contextQuery,setContextQuery]=useState('');const [linkedOnly,setLinkedOnly]=useState(false);
-  const [contextDetail,setContextDetail]=useState<string>();
+  const [contextDetail,setContextDetail]=useState<ContextEntry>();
   const [linksBusy,setLinksBusy]=useState(false);const contextGeneration=useRef(0);
+  const contextRequest=useRef<'silent'|'codex'|'explicit'|undefined>(undefined);
+  const codexQueryRef=useRef(defaultCodexQuery);
   const [plan,setPlan]=useState<Plan>();const [force,setForce]=useState(false);
   const [quitPlan,setQuitPlan]=useState<QuitPlan&{restart:boolean}>();const [applicationState,setApplicationState]=useState<ApplicationState>();
   const multipleGuiInstances=(applicationState?.quitInstances?.length??0)>1;
@@ -132,12 +163,17 @@ export function App({api,context}:{api:Api;context:Context}) {
     detailSelection.current={id:group.id,generation:detailSelection.current.generation+1,request:0,initialSearch:search};
     const full='processes' in group?{...group,processes:[...group.processes]}:undefined;
     detailRef.current=full;setDetail(full);setDetailId(group.id);setContextProcesses([]);
-    contextGeneration.current++;setLinksBusy(false);
+    resetContextRequest();codexQueryRef.current=defaultCodexQuery;
     setProcessQuery(search);setContexts(undefined);setContextError('');setTab('processes');setSelectedInstance(undefined);setCheckedInstances([]);setApplicationState(undefined);
     setContextQuery('');setLinkedOnly(false);setContextDetail(undefined);setProcessFilter('all');setProcessSort(defaultProcessSort);
-    setLockedProcessKeys(undefined);setExpandedProcess(undefined);setExpandedContextProcess(undefined);
+    setLockedProcessKeys(undefined);resetRowDetail();
   }
-  function closeDetail(){detailSelection.current={id:'',generation:detailSelection.current.generation+1,request:0,initialSearch:''};detailRef.current=undefined;contextGeneration.current++;setDetailId(undefined);setDetail(undefined);setContextProcesses([]);setContextDetail(undefined);setLinksBusy(false);}
+  function resetContextRequest(){
+    contextGeneration.current++;
+    contextRequest.current=undefined;
+    setLinksBusy(false);
+  }
+  function closeDetail(){resetRowDetail();detailSelection.current={id:'',generation:detailSelection.current.generation+1,request:0,initialSearch:''};detailRef.current=undefined;resetContextRequest();setDetailId(undefined);setDetail(undefined);setContextProcesses([]);setContextDetail(undefined);}
   // 仅首个有效采样决定默认页签，后续轮询保留用户选择。
   function acceptDetail(next:GroupDetail,generation:number,request=detailSelection.current.request){
     const selection=detailSelection.current;
@@ -151,7 +187,8 @@ export function App({api,context}:{api:Api;context:Context}) {
   async function readDetail(){
     const selection=detailSelection.current;const {id,generation}=selection;if(!id)return;const request=++selection.request;
     const trackedPids=[...new Set((detailRef.current?.processes??[]).filter(p=>!p.exited).map(p=>p.pid))];
-    const contextPids=[...new Set((contextsRef.current?.entries??[]).flatMap(entry=>entry.processes.map(p=>p.pid)))];
+    const contextPids=[...new Set((contextsRef.current?.entries??[])
+      .flatMap(entry=>[...entry.processes,...(entry.owners??[])].map(p=>p.pid)))];
     try{const next=await readGroupDetail(api,id,trackedPids,contextPids);acceptDetail(next,generation,request);if(alive.current&&generation===detailSelection.current.generation)setError(previous=>previous instanceof RequestError&&previous.method==='group_detail'?'':previous);}
     catch(reason){if(alive.current&&generation===detailSelection.current.generation)setError(displayError(reason));}
   }
@@ -311,37 +348,71 @@ export function App({api,context}:{api:Api;context:Context}) {
     }catch(e){if(alive.current){setError(displayError(e));setPlan(undefined);}}
     finally{operation.current=false;if(alive.current)setBusy(false);}
   }
-  async function loadContexts(arcTasks=false,codexQuery?:CodexContextQuery){
-    if(!detail||linksBusy||!controls.contextKind)return;
-    const generation=++contextGeneration.current;setLinksBusy(true);setContextError('');
-    try{const next=await api.invoke<PageContexts>(arcTasks?'arc_tasks':'contexts',{groupId:detail.id,...codexQuery,...(arcTasks?{open:true}:{})});if(alive.current&&generation===contextGeneration.current)setContexts(next);}
-    catch(e){if(alive.current&&generation===contextGeneration.current)setContextError(displayError(e));}
-    finally{if(alive.current&&generation===contextGeneration.current)setLinksBusy(false);}
-  }
+  const loadContexts=useCallback(async(groupId:string,{arcTasks=false,query,automatic=false}:{
+    arcTasks?:boolean;query?:CodexContextQuery;automatic?:boolean;
+  }={})=>{
+    const selection=detailSelection.current;
+    if(selection.id!==groupId||(query&&document.hidden))return;
+    const pending=contextRequest.current;
+    if(pending&&(automatic||pending!=='silent'))return;
+
+    const silent=automatic&&!!contextsRef.current;
+    const generation=++contextGeneration.current;
+    contextRequest.current=silent?'silent':query?'codex':'explicit';
+    if(query)codexQueryRef.current={scope:query.scope,offset:query.offset,search:query.search};
+    if(!silent){setLinksBusy(true);setContextError('');}
+    const isCurrent=()=>alive.current&&generation===contextGeneration.current
+      &&selection.generation===detailSelection.current.generation;
+    try{
+      const next=await api.invoke<PageContexts>(arcTasks?'arc_tasks':'contexts',{
+        groupId,...(query?codexQueryRef.current:{}),...(arcTasks?{open:true}:{}),
+      });
+      if(!isCurrent()||(query&&document.hidden))return;
+      setContexts(next);
+      if(next.kind==='codex'){
+        setContextDetail(entry=>entry?next.entries.find(row=>row.id===entry.id)??entry:entry);
+        if(silent)setContextError(error=>error instanceof RequestError&&error.method==='contexts'?'':error);
+      }
+    }catch(error){
+      if(!silent&&isCurrent()&&(!query||!document.hidden))setContextError(displayError(error));
+    }finally{
+      if(isCurrent()){
+        contextRequest.current=undefined;
+        if(!silent)setLinksBusy(false);
+      }
+    }
+  },[api]);
   async function openApp(group:Group,token?:string){
-    if(api.preview||linksBusy||busy||plan)return;
-    const generation=++contextGeneration.current;setLinksBusy(true);setContextError('');
+    if(api.preview||busy||plan||(contextRequest.current&&contextRequest.current!=='silent'))return;
+    const generation=++contextGeneration.current;contextRequest.current='explicit';setLinksBusy(true);setContextError('');
     try{
       await api.invoke(token?'open_context':'focus_app',{groupId:group.id,...(token?{token}:{})});
       if(!token&&alive.current&&generation===contextGeneration.current)await Promise.all([refresh(),readDetail()]);
     }
     catch(e){if(alive.current&&generation===contextGeneration.current)setContextError(displayError(e));}
-    finally{if(alive.current&&generation===contextGeneration.current)setLinksBusy(false);}
+    finally{if(alive.current&&generation===contextGeneration.current){contextRequest.current=undefined;setLinksBusy(false);}}
   }
 
   const groups=useMemo(()=>filterRanking((data?.groups??[]).map(group=>{
     const identity=applicationIdentity(group,applications);
     return {...group,name:identity.name,source:identity.description};
-  }),deferredQuery,data?.query===deferredQuery.trim().toLocaleLowerCase()?data.matchedGroupIds:[],system,sorting.key,sorting.order),[data,applications,deferredQuery,system,sorting]);
+  }),deferredQuery,data?.query===deferredQuery.trim().toLocaleLowerCase()?data.matchedGroupIds:[],system,sortKey,sortOrder),[data,applications,deferredQuery,system,sortKey,sortOrder]);
   const changeSort:TableProps<GroupSummary>['onChange']=(_pagination,_filters,sorter,extra)=>{
     if(extra.action!=='sort')return;
     const active=Array.isArray(sorter)?sorter[0]:sorter;
     const key=active?.columnKey;
-    if(key==='footprint'||key==='memory'||key==='cpu'||key==='accounting'||key==='processCount')void changeView({sorting:{key,order:active.order==='ascend'?'ascend':'descend'}});
+    if(key==='footprint'||key==='memory'||key==='cpu'||key==='processCount')void changeView({sorting:{key,order:active.order==='ascend'?'ascend':'descend'}});
   };
-  const sortable=(key:RankingSort)=>({sorter:true,sortOrder:sorting.key===key?sorting.order:null});
+  const sortable=(key:RankingSort)=>({sorter:true,sortOrder:sortKey===key?sortOrder:null});
   const linkedRows=useMemo(()=>contexts?contextRows(contexts,{groups:[{processes:[...(detail?.processes??[]).filter(p=>!p.exited&&!p.moved),...contextProcesses]}]}):[],[contexts,detail,contextProcesses]);
-  const rowDetail=linkedRows.find(row=>row.id===contextDetail);
+  const rowDetail=useMemo(()=>{
+    if(!contextDetail||!contexts)return;
+    const row=linkedRows.find(row=>row.id===contextDetail.id);
+    // An open dialog can outlive a conversation's place in the refreshed page.
+    return row??(contexts.kind==='codex'?contextRows({
+      ...contexts,entries:[{...contextDetail,processes:[],owners:[]}],
+    },undefined)[0]:undefined);
+  },[contextDetail,contexts,linkedRows]);
   const processLabels=useMemo(()=>{
     const labels=new Map<string,string[]>();
     for(const row of linkedRows)for(const p of row.liveProcesses){const key=processKey(p);labels.set(key,[...(labels.get(key)??[]),row.title]);}
@@ -359,6 +430,35 @@ export function App({api,context}:{api:Api;context:Context}) {
     detailIdentity?.related?`关联应用：${detailIdentity.related.name}（独立辅助应用）`:'',
   ].filter(Boolean).join(' · ');
   const activeTab=tab==='pages'&&!controls.contextKind?'processes':tab;
+  const activeCodexGroup=activeTab==='pages'&&controls.contextKind==='codex'&&detailId===detail?.id?detailId:undefined;
+  useEffect(()=>{
+    if(!activeCodexGroup)return;
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    function pause(){
+      clearTimeout(timer);
+      const pending=contextRequest.current;
+      if(pending==='silent'||pending==='codex'){
+        contextGeneration.current++;
+        contextRequest.current=undefined;
+        if(pending==='codex'&&alive.current)setLinksBusy(false);
+      }
+    }
+    const tick=()=>{
+      if(document.hidden)return;
+      void loadContexts(activeCodexGroup,{query:codexQueryRef.current,automatic:true});
+      timer=setTimeout(tick,5000);
+    };
+    function visibilityChanged(){
+      pause();
+      tick();
+    }
+    tick();
+    document.addEventListener('visibilitychange',visibilityChanged);
+    return()=>{
+      pause();
+      document.removeEventListener('visibilitychange',visibilityChanged);
+    };
+  },[activeCodexGroup,loadContexts]);
   const activeInstance=detail?.instances?.find(instance=>instance.id===selectedInstance);
   const shownStats=selectedInstance?activeInstance:detail;
   const detailAppPath=detail?.appPath??undefined;
@@ -384,96 +484,201 @@ export function App({api,context}:{api:Api;context:Context}) {
     {title:'进程数',key:'processCount',...sortable('processCount'),width:64,align:'right',render:(_,group)=><span className="numeric">{group.processCount}</span>},
     {title:'活跃足迹',key:'footprint',...sortable('footprint'),width:86,align:'right',render:(_,group)=><span className="numeric" title={group.footprintIncomplete?'部分不可读取':undefined}>{bytes(group.footprint)}{group.footprintIncomplete?' *':''}</span>},
     {title:'RSS',key:'memory',...sortable('memory'),width:78,align:'right',render:(_,group)=><span className="numeric" title={group.incomplete?'部分不可读取':undefined}>{bytes(group.memory)}{group.incomplete?' *':''}</span>},
-    {title:'系统归属记账',key:'accounting',...sortable('accounting'),width:105,align:'right',render:(_,group)=>{
-      const accounting=accountingDisplay(group);
-      return <span className={accounting.available?'numeric':'muted text-xs'} title={accounting.hint}>
-        {accounting.text}{accounting.available&&group.systemAccounting?.shared?<small className="block muted text-xs">共享</small>:null}
-      </span>;
-    }},
     {title:'CPU',key:'cpu',...sortable('cpu'),width:63,align:'right',render:(_,group)=><span className="numeric">{group.permissionLimited?'—':cpu(group.cpu)}</span>},
   ];
-  const instanceColumns:TableColumnsType<Instance>=[
-    {title:'运行实例',key:'root',render:(_,instance)=>{
-      const process=detail?.processes.find(p=>p.pid===instance.root.pid&&p.started===instance.root.started);
-      const clues=applicationIdentity({name:instance.presentation?.name??process?.name??detail?.name??'',appPath:detail?.appPath,presentation:instance.presentation},applications).sourceText;
-      const service=process?serviceFor(process):undefined;
-      return <div>
-        <strong>PID {instance.root.pid} · {instance.presentation?.name??process?.name??'根进程'}</strong>
-        {service?<div className="mt-1"><button className="text-link" title={service.restartHint} onClick={()=>openServices({ids:[service.id]})}>{restartLabel(service)} · 后台服务</button></div>:null}
-        {clues?<div className="muted text-xs mt-1">来源线索：{clues}</div>:null}
-        <div className="muted text-xs mt-1">{instance.root.started?`${new Date(instance.root.started/1000).toLocaleString()} 启动`:'启动时间不可读取'}</div>
-        <div className="path muted text-xs mt-1">{process?.runtimeProject?.entry??instance.root.executable}</div>
-      </div>;
-    }},
-    {title:'进程',dataIndex:'count',width:60,align:'right'},
-    {title:'内存足迹',key:'footprint',width:100,align:'right',render:(_,instance)=>bytes(instance.footprint)},
-    {title:'CPU',key:'cpu',width:65,align:'right',render:(_,instance)=>cpu(instance.cpu)},
-    {title:'操作',key:'actions',width:230,render:(_,instance)=>{
-      const reason=detail?instanceStopReason(detail,instance):'';
-      return <div><div className="flex flex-wrap gap-1">
-        <Button size="sm" className="compact-button" onClick={()=>{setSelectedInstance(instance.id);setCheckedInstances([]);setTab('processes');}}>查看进程</Button>
-        {applicationState?.quitInstances?.includes(instance.id)?<>
-          <Button size="sm" className="compact-button" disabled={operationsDisabled} onClick={()=>void prepareQuit(instance.id)}>退出</Button>
-          <Button size="sm" className="compact-button" disabled={operationsDisabled} onClick={()=>void prepareQuit(instance.id,true)}>重启</Button>
-        </>:null}
-        <Button size="sm" className="compact-button" disabled={operationsDisabled||!instance.canTerminate} title={reason||undefined} onClick={()=>detail&&void prepare(detail,instance.id)}>结束实例</Button>
-      </div>{reason?<p className="muted text-xs mt-1">{reason}</p>:null}</div>;
-    }}
-  ];
   const operationsDisabled=api.preview||busy||!!plan||!!quitPlan;
+  const instanceStopDisabled=operationsDisabled||!controls.canStop;
+  const previewInstanceStop=()=>{
+    if(detail&&!instanceStopDisabled)void prepare(detail,undefined,controls.stopIds);
+  };
   const quitVerb=quitPlan?.restart?'重启':'退出';
   const processStopDisabled=(process:Process)=>operationsDisabled||process.protected||process.exited||process.moved;
 
-  // 从当前表格记录读取来源与操作目标，采样刷新后展开行同步更新。
+  const instanceRootProcess=(instance:Instance)=>detail?.processes.find(process=>processKey(process)===processKey(instance.root));
+  const instanceName=(instance:Instance,root=instanceRootProcess(instance))=>
+    instance.presentation?.name||(root?processName(root):'根进程');
+
+  const rowTarget=rowDrawer?.target;
+  const selectedDrawerInstance=rowTarget?.kind==='instance'?rowTarget.instance:undefined;
+  const currentDrawerInstance=detail?.instances?.find(instance=>instance.id===selectedDrawerInstance?.id);
+  const instanceInDrawer=currentDrawerInstance??selectedDrawerInstance;
+  const drawerProcessKey=rowTarget?.kind==='process'?processKey(rowTarget.process):undefined;
+  const currentDrawerProcess=drawerProcessKey?detail?.processes.find(process=>processKey(process)===drawerProcessKey):undefined;
+  const relatedDrawerProcess=drawerProcessKey&&rowTarget?.kind==='process'&&rowTarget.related
+    ?rowDetail?.liveOwners.find(process=>processKey(process)===drawerProcessKey)
+      ??contextProcesses.find(process=>processKey(process)===drawerProcessKey):undefined;
+  let processInDrawer:Process|undefined;
+  if(rowTarget?.kind==='process'){
+    const source=rowTarget.process;
+    const latest=relatedDrawerProcess??currentDrawerProcess;
+    processInDrawer=latest??{...source,exited:true,memory:null,footprint:null,cpu:null};
+    if(latest&&rowTarget.related&&latest.groupId!==source.groupId){
+      processInDrawer={...latest,moved:true,memory:null,footprint:null,cpu:null,
+        protection:'已移到其他分组，请重新打开对应条目'};
+    }
+  }
+  const drawerInstanceRoot=instanceInDrawer?instanceRootProcess(instanceInDrawer):undefined;
+  const drawerStatus=processInDrawer?.moved||(!currentDrawerInstance&&drawerInstanceRoot?.moved)?'已移到其他分组':
+    processInDrawer?.exited||(!currentDrawerInstance&&drawerInstanceRoot?.exited)?'已退出':
+    instanceInDrawer&&!currentDrawerInstance?'已不在当前实例列表':'运行中';
+  const instanceDetailsSelected=(instance:Instance)=>rowDrawerOpen&&selectedDrawerInstance?.id===instance.id;
+  const processDetailsSelected=(process:Process,related:boolean)=>rowDrawerOpen&&
+    rowTarget?.kind==='process'&&rowTarget.related===related&&drawerProcessKey===processKey(process);
+  function rowDrawerVisibilityChanged(open:boolean){
+    if(open){
+      const dialog=document.getElementById(rowDrawerId);
+      if(dialog&&!dialog.contains(document.activeElement)){
+        dialog.querySelector<HTMLElement>('.ant-drawer-close')?.focus({preventScroll:true});
+      }
+      return;
+    }
+    if(rowDrawerOpen)return;
+    const trigger=rowTrigger.current;
+    resetRowDetail();
+    if(!detailId||!trigger)return;
+    const contextClose=rowTarget?.kind==='process'&&rowTarget.related&&rowDetail
+      ?document.querySelector<HTMLElement>('.context-detail-modal .ant-modal-close'):null;
+    const fallback=contextClose??document.getElementById('process-detail-tabs-tab-'+activeTab);
+    (trigger.isConnected&&trigger.getClientRects().length?trigger:fallback)?.focus({preventScroll:true});
+  }
+  function viewInstanceProcesses(instance:Instance){
+    closeRowDetail();
+    setSelectedInstance(instance.id);setCheckedInstances([]);setTab('processes');
+  }
+  function renderInstanceActions(instance:Instance,available=true){
+    const reason=available&&detail?instanceStopReason(detail,instance):available?'':drawerStatus;
+    return <>
+      <Button size="sm" className="compact-button" disabled={!available} title={!available?reason:undefined}
+        onClick={()=>viewInstanceProcesses(instance)}>查看进程</Button>
+      {available&&applicationState?.quitInstances?.includes(instance.id)?<>
+        <Button size="sm" className="compact-button" disabled={operationsDisabled} onClick={()=>void prepareQuit(instance.id)}>退出</Button>
+        <Button size="sm" className="compact-button" disabled={operationsDisabled} onClick={()=>void prepareQuit(instance.id,true)}>重启</Button>
+      </>:null}
+      <Button size="sm" className="compact-button" disabled={operationsDisabled||!available||!instance.canTerminate}
+        title={reason||undefined} onClick={()=>detail&&void prepare(detail,instance.id)}>结束实例</Button>
+    </>;
+  }
+
+  function renderInstanceDetail(instance:Instance){
+    const root=instance.root;
+    const process=instanceRootProcess(instance);
+    const service=process?serviceFor(process):undefined;
+    const presentation=instance.presentation;
+    const registrations=presentation?.services?.map(item=>[item.name,item.label,item.evidence].filter(Boolean).join(' · '))??[];
+    if(service&&!presentation?.services?.some(item=>item.label===service.label))registrations.push(service.label);
+    const {sources}=applicationIdentity({name:process?.name??detail?.name??'',appPath:detail?.appPath,presentation},applications);
+    const sourceClues=sources.map(source=>[
+      (source.appPath?applications[source.appPath]?.name:undefined)||source.name,source.evidence,source.appPath,
+    ].filter(Boolean).join(' · ')).join('；');
+    const project=process?.runtimeProject;
+    const reason=currentDrawerInstance&&detail?instanceStopReason(detail,instance):'';
+    return <Descriptions column={1} size="small" items={[
+        {key:'root',label:'实例根进程',children:[process?.name,`PID ${root.pid}`,`UID ${root.uid}`].filter(Boolean).join(' · ')},
+        {key:'path',label:'可执行文件',children:<PathValue>{root.executable}</PathValue>},
+        {key:'start',label:'启动时间',children:root.started?new Date(root.started/1000).toLocaleString():'不可读取'},
+        ...(currentDrawerInstance?[{key:'usage',label:'本次占用',
+          children:`${instance.count} 个进程 · 足迹 ${bytes(instance.footprint)} · RSS ${bytes(instance.memory)} · CPU ${cpu(instance.cpu)}`}]:[]),
+        ...(project?[
+          {key:'project',label:'项目 / 工具',children:`${project.name} · ${project.evidence}`},
+          {key:'project-root',label:'项目目录',children:<PathValue>{project.root}</PathValue>},
+          {key:'entry',label:'入口文件',children:<PathValue>{project.entry}</PathValue>},
+        ]:[]),
+        ...(sourceClues?[{key:'sources',label:'来源线索',children:sourceClues}]:[]),
+        ...(presentation?.name||service?[{key:'service',label:'服务名称',children:presentation?.name||service?.name}]:[]),
+        ...(registrations.length?[{key:'registrations',label:'服务登记',children:registrations.join('；')}]:[]),
+        ...(service?[{key:'service-policy',label:'服务策略',children:service.restartHint||restartLabel(service)}]:[]),
+        ...(reason?[{key:'stop-reason',label:'结束限制',children:<span className="warning">{reason}</span>}]:[]),
+    ]}/>;
+  }
+
+  const instanceColumns:TableColumnsType<Instance>=[
+    {title:'运行实例',key:'root',render:(_,instance)=>{
+      const process=instanceRootProcess(instance);
+      const service=process?serviceFor(process):undefined;
+      const name=instanceName(instance,process);
+      const project=process?.runtimeProject;
+      const clue=project?.entry?.split('/').at(-1)||project?.name||instance.root.executable.split('/').at(-1);
+      const started=instance.root.started?`${shortStartTime.format(instance.root.started/1000)} 启动`:'启动时间不可读取';
+      return <div>
+        <div className="process-row-heading">
+          <button type="button" className="name-link" title={name} aria-haspopup="dialog" aria-expanded={instanceDetailsSelected(instance)}
+            aria-controls={instanceDetailsSelected(instance)?rowDrawerId:undefined}
+            onClick={event=>openRowDetail({kind:'instance',instance},event.currentTarget)}>{name}</button>
+          <span className="process-tag">PID {instance.root.pid}</span>
+          {service?<button type="button" className="process-tag" title={service.restartHint}
+            onClick={()=>openServices({ids:[service.id]})}>后台服务</button>:null}
+          {!instance.canTerminate?<span className="process-tag warning">受保护</span>:null}
+        </div>
+        <div className="process-row-clue muted">{started}{clue?` · ${clue}`:''}</div>
+      </div>;
+    }},
+    {title:'进程',dataIndex:'count',width:60,align:'right',render:(count)=><span className="numeric">{count}</span>},
+    {title:'内存足迹',key:'footprint',width:100,align:'right',render:(_,instance)=><span className="numeric">{bytes(instance.footprint)}</span>},
+    {title:'CPU',key:'cpu',width:65,align:'right',render:(_,instance)=><span className="numeric">{cpu(instance.cpu)}</span>},
+    {title:'操作',key:'actions',width:296,render:(_,instance)=><div className="instance-row-actions">
+      <Button size="sm" variant="ghost" className="compact-button" aria-label={`详情 PID ${instance.root.pid}`}
+        aria-haspopup="dialog" aria-expanded={instanceDetailsSelected(instance)}
+        aria-controls={instanceDetailsSelected(instance)?rowDrawerId:undefined}
+        onClick={event=>openRowDetail({kind:'instance',instance},event.currentTarget)}>详情</Button>
+      {renderInstanceActions(instance)}
+    </div>},
+  ];
+
   function renderProcessDetail(source:Process){
     const instance=detail?.instances?.find(item=>item.id===source.instanceId);
     const sourcePresentation=instance?.presentation;
+    const service=serviceFor(source);
+    const serviceName=sourcePresentation?.name||service?.name;
     const sourceClues=sourcePresentation?applicationIdentity({
       name:detail?.name??source.name,appPath:detail?.appPath,origin:detail?.origin,presentation:sourcePresentation,
     },applications).sourceText:'';
-    const labels=processLabels.get(processKey(source));
-    const association=labels?.join('、')||(!contexts?'尚未读取页面或对话映射':'当前采样未匹配页面或对话');
-    return <div className="process-inline-detail">
+    const key=processKey(source);
+    const labels=processLabels.get(key);
+    const ownedTitles=linkedRows.filter(row=>row.liveOwners.some(owner=>processKey(owner)===key)).map(row=>row.title);
+    const association=ownedTitles.length?`后台持有 ${ownedTitles.join('、')}`:
+      labels?.join('、')||(!contexts?'尚未读取页面或对话映射':'当前采样未匹配页面或对话');
+    return <>
       <Descriptions column={1} size="small" items={[
-        {key:'name',label:'进程',children:`${processName(source)} · PID ${source.pid}${source.moved?' · 已移到其他分组':source.exited?' · 已退出':''}`},
         ...(source.displayName?[{key:'binaryName',label:'可执行文件名',children:source.name}]:[]),
         {key:'role',label:'类型 / 归属',children:`${source.role} · ${source.attribution}`},
-        ...(sourcePresentation?.name?[{key:'service-name',label:'服务名称',children:sourcePresentation.name}]:[]),
-        ...(sourcePresentation?.services?.length?[{key:'service-registration',label:'服务登记',children:sourcePresentation.services.map(service=>`${service.label} · ${service.evidence}`).join('；')}]:[]),
+        ...(serviceName?[{key:'service-name',label:'服务名称',children:serviceName}]:[]),
+        ...(sourcePresentation?.services?.length?[{key:'service-registration',label:'服务登记',children:sourcePresentation.services.map(service=>`${service.label} · ${service.evidence}`).join('；')}]
+          :service?[{key:'service-registration',label:'服务登记',children:service.label}]:[]),
         ...(sourceClues?[{key:'source-hints',label:'来源线索',children:sourceClues}]:[]),
-        {key:'path',label:'可执行文件',children:<span className="path">{source.executable||'不可读取'}</span>},
-        {key:'launch-path',label:'启动路径',children:<span className="path">{source.launchExecutable||'—'}</span>},
-        ...(source.terminalOwner?[{key:'terminal-owner',label:'终端来源线索',children:<span className="path">{source.terminalOwner.executable} · PID {source.terminalOwner.pid}</span>}]:[]),
-        {key:'cwd',label:'工作目录',children:<span className="path">{source.cwd||'不可读取'}</span>},
+        {key:'path',label:'可执行文件',children:<PathValue>{source.executable}</PathValue>},
+        {key:'launch-path',label:'启动路径',children:<PathValue fallback="—">{source.launchExecutable}</PathValue>},
+        ...(source.terminalOwner?[{key:'terminal-owner',label:'终端来源线索',children:<PathValue suffix={` · PID ${source.terminalOwner.pid}`}>{source.terminalOwner.executable}</PathValue>}]:[]),
+        {key:'cwd',label:'工作目录',children:<PathValue>{source.cwd}</PathValue>},
         ...(source.runtimeProject?[
           {key:'project',label:'项目 / 工具',children:`${source.runtimeProject.name} · ${source.runtimeProject.evidence}`},
-          {key:'project-root',label:'项目目录',children:<span className="path">{source.runtimeProject.root}</span>},
-          {key:'project-entry',label:'Node 入口脚本',children:<span className="path">{source.runtimeProject.entry||'未取得；按工作目录推断'}</span>}
+          {key:'project-root',label:'项目目录',children:<PathValue>{source.runtimeProject.root}</PathValue>},
+          {key:'project-entry',label:'Node 入口脚本',children:<PathValue fallback="未取得；按工作目录推断">{source.runtimeProject.entry}</PathValue>}
         ]:[]),
         {key:'parent',label:'当前父进程',children:source.ppid>0?`${source.parentName} · PID ${source.ppid}`:'不可读取'},
         {key:'instance-root',label:'实例根进程',children:instance?`PID ${instance.root.pid}`:'—'},
-        {key:'responsible',label:'系统归属应用',children:source.responsible?<span className="path">{source.responsible.executable} · PID {source.responsible.pid}</span>:'—'},
+        {key:'responsible',label:'系统归属应用',children:source.responsible?<PathValue suffix={` · PID ${source.responsible.pid}`}>{source.responsible.executable}</PathValue>:'—'},
         {key:'avd',label:'虚拟设备',children:source.avd||'—'},
         {key:'start',label:'启动时间',children:source.started?new Date(source.started/1000).toLocaleString():'不可读取'},
         {key:'usage',label:'本次占用',children:`足迹 ${bytes(source.footprint)} · RSS ${bytes(source.memory)} · CPU ${source.exited||source.moved||permissionLimited(source)?'—':cpu(source.cpu)}`},
         ...(controls.contextKind?[{key:'contexts',label:'关联线索',children:association}]:[]),
       ]}/>
-      {source.protection?<p className="warning text-xs mt-2">{source.protection}</p>:null}
-      <div className="flex flex-wrap gap-2 mt-2">
-        {controls.contextLabel?<Button size="sm" className="compact-button" onClick={()=>{
-          setContextDetail(undefined);setSelectedInstance(undefined);setTab('pages');
-        }}>{controls.contextLabel}</Button>:null}
-        {detail&&controls.canOpen?<Button size="sm" className="compact-button" disabled={operationsDisabled||linksBusy}
-          onClick={()=>void openApp(detail)}>打开应用</Button>:null}
-        <Button size="sm" className="compact-button" disabled={processStopDisabled(source)} onClick={()=>void prepare(source)}>结束</Button>
-      </div>
-    </div>;
+      {!source.exited&&source.protection?<p className="warning text-xs mt-2">{source.protection}</p>:null}
+    </>;
   }
 
+  const rowDrawerFooter=instanceInDrawer||processInDrawer?<div className="row-detail-actions">
+    {processInDrawer&&controls.contextLabel?<Button size="sm" className="compact-button" onClick={()=>{
+      closeRowDetail();setContextDetail(undefined);setSelectedInstance(undefined);setTab('pages');
+    }}>{controls.contextLabel}</Button>:null}
+    {detail&&controls.canOpen?<Button size="sm" className="compact-button" disabled={operationsDisabled||linksBusy}
+      onClick={()=>void openApp(detail)}>打开应用</Button>:null}
+    {instanceInDrawer?renderInstanceActions(instanceInDrawer,!!currentDrawerInstance):null}
+    {processInDrawer?<Button size="sm" className="compact-button" disabled={processStopDisabled(processInDrawer)}
+      title={drawerStatus==='运行中'?processInDrawer.protection||undefined:drawerStatus}
+      onClick={()=>void prepare(processInDrawer)}>结束</Button>:null}
+  </div>:null;
+
   function processTableOptions(related=false){
-    const expanded=related?expandedContextProcess:expandedProcess;
-    const setExpanded=related?setExpandedContextProcess:setExpandedProcess;
-    const toggle=(process:Process)=>setExpanded(current=>current===processKey(process)?undefined:processKey(process));
     const sortable=(key:ProcessSort)=>{
       if(related||lockedProcessKeys)return {};
       return {sorter:true,sortOrder:processSort.key===key?processSort.order:null};
@@ -487,8 +692,10 @@ export function App({api,context}:{api:Api;context:Context}) {
         const clue=process.runtimeProject?.name||path.split('/').at(-1)||'';
         return <div className={process.exited?'exited':undefined}>
           <div className="process-row-heading">
-            <button type="button" className="name-link" title={processName(process)} aria-expanded={expanded===key}
-              onClick={()=>toggle(process)}>{processName(process)}</button>
+            <button type="button" className="name-link" title={processName(process)} aria-haspopup="dialog"
+              aria-expanded={processDetailsSelected(process,related)}
+              aria-controls={processDetailsSelected(process,related)?rowDrawerId:undefined}
+              onClick={event=>openRowDetail({kind:'process',process,related},event.currentTarget)}>{processName(process)}</button>
             {process.role&&process.role!=='进程'&&process.role!=='权限受限'&&(!service||process.role!=='后台服务')?<span className="process-tag">{process.role}</span>:null}
             {service?<button type="button" className="text-link process-tag" title={service.restartHint}
               onClick={()=>openServices({ids:[service.id]})}>后台服务</button>:null}
@@ -499,20 +706,20 @@ export function App({api,context}:{api:Api;context:Context}) {
           <div className="process-row-clue muted" title={path||undefined}>PID {process.pid}{clue?` · ${clue}`:''}</div>
         </div>;
       }},
-      {title:'内存足迹',key:'footprint',...sortable('footprint'),width:94,align:'right',render:(_,process)=>bytes(process.footprint)},
-      {title:'RSS',key:'memory',...sortable('memory'),width:84,align:'right',render:(_,process)=>bytes(process.memory)},
-      {title:'CPU',key:'cpu',...sortable('cpu'),width:71,align:'right',render:(_,process)=>process.exited||process.moved||permissionLimited(process)?'—':cpu(process.cpu)},
+      {title:'内存足迹',key:'footprint',...sortable('footprint'),width:94,align:'right',render:(_,process)=><span className="numeric">{bytes(process.footprint)}</span>},
+      {title:'RSS',key:'memory',...sortable('memory'),width:84,align:'right',render:(_,process)=><span className="numeric">{bytes(process.memory)}</span>},
+      {title:'CPU',key:'cpu',...sortable('cpu'),width:71,align:'right',render:(_,process)=><span className="numeric">{process.exited||process.moved||permissionLimited(process)?'—':cpu(process.cpu)}</span>},
       {title:'操作',key:'action',width:110,render:(_,process)=><div className="flex gap-1">
         <Button size="sm" variant="ghost" className="compact-button" aria-label={`详情 PID ${process.pid}`}
-          aria-expanded={expanded===processKey(process)} onClick={()=>toggle(process)}>详情</Button>
+          aria-haspopup="dialog" aria-expanded={processDetailsSelected(process,related)}
+          aria-controls={processDetailsSelected(process,related)?rowDrawerId:undefined}
+          onClick={event=>openRowDetail({kind:'process',process,related},event.currentTarget)}>详情</Button>
         <Button size="sm" className="compact-button" aria-label={`结束 PID ${process.pid}`}
-          disabled={processStopDisabled(process)} onClick={()=>void prepare(process)}>结束</Button>
+          disabled={processStopDisabled(process)} title={process.protection||undefined} onClick={()=>void prepare(process)}>结束</Button>
       </div>},
     ];
-    const expandable:TableProps<Process>['expandable']={
-      showExpandColumn:false,expandedRowKeys:expanded?[expanded]:[],expandedRowRender:renderProcessDetail,
-    };
-    return {columns:processColumns,expandable,rowKey:processKey};
+    return {columns:processColumns,rowKey:processKey,
+      rowClassName:(process:Process)=>processDetailsSelected(process,related)?'row-detail-selected':''};
   }
   const changeProcessSort:TableProps<Process>['onChange']=(_pagination,_filters,sorter,extra)=>{
     if(extra.action!=='sort'||lockedProcessKeys)return;
@@ -537,7 +744,7 @@ export function App({api,context}:{api:Api;context:Context}) {
     setProcessFilter('unmapped');setProcessQuery('');setSelectedInstance(undefined);setTab('processes');
   }
   function inspectContext(id:string){
-    setExpandedContextProcess(undefined);setContextDetail(id);
+    setContextDetail(linkedRows.find(row=>row.id===id));
   }
   const processTab={
     key:'processes',label:'进程',
@@ -556,39 +763,46 @@ export function App({api,context}:{api:Api;context:Context}) {
   const instanceCount=detail?.instances?.length??0;
   const instanceTab={
     key:'instances',label:`运行实例 (${instanceCount})`,
-    children:<Table<Instance> className="detail-list-table" size="small" rowKey="id" columns={instanceColumns} dataSource={detail?.instances??[]}
+    children:<Table<Instance> className="detail-list-table instance-list-table" size="small" rowKey="id" columns={instanceColumns} dataSource={detail?.instances??[]}
+      rowClassName={instance=>instanceDetailsSelected(instance)?'row-detail-selected':''}
       rowSelection={{selectedRowKeys:checkedInstances,preserveSelectedRowKeys:true,onChange:keys=>setCheckedInstances(keys.map(String)),
         getCheckboxProps:instance=>({disabled:!instance.canTerminate||operationsDisabled,'aria-label':`选择实例 PID ${instance.root.pid}`})}}
       pagination={{pageSize:8,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:800,y:'100%'}} locale={{emptyText:'暂无运行实例'}}/>,
   };
   const tabExtra=activeTab==='processes'?<div className="process-filters">
-    <Input className="search-input" aria-label="搜索详情进程" placeholder="筛选进程名、PID、路径"
-      value={processQuery} onChange={event=>setProcessQuery(event.target.value)}/>
+    <SearchInput className="search-input" aria-label="搜索详情进程" placeholder="筛选进程名、PID、路径"
+      value={processQuery} onChange={event=>setProcessQuery(event.target.value)} onClear={()=>setProcessQuery('')}/>
     <Select className="process-filter-select" aria-label="进程快捷筛选"
       options={processFilters.map(option=>({...option,disabled:option.value==='unmapped'&&!contexts}))}
       value={processFilter} onChange={value=>setProcessFilter(value as ProcessFilter)}/>
     {processFilter==='high'?<InfoPopover label="高占用筛选口径" zIndex={1500}>足迹或 RSS 至少 512 MiB，或 CPU 至少占单核 25%。</InfoPopover>:null}
     <Button size="sm" variant="ghost" className="compact-button lock-process-order" aria-pressed={!!lockedProcessKeys}
       onClick={()=>setLockedProcessKeys(lockedProcessKeys?undefined:orderedProcesses.map(processKey))}>锁定顺序</Button>
-  </div>:activeTab==='instances'&&checkedInstances.length?<div className="flex items-center gap-2">
+  </div>:activeTab==='instances'&&checkedInstances.length?<div className="instance-selection-tools flex flex-wrap items-center gap-2">
     <span className="muted text-xs">已选 {checkedInstances.length} 个</span>
     <Button size="sm" variant="ghost" className="compact-button" onClick={()=>setCheckedInstances([])}>清除</Button>
+    <Button size="sm" variant="danger" className="compact-button instance-selection-stop" disabled={instanceStopDisabled}
+      title={controls.stopHint||undefined} onClick={previewInstanceStop}>结束所选</Button>
   </div>:undefined;
+  const trendToggle=<Button ref={trendToggleRef} size="sm" variant="ghost" className="compact-button trend-toggle"
+    aria-expanded={!trendCollapsed} aria-controls="process-detail-trend" onClick={toggleTrend}>
+    {trendCollapsed?'展开趋势图':'收起趋势图'}
+  </Button>;
   const detailTabs=instanceCount>1?[instanceTab,processTab]:[processTab,instanceTab];
   if(detail&&controls.contextLabel){
     const unassigned=filterProcesses(detail.processes,{filter:'unmapped',linked:processLabels});
     const contextTab=controls.contextKind==='codex'
       ?<CodexContexts contexts={contexts} rows={linkedRows}
         unassigned={unassigned}
-        busy={linksBusy} canOpen={!operationsDisabled&&!linksBusy} read={query=>void loadContexts(false,query)}
+        busy={linksBusy} canOpen={!operationsDisabled&&!linksBusy} read={query=>void loadContexts(detail.id,{query})}
         inspect={inspectContext} open={token=>void openApp(detail,token)} showUnassigned={showUnassigned}/>
       :<>
         <div className="detail-toolbar flex flex-wrap items-center gap-2">
-          <Button size="sm" className="compact-button" disabled={linksBusy||!detail.appPath||!!plan} onClick={()=>void loadContexts()}>
+          <Button size="sm" className="compact-button" disabled={linksBusy||!detail.appPath||!!plan} onClick={()=>void loadContexts(detail.id)}>
             {linksBusy?'读取中…':contexts?'重新读取关联':'读取标签'}
           </Button>
           <Button size="sm" className="compact-button" disabled={api.preview||linksBusy||!!plan}
-            onClick={()=>void loadContexts(true)}>读取 Arc 任务管理器</Button>
+            onClick={()=>void loadContexts(detail.id,{arcTasks:true})}>读取 Arc 任务管理器</Button>
           <div className="ml-auto">
             <InfoPopover label="标签页统计范围" zIndex={1500}>
               <div className="resource-help-list">
@@ -609,8 +823,8 @@ export function App({api,context}:{api:Api;context:Context}) {
         </p>:null}
         {contexts?<>
           <div className="detail-toolbar flex flex-wrap items-center gap-2">
-            <Input className="search-input" style={searchStyle} aria-label="搜索页面与对话" placeholder="搜索标题、项目目录或 PID"
-              value={contextQuery} onChange={event=>setContextQuery(event.target.value)}/>
+            <SearchInput className="search-input" aria-label="搜索页面与对话" placeholder="搜索标题、项目目录或 PID"
+              value={contextQuery} onChange={event=>setContextQuery(event.target.value)} onClear={()=>setContextQuery('')}/>
             <label className="flex items-center gap-2 text-xs">
               <Switch aria-label="只看已关联" checked={linkedOnly} onChange={setLinkedOnly}/>只看已关联
             </label>
@@ -634,6 +848,13 @@ export function App({api,context}:{api:Api;context:Context}) {
   const pressure=hostSystem?.pressure;
   const hostCpu=hostSystem?.cpuUsage;
   const pausedServiceCount=background.data?.services.filter(service=>service.paused).length??0;
+  const scriptRunningCount=data?.scriptRunningCount??0;
+  const managementCount=pausedServiceCount+scriptRunningCount;
+  const relatedProcessTable=rowDetail?{
+    ...processTableOptions(true),size:'small' as const,scroll:{x:680},
+    pagination:{pageSize:8,hideOnSinglePage:true,showSizeChanger:false,size:'small' as const},
+  }:undefined;
+  const ownerThreadCounts=rowDetail?.liveOwners.length?codexOwnerThreadCounts(linkedRows):undefined;
   const pressureLabel=pressure==='normal'?'正常':pressure==='warning'?'偏高':pressure==='critical'?'高':'—';
   const stale=!!data&&(data.stale||!!data.at&&Date.now()-data.at>20000);
   return <main className="monitor p-3 md:p-4">
@@ -644,12 +865,13 @@ export function App({api,context}:{api:Api;context:Context}) {
         <Button size="sm" className="compact-button" disabled={refreshing} onClick={()=>void refresh(true)}>{refreshing?'刷新中…':'刷新'}</Button>
       </div>
       <div className="monitor-actions">
-        <div className="monitor-drawer-actions" role="group" aria-label="资源管理">
-          <Button size="sm" variant="ghost" className="compact-button" onClick={()=>openServices()}>后台服务{pausedServiceCount?` (${pausedServiceCount} 已暂停)`:''}</Button>
-          <Button size="sm" variant="ghost" className="compact-button" onClick={()=>setStartupScope('all')}>自启动</Button>
-          <Button size="sm" variant="ghost" className="compact-button" onClick={()=>setFinderScope({})}>访达扩展</Button>
-          <Button size="sm" variant="ghost" className="compact-button" onClick={()=>setScriptsOpen(true)}>脚本来源{data?.scriptRunningCount?` (${data.scriptRunningCount})`:''}</Button>
-        </div>
+        <DropdownMenu label={managementCount?`系统管理 (${managementCount})`:'系统管理'} ariaLabel="系统管理"
+          className="compact-button monitor-management-menu" items={[
+            {id:'services',label:`后台服务${pausedServiceCount?` (${pausedServiceCount} 已暂停)`:''}`,onSelect:()=>openServices()},
+            {id:'startup',label:'自启动',onSelect:()=>setStartupScope('all')},
+            {id:'finder',label:'访达扩展',onSelect:()=>setFinderScope({})},
+            {id:'scripts',label:`脚本来源${scriptRunningCount?` (${scriptRunningCount})`:''}`,onSelect:()=>setScriptsOpen(true)},
+          ]}/>
         {!api.widget?<Button size="sm" className="compact-button monitor-desktop-action" disabled={api.preview} onClick={()=>void api.invoke('flowhub_status').catch(e=>setError(displayError(e)))}>桌面与菜单栏</Button>:null}
       </div>
     </div>
@@ -667,7 +889,8 @@ export function App({api,context}:{api:Api;context:Context}) {
     {actionNotice?<Alert type="success" showIcon title={actionNotice} className="mb-3"/>:null}
     {stale?<Alert type="warning" showIcon title="数据已过期，请刷新后再操作。" className="mb-3"/>:null}
     <div className="flex flex-wrap items-center gap-3 mb-3">
-      <Input aria-label="搜索应用、进程、PID 或路径" maxLength={4096} placeholder="搜索应用、进程、PID 或路径" value={query} onChange={e=>setQuery(e.target.value)} className="search-input" style={searchStyle}/>
+      <SearchInput className="search-input" aria-label="搜索应用、进程、PID 或路径" maxLength={4096} placeholder="搜索应用、进程、PID 或路径"
+        value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>
       <label className="flex items-center gap-2 muted text-xs" title="同步应用到桌面卡片"><Switch size="small" aria-label="包含系统进程" checked={system} loading={viewSaving} disabled={!data} onChange={includeSystem=>void changeView({includeSystem})}/>包含系统进程</label>
       <div className="flex items-center gap-1.5 muted text-xs ml-auto">
         <span>{groups.length} 个应用与工具</span>
@@ -681,49 +904,57 @@ export function App({api,context}:{api:Api;context:Context}) {
         </InfoPopover>
       </div>
     </div>
-    <Table<GroupSummary> className="ranking-table" size="small" rowKey="id" columns={columns} dataSource={groups} onChange={changeSort} sortDirections={['descend','ascend','descend']} showSorterTooltip={{target:'sorter-icon'}} loading={!data&&!error} scroll={{x:534}} pagination={{pageSize:20,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} locale={{emptyText:query?'没有匹配的应用或进程':'暂无应用数据',triggerDesc:'点击降序',triggerAsc:'点击升序'}}/>
+    <Table<GroupSummary> className="ranking-table" size="small" rowKey="id" columns={columns} dataSource={groups} onChange={changeSort} sortDirections={['descend','ascend','descend']} showSorterTooltip={{target:'sorter-icon'}} loading={!data&&!error} scroll={{x:430}} pagination={{pageSize:20,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} locale={{emptyText:query?'没有匹配的应用或进程':'暂无应用数据',triggerDesc:'点击降序',triggerAsc:'点击升序'}}/>
 
     <Modal title={<span className="sr-only">{detailIdentity?.name??detail?.name??'进程详情'}</span>}
-      open={!!detailId} onCancel={closeDetail} footer={null} width={1040} centered className="detail-modal process-detail-modal">
-      {!detail&&detailId?<p role="status" className="muted">{error?`详情读取失败：${errorText(error)}`:detailSelection.current.sample?'应用已退出。':'正在读取进程详情…'}</p>:null}
-      {detail?<>
-        <header className="detail-header">
-          <div className="detail-header-main">
+      open={!!detailId} onCancel={closeDetail} closable={false} keyboard={!rowDrawer&&!rowDetail}
+      focusable={{trap:!rowDrawer&&!rowDetail}}
+      footer={null} width={1040} centered className="detail-modal process-detail-modal">
+      <header className="detail-header">
+        <div className="detail-header-content">
+          {detail?<>
             <div className="app-identity detail-title">
               <AppMark name={detailIdentity?.name??detail.name} iconKey={detail.iconKey}
                 application={detail.appPath?applications[detail.appPath]:undefined}/>
               <div className="min-w-0">
                 <div className="detail-title-name" title={detailIdentity?.name??detail.name}>{detailIdentity?.name??detail.name}</div>
-                <div className="muted text-xs font-normal">{detail.instances?.length??0} 实例 · {detail.processes.filter(p=>!p.exited&&!p.moved).length} 进程</div>
+                <div className="muted text-xs font-normal leading-[14px]">{detail.instances?.length??0} 实例 · {detail.processes.filter(p=>!p.exited&&!p.moved).length} 进程</div>
               </div>
             </div>
             {detailStartup||detailAppPath||detailServices.length?<div className="detail-management flex flex-wrap items-center gap-1" role="group" aria-label="应用配置">
-              {detailStartup||detailAppPath?<Button size="sm" variant="ghost" className="compact-button"
+              {detailStartup||detailAppPath?<Button size="sm" variant="secondary" className="compact-button"
                 onClick={()=>setStartupScope(detailStartup??detailAppPath)}>{typeof detailStartup==='string'&&detailStartup.startsWith('homebrew.mxcl.')&&!detailServices.length?'自启动 / 后台服务':'自启动'}</Button>:null}
-              {detailAppPath||detailServices.length?<Button size="sm" variant="ghost" className="compact-button"
+              {detailAppPath||detailServices.length?<Button size="sm" variant="secondary" className="compact-button"
                 onClick={()=>openServices({appPath:detailAppPath,ids:detailServices.map(service=>service.id),name:detailIdentity?.name})}>{detailServices.length?`后台服务 (${detailServices.length})`:'后台服务'}</Button>:null}
-              {detailAppPath?<Button size="sm" variant="ghost" className="compact-button"
+              {detailAppPath?<Button size="sm" variant="secondary" className="compact-button"
                 onClick={()=>setFinderScope({appPath:detailAppPath})}>访达扩展</Button>:null}
             </div>:null}
-          </div>
-          <div className="detail-lifecycle flex flex-wrap items-center gap-1" role="group" aria-label="应用生命周期">
-            {controls.canOpen?<Button size="sm" className="compact-button" disabled={operationsDisabled||linksBusy}
-              onClick={()=>void openApp(detail)}>打开应用</Button>:null}
-            {controls.canQuit?<Button size="sm" className="compact-button" disabled={operationsDisabled}
-              onClick={()=>void prepareQuit(selectedInstance)}>{controls.quitLabel}</Button>:null}
-            {controls.canQuit&&instanceCount>0?<Button size="sm" className="compact-button" disabled={operationsDisabled}
-              onClick={()=>void prepareQuit(selectedInstance,true)}>{!selectedInstance&&multipleGuiInstances?'选择重启':'重启'}</Button>:null}
-            <Button size="sm" variant="danger" className="compact-button" disabled={operationsDisabled||!controls.canStop}
-              title={controls.stopHint||undefined} onClick={()=>void prepare(detail,undefined,controls.stopIds)}>{controls.stopLabel}</Button>
-          </div>
-        </header>
+            <div className="detail-lifecycle flex flex-wrap items-center gap-[4px]" role="group" aria-label="应用生命周期">
+              {controls.canOpen?<Button size="sm" className="compact-button" disabled={operationsDisabled||linksBusy}
+                onClick={()=>void openApp(detail)}>打开应用</Button>:null}
+              {controls.canQuit?<Button size="sm" className="compact-button" disabled={operationsDisabled}
+                onClick={()=>void prepareQuit(selectedInstance)}>{controls.quitLabel}</Button>:null}
+              {controls.canQuit&&instanceCount>0?<Button size="sm" className="compact-button" disabled={operationsDisabled}
+                onClick={()=>void prepareQuit(selectedInstance,true)}>{!selectedInstance&&multipleGuiInstances?'选择重启':'重启'}</Button>:null}
+              <Button size="sm" variant="danger" className="compact-button detail-stop" disabled={instanceStopDisabled}
+                title={controls.stopHint||undefined} onClick={previewInstanceStop}>{controls.stopLabel}</Button>
+            </div>
+          </>:detailId?<p role="status" className="muted">{error?`详情读取失败：${errorText(error)}`:detailSelection.current.sample?'应用已退出。':'正在读取进程详情…'}</p>:null}
+        </div>
+        <div className="detail-header-close">
+          <Button size="sm" variant="ghost" aria-label="关闭" className="detail-close-button" onClick={closeDetail}>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+              <path d="M4 4l8 8m0-8-8 8"/>
+            </svg>
+          </Button>
+        </div>
+      </header>
+      {detail?<>
         <div className={`detail-overview${trendCollapsed?' detail-overview--collapsed':''}`}>
           <div className="detail-summary">
             <div className="detail-summary-tools flex flex-wrap items-center justify-between gap-2">
               <span className="muted text-xs">{selectedInstance?'当前实例':'资源概览'}</span>
               <div className="flex items-center gap-1 ml-auto">
-                <Button size="sm" variant="ghost" className="compact-button trend-toggle" aria-expanded={!trendCollapsed}
-                  aria-controls="process-detail-trend" onClick={toggleTrend}>{trendCollapsed?'展开趋势图':'收起趋势图'}</Button>
                 <InfoPopover label="口径与归组" zIndex={1500}>
                   <div className="resource-help-list">
                     <div><strong>系统归属记账</strong> <span className="numeric font-medium text-[var(--fh-text)]">{detailAccounting?.text}</span>。{detailAccounting?.hint}{detail.systemAccounting?.shared?'此资源组由多条记录共享。':''}</div>
@@ -732,6 +963,7 @@ export function App({api,context}:{api:Api;context:Context}) {
                     {registeredServices.length?<div><strong>服务登记</strong> {registeredServices.map(service=>service.label===service.name?service.name:`${service.name}（${service.label}）`).join('、')}</div>:null}
                   </div>
                 </InfoPopover>
+                {trendCollapsed?trendToggle:null}
               </div>
             </div>
             <dl className="detail-metrics" aria-label={selectedInstance?'实例资源用量':'应用资源用量'}>
@@ -741,7 +973,7 @@ export function App({api,context}:{api:Api;context:Context}) {
             </dl>
           </div>
           <div id="process-detail-trend" className="min-w-0" hidden={trendCollapsed}>
-            <ResourceHistory key={detail.id} api={api} groupId={detail.id}/>
+            <ResourceHistory key={detail.id} api={api} groupId={detail.id} headerAction={trendCollapsed?undefined:trendToggle}/>
           </div>
         </div>
         <div className="detail-notices">
@@ -758,9 +990,62 @@ export function App({api,context}:{api:Api;context:Context}) {
       </>:null}
     </Modal>
 
-    <Modal title={rowDetail?.title??'关联进程'} open={!!rowDetail} onCancel={()=>setContextDetail(undefined)} footer={null} width={950} className="detail-modal context-detail-modal" zIndex={1100} styles={{body:{height:'min(550px,calc(100dvh - 170px))',overflow:'auto'}}}>
-      {rowDetail?<><div className="flex flex-wrap items-center gap-2 mb-3"><Tag>{rowDetail.source}</Tag><span className="numeric">足迹 {bytes(rowDetail.footprint)} · RSS {bytes(rowDetail.memory)} · CPU {cpu(rowDetail.cpu)}</span></div>{rowDetail.shared||rowDetail.ambiguous?<Alert type="warning" showIcon title={rowDetail.shared?'同一进程承载多个标签，结束可能影响它们；各标签显示的进程占用不能相加。':'存在同名标签，无法确定唯一跳转目标。此处只展示任务管理器报告的进程。'} className="mb-3"/>:null}<p className="muted text-xs mb-3">{contexts?.kind==='codex'?'仅统计携带此对话 ID 的工作进程，未包含共享界面、GPU 与服务。':'按任务管理器 PID 关联；没有把整个应用占用分摊给标签。'} 新进程需重新读取关联。</p><Table<Process> size="small" dataSource={rowDetail.liveProcesses} {...processTableOptions(true)} scroll={{x:680}} pagination={{pageSize:8,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} locale={{emptyText:rowDetail.expired?'映射已过期，请重新读取':'没有仍在运行的关联进程'}}/>{error?<Alert type="error" title={errorText(error)} description={error instanceof RequestError?<RequestDetails error={error}/>:undefined} className="mt-3"/>:null}{actionNotice?<Alert type="success" title={actionNotice} className="mt-3"/>:null}</>:null}
+    <Modal title={rowDetail?.title??'关联进程'} open={!!rowDetail} onCancel={()=>setContextDetail(undefined)}
+      keyboard={!rowDrawer} focusable={{trap:!rowDrawer}} footer={null} width={950} className="detail-modal context-detail-modal" zIndex={1100}
+      styles={{body:{height:'min(550px,calc(100dvh - 170px))',overflow:'auto'}}}>
+      {rowDetail?<>
+        {contexts?.kind==='codex'&&rowDetail.detail?<div className="context-detail-directory text-xs mb-2">
+          <span className="muted">对话目录</span><PathValue>{rowDetail.detail}</PathValue>
+        </div>:null}
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <Tag>{rowDetail.source}</Tag>
+          <span className="numeric">{contexts?.kind==='codex'?'工作进程足迹':'足迹'} {bytes(rowDetail.footprint)} · RSS {bytes(rowDetail.memory)} · CPU {cpu(rowDetail.cpu)}</span>
+        </div>
+        {rowDetail.shared||rowDetail.ambiguous?<Alert type="warning" showIcon title={rowDetail.shared?'同一进程承载多个标签，结束可能影响它们；各标签显示的进程占用不能相加。':'存在同名标签，无法确定唯一跳转目标。此处只展示任务管理器报告的进程。'} className="mb-3"/>:null}
+        {contexts?.kind==='codex'?<h3 className="context-detail-heading">工作进程</h3>:null}
+        <p className="muted text-xs mb-2">{contexts?.kind==='codex'?'按对话 ID 统计工作进程。':'按任务管理器 PID 关联；没有把整个应用占用分摊给标签。'} 新进程需重新读取关联。</p>
+        <Table<Process> {...relatedProcessTable} dataSource={rowDetail.liveProcesses}
+          locale={{emptyText:rowDetail.expired?'映射已过期，请重新读取':'没有仍在运行的关联进程'}}/>
+        {ownerThreadCounts?<section className="mt-3" aria-label="后台持有服务进程">
+          <div className="flex items-center gap-1">
+            <h3 className="context-detail-heading">后台持有服务进程</h3>
+            <InfoPopover label="后台持有服务进程统计口径" zIndex={1500}>
+              足迹按服务 PID 统计。同一 PID 持有多条对话时，这些对话共享该进程的内存，无法按条平分。
+            </InfoPopover>
+          </div>
+          <ul className="muted text-xs mb-2">
+            {rowDetail.liveOwners.map(owner=>{
+              const key=processKey(owner);
+              const {label}=codexOwnerFootprintLabel(owner,ownerThreadCounts.get(key)??1);
+              return <li key={key} className="numeric">PID {owner.pid} · {label}</li>;
+            })}
+          </ul>
+          <Table<Process> {...relatedProcessTable} dataSource={rowDetail.liveOwners}/>
+        </section>:null}
+        {error?<Alert type="error" title={errorText(error)} description={error instanceof RequestError?<RequestDetails error={error}/>:undefined} className="mt-3"/>:null}
+        {actionNotice?<Alert type="success" title={actionNotice} className="mt-3"/>:null}
+      </>:null}
     </Modal>
+
+    <Drawer id={rowDrawerId} className="row-detail-drawer" size="min(460px, 100vw)" zIndex={1200}
+      classNames={{header:'resource-drawer-header',body:'resource-drawer-body',wrapper:'resource-drawer-wrapper'}}
+      open={rowDrawerOpen} onClose={closeRowDetail} afterOpenChange={rowDrawerVisibilityChanged}
+      keyboard focusable={{trap:true,focusTriggerAfterClose:false}} closable={{'aria-label':'关闭详情'}}
+      title={instanceInDrawer?`${instanceName(instanceInDrawer,drawerInstanceRoot)} · PID ${instanceInDrawer.root.pid}`:
+        processInDrawer?`${processName(processInDrawer)} · PID ${processInDrawer.pid}`:'详情'}
+      footer={rowDrawerFooter}>
+      <div className="resource-drawer-list row-detail-scroll" role="region" aria-label="详情属性" tabIndex={0}>
+        <div className="row-detail-status" role="status">
+          <Tag className={drawerStatus==='运行中'?'row-status-running':'row-status-ended'}>{drawerStatus}</Tag>
+          {drawerStatus==='运行中'&&(instanceInDrawer&&!instanceInDrawer.canTerminate||processInDrawer?.protected)
+            ?<Tag className="row-status-ended">{processInDrawer&&permissionLimited(processInDrawer)?'权限受限':'受保护'}</Tag>:null}
+        </div>
+        {instanceInDrawer?renderInstanceDetail(instanceInDrawer):processInDrawer?renderProcessDetail(processInDrawer):null}
+        {contextError?<Alert type="error" className="mt-2" title={errorText(contextError)} description={contextError instanceof RequestError?<RequestDetails error={contextError}/>:undefined}/>:null}
+        {error?<Alert type="error" className="mt-2" title={errorText(error)} description={error instanceof RequestError?<RequestDetails error={error}/>:undefined}/>:null}
+        {actionNotice?<Alert type="success" className="mt-2" title={actionNotice}/>:null}
+      </div>
+    </Drawer>
 
     <Modal {...confirmationLayout} title={quitPlan?`${quitVerb} ${applicationIdentity({name:quitPlan.name,appPath:quitPlan.appPath},applications).name}${quitPlan.root?` · PID ${quitPlan.root.pid}`:''}？`:`${quitVerb}此实例？`} open={!!quitPlan} onCancel={()=>{if(!busy)setQuitPlan(undefined);}} onOk={()=>void executeQuit()} okText={busy&&quitPlan?.restart?'等待应用退出…':remaining>0?`确认${quitVerb}此实例`:'确认已过期'} cancelText="取消" confirmLoading={busy} okButtonProps={{danger:true,disabled:api.preview||remaining<=0}} cancelButtonProps={{disabled:busy}} closable={!busy} mask={{closable:!busy}} keyboard={!busy} zIndex={1300}>
       <p className="mb-3">应用可能提示保存内容，也可能关闭其管理的连接或任务。</p>

@@ -10,7 +10,7 @@ const bundled=await build({entryPoints:[new URL('../src/ResourceHistory.tsx',imp
 }}]});
 const {ResourceHistory}=await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
 const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
-function fixture(t,{preview=false}={}){
+function fixture(t,{preview=false,headerAction}={}){
  let cursor=0,pending=[],dirty=false,mounted=true,tree,sequence=0,writes=0;
  const records=[],calls=[],timers=new Map();const document=new EventTarget();document.hidden=false;
  const original=Object.getOwnPropertyDescriptor(globalThis,'document');Object.defineProperty(globalThis,'document',{configurable:true,value:document});
@@ -23,7 +23,7 @@ function fixture(t,{preview=false}={}){
  };
  const api={preview,invoke(method,params){return new Promise((resolve,reject)=>calls.push({method,params,resolve,reject}));}};
  const view={calls,timers,document,get writes(){return writes;},
-  render(){let runs=0;do{assert.ok(++runs<20);cursor=0;pending=[];dirty=false;tree=ResourceHistory({api,groupId:'app:first'});for(const r of pending)r.cleanup?.();for(const r of pending)r.cleanup=r.effect();}while(dirty);},
+  render(){let runs=0;do{assert.ok(++runs<20);cursor=0;pending=[];dirty=false;tree=ResourceHistory({api,groupId:'app:first',headerAction});for(const r of pending)r.cleanup?.();for(const r of pending)r.cleanup=r.effect();}while(dirty);},
   async settle(){await flush();if(dirty)view.render();await flush();if(dirty)view.render();},
   async poll(){const timer=[...timers].find(([,timer])=>timer.delay===15000);assert.ok(timer);timers.delete(timer[0]);timer[1].fn();await view.settle();},
   nodes(type){const result=[];const visit=node=>{if(!node||typeof node!=='object')return;if(Array.isArray(node))return node.forEach(visit);if(node.type===type)result.push(node);visit(node.props?.children);};visit(tree);return result;},
@@ -32,6 +32,20 @@ function fixture(t,{preview=false}={}){
  t.after(()=>{view.unmount();delete globalThis[hookKey];if(original)Object.defineProperty(globalThis,'document',original);else delete globalThis.document;});view.render();return view;
 }
 const report=(hours=48)=>({groupId:'app:first',hours,intervalSeconds:60,from:0,to:100000,points:[{at:60000,cpu:3,footprint:1048576,rss:524288,run:1,segment:1}],error:null,truncated:false});
+test('history keeps its header action beside retention while loading and groups metric tabs',async t=>{
+ const headerAction={type:'Button',props:{children:'收起趋势图'}};
+ const v=fixture(t,{headerAction});
+ const actions=()=>v.nodes('div').find(node=>node.props.className?.includes('resource-history-retention')).props.children;
+ assert.equal(actions().at(-1),headerAction);
+ assert.equal(v.nodes('TabsList').length,0);
+ v.calls[0].resolve(report());await v.settle();
+ assert.equal(actions().at(-1),headerAction);
+ assert.equal(v.nodes('TabsList')[0].props.className,'resource-history-segments');
+ assert.deepEqual(v.nodes('TabsTrigger').map(tab=>tab.props.value),['cpu','footprint','rss']);
+ assert.equal(v.nodes('Tabs')[0].props.value,'footprint');
+ v.nodes('Tabs')[0].props.onValueChange('rss');v.render();
+ assert.equal(v.nodes('Tabs')[0].props.value,'rss');
+});
 test('history avoids overlapping reads, pauses hidden polling and ignores responses after close',async t=>{
  const v=fixture(t);assert.equal(v.calls.length,1);v.document.dispatchEvent(new Event('visibilitychange'));await v.settle();assert.equal(v.calls.length,1);
  v.calls[0].resolve(report());await v.settle();assert.equal(v.nodes('HistoryChart').length,3);

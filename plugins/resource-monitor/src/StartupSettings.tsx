@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Empty,Modal,Tag} from 'antd';
-import {Button,Input,Select} from '@flowhub/plugin-common/react';
+import {Button,Select} from '@flowhub/plugin-common/react';
+import {SearchInput} from './SearchInput';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
 import {RequestDetails} from './RequestDetails';
@@ -89,8 +90,8 @@ export function StartupSettings({api,scope,rootAccess,onAuthorize,onStopped,onCl
   const inactive=api.preview||loading||busy||!!selected;
   return <ResourceDrawer open title="自启动" zIndex={1400} onClose={()=>{if(!busy&&!selected)onClose();}} closable={!busy&&!selected} mask={{closable:!busy&&!selected}} keyboard={!busy&&!selected} className="startup-drawer">
     <div className="resource-drawer-toolbar">
-      <Input className="drawer-search" aria-label="搜索自启动项" placeholder="搜索自启动名称或 ID"
-        value={query} onChange={event=>setQuery(event.target.value)}/>
+      <SearchInput className="drawer-search" aria-label="搜索自启动项" placeholder="搜索自启动名称或 ID"
+        value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>
       <Select className="drawer-filter" aria-label="自启动状态" options={startupFilters}
         value={status} onChange={value=>setStatus(value as StartupFilter)}/>
       <Button size="sm" className="compact-button" disabled={loading||busy||!!selected} onClick={()=>void refresh()}>{loading?'读取中…':'刷新'}</Button>

@@ -49,7 +49,10 @@ export function contextRows(contexts:PageContexts,snapshot:{groups:readonly {pro
   return contexts.entries.map(entry=>{
     const identities=[...new Map(entry.processes.map(p=>[processKey(p),p])).values()];
     const processes=expired?[]:identities.flatMap(id=>{const process=current.get(processKey(id));return process?[process]:[];});
-    const liveOwners=expired?[]:(entry.owners??[]).filter(owner=>current.has(processKey(owner)));
+    const liveOwners=expired?[]:[...new Set((entry.owners??[]).map(processKey))].flatMap(key=>{
+      const owner=current.get(key);
+      return owner?[owner]:[];
+    });
     const sum=(key:'memory'|'footprint'|'cpu')=>{const values=processes.flatMap(p=>p[key]==null?[]:[p[key]!]);return values.length?values.reduce((a,b)=>a+b,0):null;};
     return {...entry,liveProcesses:processes,liveOwners,memory:sum('memory'),footprint:sum('footprint'),cpu:sum('cpu'),expired,
       incomplete:processes.length!==identities.length||processes.some(p=>p.memory==null||p.footprint==null),
