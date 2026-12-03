@@ -4,6 +4,7 @@ import type {TableColumnsType,TableProps} from 'antd';
 import {StyleProvider} from '@ant-design/cssinjs';
 import {createCommonAntdTheme} from '@local/common-components/react/antd';
 import {Button,DropdownMenu,Select} from '@flowhub/plugin-common/react';
+import type {DropdownMenuItem} from '@flowhub/plugin-common/react';
 import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailControls,detailFrom,filterProcesses,filterRanking,instanceStopReason,matchesProcess,newerSnapshot,rankingFrom,processKey,processName,sortProcesses,updateDetail} from './model';
 import {AppMark,applicationIdentity,useApplications} from './applications';
 import {readGroupDetail} from './api';
@@ -55,6 +56,13 @@ function databaseStartupId(process:Process){
   }
 }
 type PrivilegedStatus={ok:boolean;status:string;message:string;rootControl?:boolean;serviceControl?:boolean;vivoStartupSupported?:boolean;vivoStartupControl?:boolean;checking?:boolean;warning?:string;stale?:boolean};
+const privilegedStatusLabels:Record<string,string>={
+  enabled:'已启用',notRegistered:'未安装',needsUpdate:'待更新',needsRepair:'待修复',unreachable:'连接异常',
+  missingHelper:'缺少服务组件',unsupported:'当前系统不支持',checking:'检查中…',
+};
+const privilegedEnableLabels:Record<string,string>={
+  notRegistered:'管理员授权安装',needsUpdate:'授权更新',needsRepair:'授权修复',unreachable:'授权修复',
+};
 type RowDetailTarget =
   | {kind:'instance';instance:Instance}
   | {kind:'process';process:Process;related:boolean};
@@ -153,10 +161,10 @@ export function App({api,context}:{api:Api;context:Context}) {
   const searchSelection=useRef(deferredQuery);
   const openedSelection=useRef('');const selected=context.config?.selection?.groupId;
   const hasOtherUserProcesses=!!data?.hasRestrictedProcesses;
-  const helperMissing=privilegedStatus?.status==='missingHelper'||privilegedStatus?.status==='unsupported';
-  const helperInstalled=['enabled','needsRepair','needsUpdate','unreachable'].includes(privilegedStatus?.status??'');
-  const canEnable=!!privilegedStatus&&['notRegistered','needsUpdate','needsRepair','unreachable'].includes(privilegedStatus.status)&&!helperMissing;
-  const canRetryPrivilege=!!privilegedFailure&&!!privilegedStatus&&!privilegedStatus.checking&&!privilegedStatus.stale&&!privilegedStatus.warning&&(privilegedFailure.action==='enable'?canEnable:helperInstalled);
+  const helperStatus=privilegedStatus?.status??'checking';
+  const helperInstalled=['enabled','needsRepair','needsUpdate','unreachable'].includes(helperStatus);
+  const privilegedEnableLabel=privilegedEnableLabels[helperStatus];
+  const canRetryPrivilege=!!privilegedFailure&&!!privilegedStatus&&!privilegedStatus.checking&&!privilegedStatus.stale&&!privilegedStatus.warning&&(privilegedFailure.action==='enable'?!!privilegedEnableLabel:helperInstalled);
   const actionNotice=notice===privilegedStatus?.message?'':notice;
   const applications=useApplications(api,data?.groups??[]);
   function openDetail(group:Group|GroupSummary,search=''){
@@ -202,7 +210,7 @@ export function App({api,context}:{api:Api;context:Context}) {
     return()=>{current=false;};
   },[api,detail?.id,data?.at]);
   useEffect(()=>{
-    if(api.preview||!hasOtherUserProcesses&&!privilegedFailure&&!startupScope)return;
+    if(api.preview||!hasOtherUserProcesses&&!system&&!privilegedFailure&&!startupScope)return;
     let current=true,timer:ReturnType<typeof setTimeout>|undefined;
     async function check(){
       clearTimeout(timer);
@@ -218,7 +226,7 @@ export function App({api,context}:{api:Api;context:Context}) {
     const visible=()=>{if(!document.hidden)void check();};
     privilegedCheck.current=check;void check();document.addEventListener('visibilitychange',visible);
     return()=>{current=false;clearTimeout(timer);document.removeEventListener('visibilitychange',visible);privilegedCheck.current=async()=>{};};
-  },[api,hasOtherUserProcesses,privilegedBusy,!!privilegedFailure,!!startupScope]);
+  },[api,hasOtherUserProcesses,system,privilegedBusy,!!privilegedFailure,!!startupScope]);
 
   function rankingError(next:DisplayError){setError(previous=>previous instanceof RequestError&&previous.method!=='ranking_snapshot'&&previous.method!=='refresh_summary'?previous:next);}
   function accept(next:RankingSnapshot){
@@ -545,7 +553,7 @@ export function App({api,context}:{api:Api;context:Context}) {
     closeRowDetail();
     setSelectedInstance(instance.id);setCheckedInstances([]);setTab('processes');
   }
-  function renderInstanceActions(instance:Instance,available=true){
+  function renderInstanceDrawerActions(instance:Instance,available:boolean){
     const reason=available&&detail?instanceStopReason(detail,instance):available?'':drawerStatus;
     return <>
       <Button size="sm" className="compact-button" disabled={!available} title={!available?reason:undefined}
@@ -557,6 +565,21 @@ export function App({api,context}:{api:Api;context:Context}) {
       <Button size="sm" className="compact-button" disabled={operationsDisabled||!available||!instance.canTerminate}
         title={reason||undefined} onClick={()=>detail&&void prepare(detail,instance.id)}>结束实例</Button>
     </>;
+  }
+
+  function renderInstanceRowActions(instance:Instance){
+    const canQuit=applicationState?.quitInstances?.includes(instance.id);
+    const stop=()=>{if(detail)void prepare(detail,instance.id);};
+    const stopDisabled=operationsDisabled||!instance.canTerminate;
+    const reason=detail?instanceStopReason(detail,instance):'';
+    return <div className="instance-row-actions">
+      {instance.count>1?<Button size="sm" className="compact-button" onClick={()=>viewInstanceProcesses(instance)}>查看进程</Button>:null}
+      {canQuit?<DropdownMenu label="更多" ariaLabel={`更多操作 · PID ${instance.root.pid}`} className="compact-button" items={[
+        {id:'quit',label:'退出',disabled:operationsDisabled,onSelect:()=>void prepareQuit(instance.id)},
+        {id:'restart',label:'重启',disabled:operationsDisabled,onSelect:()=>void prepareQuit(instance.id,true)},
+        {id:'stop',label:'结束实例',danger:true,disabled:stopDisabled,onSelect:stop},
+      ]}/>:<Button size="sm" className="compact-button" disabled={stopDisabled} title={reason||undefined} onClick={stop}>结束</Button>}
+    </div>;
   }
 
   function renderInstanceDetail(instance:Instance){
@@ -601,7 +624,7 @@ export function App({api,context}:{api:Api;context:Context}) {
       const started=instance.root.started?`${shortStartTime.format(instance.root.started/1000)} 启动`:'启动时间不可读取';
       return <div>
         <div className="process-row-heading">
-          <button type="button" className="name-link" title={name} aria-haspopup="dialog" aria-expanded={instanceDetailsSelected(instance)}
+          <button type="button" className="name-link" title={`${name} · 查看详情`} aria-haspopup="dialog" aria-expanded={instanceDetailsSelected(instance)}
             aria-controls={instanceDetailsSelected(instance)?rowDrawerId:undefined}
             onClick={event=>openRowDetail({kind:'instance',instance},event.currentTarget)}>{name}</button>
           <span className="process-tag">PID {instance.root.pid}</span>
@@ -615,13 +638,7 @@ export function App({api,context}:{api:Api;context:Context}) {
     {title:'进程',dataIndex:'count',width:60,align:'right',render:(count)=><span className="numeric">{count}</span>},
     {title:'内存足迹',key:'footprint',width:100,align:'right',render:(_,instance)=><span className="numeric">{bytes(instance.footprint)}</span>},
     {title:'CPU',key:'cpu',width:65,align:'right',render:(_,instance)=><span className="numeric">{cpu(instance.cpu)}</span>},
-    {title:'操作',key:'actions',width:296,render:(_,instance)=><div className="instance-row-actions">
-      <Button size="sm" variant="ghost" className="compact-button" aria-label={`详情 PID ${instance.root.pid}`}
-        aria-haspopup="dialog" aria-expanded={instanceDetailsSelected(instance)}
-        aria-controls={instanceDetailsSelected(instance)?rowDrawerId:undefined}
-        onClick={event=>openRowDetail({kind:'instance',instance},event.currentTarget)}>详情</Button>
-      {renderInstanceActions(instance)}
-    </div>},
+    {title:'操作',key:'actions',width:152,render:(_,instance)=>renderInstanceRowActions(instance)},
   ];
 
   function renderProcessDetail(source:Process){
@@ -671,8 +688,8 @@ export function App({api,context}:{api:Api;context:Context}) {
       closeRowDetail();setContextDetail(undefined);setSelectedInstance(undefined);setTab('pages');
     }}>{controls.contextLabel}</Button>:null}
     {detail&&controls.canOpen?<Button size="sm" className="compact-button" disabled={operationsDisabled||linksBusy}
-      onClick={()=>void openApp(detail)}>打开应用</Button>:null}
-    {instanceInDrawer?renderInstanceActions(instanceInDrawer,!!currentDrawerInstance):null}
+      onClick={()=>void openApp(detail)}>打开</Button>:null}
+    {instanceInDrawer?renderInstanceDrawerActions(instanceInDrawer,!!currentDrawerInstance):null}
     {processInDrawer?<Button size="sm" className="compact-button" disabled={processStopDisabled(processInDrawer)}
       title={drawerStatus==='运行中'?processInDrawer.protection||undefined:drawerStatus}
       onClick={()=>void prepare(processInDrawer)}>结束</Button>:null}
@@ -692,7 +709,7 @@ export function App({api,context}:{api:Api;context:Context}) {
         const clue=process.runtimeProject?.name||path.split('/').at(-1)||'';
         return <div className={process.exited?'exited':undefined}>
           <div className="process-row-heading">
-            <button type="button" className="name-link" title={processName(process)} aria-haspopup="dialog"
+            <button type="button" className="name-link" title={`${processName(process)} · 查看详情`} aria-haspopup="dialog"
               aria-expanded={processDetailsSelected(process,related)}
               aria-controls={processDetailsSelected(process,related)?rowDrawerId:undefined}
               onClick={event=>openRowDetail({kind:'process',process,related},event.currentTarget)}>{processName(process)}</button>
@@ -709,14 +726,9 @@ export function App({api,context}:{api:Api;context:Context}) {
       {title:'内存足迹',key:'footprint',...sortable('footprint'),width:94,align:'right',render:(_,process)=><span className="numeric">{bytes(process.footprint)}</span>},
       {title:'RSS',key:'memory',...sortable('memory'),width:84,align:'right',render:(_,process)=><span className="numeric">{bytes(process.memory)}</span>},
       {title:'CPU',key:'cpu',...sortable('cpu'),width:71,align:'right',render:(_,process)=><span className="numeric">{process.exited||process.moved||permissionLimited(process)?'—':cpu(process.cpu)}</span>},
-      {title:'操作',key:'action',width:110,render:(_,process)=><div className="flex gap-1">
-        <Button size="sm" variant="ghost" className="compact-button" aria-label={`详情 PID ${process.pid}`}
-          aria-haspopup="dialog" aria-expanded={processDetailsSelected(process,related)}
-          aria-controls={processDetailsSelected(process,related)?rowDrawerId:undefined}
-          onClick={event=>openRowDetail({kind:'process',process,related},event.currentTarget)}>详情</Button>
+      {title:'操作',key:'action',width:64,render:(_,process)=>
         <Button size="sm" className="compact-button" aria-label={`结束 PID ${process.pid}`}
-          disabled={processStopDisabled(process)} title={process.protection||undefined} onClick={()=>void prepare(process)}>结束</Button>
-      </div>},
+          disabled={processStopDisabled(process)} title={process.protection||undefined} onClick={()=>void prepare(process)}>结束</Button>},
     ];
     return {columns:processColumns,rowKey:processKey,
       rowClassName:(process:Process)=>processDetailsSelected(process,related)?'row-detail-selected':''};
@@ -756,7 +768,7 @@ export function App({api,context}:{api:Api;context:Context}) {
       </div>:null}
       <Table<Process> className="detail-list-table" size="small" dataSource={visibleProcesses} {...processTableOptions()}
         onChange={changeProcessSort} sortDirections={processSortDirections} showSorterTooltip={{target:'sorter-icon'}}
-        pagination={{pageSize:12,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:680,y:'100%'}}
+        pagination={{pageSize:12,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:520,y:'100%'}}
         locale={{emptyText:'没有匹配的进程',triggerDesc:'点击降序',triggerAsc:'点击升序'}}/>
     </>,
   };
@@ -767,7 +779,7 @@ export function App({api,context}:{api:Api;context:Context}) {
       rowClassName={instance=>instanceDetailsSelected(instance)?'row-detail-selected':''}
       rowSelection={{selectedRowKeys:checkedInstances,preserveSelectedRowKeys:true,onChange:keys=>setCheckedInstances(keys.map(String)),
         getCheckboxProps:instance=>({disabled:!instance.canTerminate||operationsDisabled,'aria-label':`选择实例 PID ${instance.root.pid}`})}}
-      pagination={{pageSize:8,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:800,y:'100%'}} locale={{emptyText:'暂无运行实例'}}/>,
+      pagination={{pageSize:8,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:560,y:'100%'}} locale={{emptyText:'暂无运行实例'}}/>,
   };
   const tabExtra=activeTab==='processes'?<div className="process-filters">
     <SearchInput className="search-input" aria-label="搜索详情进程" placeholder="筛选进程名、PID、路径"
@@ -850,6 +862,18 @@ export function App({api,context}:{api:Api;context:Context}) {
   const pausedServiceCount=background.data?.services.filter(service=>service.paused).length??0;
   const scriptRunningCount=data?.scriptRunningCount??0;
   const managementCount=pausedServiceCount+scriptRunningCount;
+  const helperNeedsAttention=!!privilegedEnableLabel&&(helperStatus!=='notRegistered'||system);
+  const managementLabel=managementCount?`系统管理 (${managementCount})`:'系统管理';
+  const helperLabel=`系统监控服务（${privilegedBusy?'处理中…':privilegedStatusLabels[helperStatus]??'状态未知'}）`;
+  const privilegedMenuDisabled=api.preview||privilegedBusy||!!privilegedFailure;
+  const privilegedMenuItems:DropdownMenuItem[]=[];
+  if(privilegedStatus||hasOtherUserProcesses||system){
+    if(privilegedEnableLabel)privilegedMenuItems.push({id:'privileged-enable',label:`${helperLabel} · ${privilegedEnableLabel}`,
+      disabled:privilegedMenuDisabled||!!privilegedStatus?.checking||!!privilegedStatus?.stale,onSelect:()=>confirmPrivileged('enable')});
+    if(helperInstalled)privilegedMenuItems.push({id:'privileged-disable',label:`${privilegedEnableLabel?'系统监控服务':helperLabel} · 停用并卸载`,
+      disabled:privilegedMenuDisabled,danger:true,onSelect:()=>confirmPrivileged('disable')});
+    if(!privilegedEnableLabel&&!helperInstalled)privilegedMenuItems.push({id:'privileged-status',label:helperLabel,disabled:true,onSelect:()=>{}});
+  }
   const relatedProcessTable=rowDetail?{
     ...processTableOptions(true),size:'small' as const,scroll:{x:680},
     pagination:{pageSize:8,hideOnSinglePage:true,showSizeChanger:false,size:'small' as const},
@@ -865,12 +889,13 @@ export function App({api,context}:{api:Api;context:Context}) {
         <Button size="sm" className="compact-button" disabled={refreshing} onClick={()=>void refresh(true)}>{refreshing?'刷新中…':'刷新'}</Button>
       </div>
       <div className="monitor-actions">
-        <DropdownMenu label={managementCount?`系统管理 (${managementCount})`:'系统管理'} ariaLabel="系统管理"
-          className="compact-button monitor-management-menu" items={[
+        <DropdownMenu label={managementLabel} ariaLabel={helperNeedsAttention?`系统管理 · ${helperLabel}`:'系统管理'}
+          className={`compact-button monitor-management-menu${helperNeedsAttention?' monitor-management-attention':''}`} items={[
             {id:'services',label:`后台服务${pausedServiceCount?` (${pausedServiceCount} 已暂停)`:''}`,onSelect:()=>openServices()},
             {id:'startup',label:'自启动',onSelect:()=>setStartupScope('all')},
             {id:'finder',label:'访达扩展',onSelect:()=>setFinderScope({})},
             {id:'scripts',label:`脚本来源${scriptRunningCount?` (${scriptRunningCount})`:''}`,onSelect:()=>setScriptsOpen(true)},
+            ...privilegedMenuItems,
           ]}/>
         {!api.widget?<Button size="sm" className="compact-button monitor-desktop-action" disabled={api.preview} onClick={()=>void api.invoke('flowhub_status').catch(e=>setError(displayError(e)))}>桌面与菜单栏</Button>:null}
       </div>
@@ -881,9 +906,22 @@ export function App({api,context}:{api:Api;context:Context}) {
       <div><span className="muted">内存压力</span><strong className={pressure==='critical'?'danger':pressure==='warning'?'warning':''}>{pressureLabel}</strong></div>
       <div><span className="muted">已用交换空间</span><strong>{bytes(hostSystem?.swapUsed)}</strong></div>
     </div>
-    {hasOtherUserProcesses?<Alert type={privilegedStatus?.status==='enabled'?'success':'warning'} showIcon className="mb-3" title={privilegedStatus?.message??'正在检查系统进程采集服务…'} action={<div className="flex gap-2">{canEnable&&!privilegedFailure?<Button size="sm" className="compact-button" disabled={api.preview||privilegedBusy||!!privilegedStatus?.checking||!!privilegedStatus?.stale} onClick={()=>confirmPrivileged('enable')}>{privilegedBusy?'处理中…':privilegedStatus?.status==='needsUpdate'?'授权更新':privilegedStatus?.status==='unreachable'?'授权修复':'管理员授权安装'}</Button>:null}{helperInstalled?<Button size="sm" className="compact-button" disabled={api.preview||privilegedBusy||!!privilegedFailure} onClick={()=>confirmPrivileged('disable')}>停用并卸载</Button>:null}</div>}/>:null}
-    {privilegedFailure?<Alert type="warning" showIcon className="mb-3" title={privilegedFailure.action==='enable'?'安装或升级结果尚未确认':'卸载结果尚未确认'} description={<><p>{errorText(privilegedFailure.error)}</p><p>若认证窗口仍打开，请先完成或取消认证。</p>{privilegedFailure.error instanceof RequestError?<RequestDetails error={privilegedFailure.error}/>:null}</>} action={<div className="flex flex-wrap gap-2"><Button size="sm" disabled={privilegedBusy||privilegedChecking} onClick={()=>void privilegedCheck.current()}>{privilegedChecking?'核实中…':'核实状态'}</Button>{canRetryPrivilege?<Button size="sm" disabled={api.preview||privilegedBusy||privilegedChecking} onClick={()=>confirmPrivileged(privilegedFailure.action)}>{privilegedFailure.action==='enable'?'重新授权安装':'重试卸载'}</Button>:null}</div>}/>:null}
-    {privilegedWarning?<div className="warning text-xs mb-3"><p role="status">{privilegedWarning instanceof Error?'授权状态暂未更新，稍后会自动重试。':''}{errorText(privilegedWarning)}</p><RequestDetails error={privilegedWarning}/></div>:null}
+    {privilegedFailure?<div className="privileged-notice">
+      <div className="min-w-0 flex-1">
+        <p role="status"><strong>{privilegedFailure.action==='enable'?'安装或升级结果尚未确认':'卸载结果尚未确认'}</strong>
+          {' · '}{errorText(privilegedFailure.error)}{' 若认证窗口仍打开，请先完成或取消认证。'}</p>
+        <RequestDetails error={privilegedFailure.error}/>
+      </div>
+      <div className="flex flex-wrap gap-1">
+        <Button size="sm" className="compact-button" disabled={privilegedBusy||privilegedChecking} onClick={()=>void privilegedCheck.current()}>{privilegedChecking?'核实中…':'核实状态'}</Button>
+        {canRetryPrivilege?<Button size="sm" className="compact-button" disabled={api.preview||privilegedBusy||privilegedChecking}
+          onClick={()=>confirmPrivileged(privilegedFailure.action)}>{privilegedFailure.action==='enable'?'重新授权安装':'重试卸载'}</Button>:null}
+      </div>
+    </div>:null}
+    {privilegedWarning?<div className="privileged-notice"><div className="min-w-0">
+      <p role="status">{privilegedWarning instanceof Error?'授权状态暂未更新，稍后会自动重试。':''}{errorText(privilegedWarning)}</p>
+      <RequestDetails error={privilegedWarning}/>
+    </div></div>:null}
     {api.preview?<Alert type="info" showIcon title="只读模拟数据，结束与应用跳转已禁用。" className="mb-3"/>:null}
     {error?<Alert type="error" showIcon title={errorText(error)} description={error instanceof RequestError?<RequestDetails error={error}/>:undefined} className="mb-3"/>:null}
     {actionNotice?<Alert type="success" showIcon title={actionNotice} className="mb-3"/>:null}
@@ -931,7 +969,7 @@ export function App({api,context}:{api:Api;context:Context}) {
             </div>:null}
             <div className="detail-lifecycle flex flex-wrap items-center gap-[4px]" role="group" aria-label="应用生命周期">
               {controls.canOpen?<Button size="sm" className="compact-button" disabled={operationsDisabled||linksBusy}
-                onClick={()=>void openApp(detail)}>打开应用</Button>:null}
+                onClick={()=>void openApp(detail)}>打开</Button>:null}
               {controls.canQuit?<Button size="sm" className="compact-button" disabled={operationsDisabled}
                 onClick={()=>void prepareQuit(selectedInstance)}>{controls.quitLabel}</Button>:null}
               {controls.canQuit&&instanceCount>0?<Button size="sm" className="compact-button" disabled={operationsDisabled}

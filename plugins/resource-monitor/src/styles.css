@@ -105,6 +105,11 @@
   .monitor-management-menu::after {
     content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-2px) rotate(45deg)
   }
+  .monitor-management-attention::before {content:'';width:6px;height:6px;border-radius:50%;background:var(--fh-warning)}
+  .privileged-notice {
+    display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:8px;padding:4px 8px;
+    border-inline-start:2px solid var(--fh-warning);color:var(--fh-warning);font-size:12px;overflow-wrap:anywhere
+  }
   .live-dot {flex:none;width:7px;height:7px;border-radius:50%;background:var(--fh-positive)}
   .live-dot.stale {background:var(--fh-warning)}
   .live-dot.waiting {background:var(--fh-muted)}
@@ -212,6 +217,7 @@
   .detail-list-table .ant-table-pagination {flex:none;margin-block:6px 0}
   .process-row-heading {display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
   .process-row-heading .name-link,.process-row-clue {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .process-row-heading .name-link:is(:hover,:focus-visible) {text-decoration:underline}
   .process-row-clue {font-size:11px}
   .process-tag {
     flex:none;padding:0 4px;border-radius:4px;font-size:10px;line-height:1.5;
@@ -393,6 +399,7 @@
   }
   .instance-selection-tools .instance-selection-stop:disabled {pointer-events:auto}
   .instance-row-actions .compact-button {flex:none;min-height:28px;padding-inline:6px;letter-spacing:0}
+  .instance-row-actions .compact-button:disabled {pointer-events:auto}
   @media(max-width:520px) {.instance-row-actions .compact-button {min-height:32px}}
   .detail-header .compact-button {min-height:28px;padding-inline:8px;letter-spacing:0;white-space:nowrap}
   .detail-management .compact-button,.detail-close-button {color:var(--fh-muted)}

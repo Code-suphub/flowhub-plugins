@@ -23,7 +23,7 @@ test('independent process details expose one selected instance without applicati
   group.instances.push(second);
   controls=model.detailControls(group);
   assert.equal(controls.chooseInstance,true);assert.equal(controls.instance,undefined);
-  assert.equal(controls.stopLabel,'全部结束');
+  assert.equal(controls.stopLabel,'终止全部');
   assert.deepEqual(controls.stopIds,[instance.id,second.id]);
   assert.equal(model.detailControls(group,undefined,second.id).instance,second);
   controls=model.detailControls(group,undefined,'no-longer-running');
@@ -39,7 +39,7 @@ test('batch selection is explicit, protected instances are excluded and vanished
   group.instances=[{id:'one',root:group.processes[0],canTerminate:true},{id:'two',root:group.processes[1],canTerminate:true},{id:'root',root:{...group.processes[2],uid:0},canTerminate:false}];
   group.processes.push({...group.processes[0],uid:0,instanceId:'root',protected:true,protection:'其他用户或系统账户'});
   const all=model.detailControls(group);
-  assert.equal(all.stopLabel,'全部结束');assert.deepEqual(all.stopIds,['one','two']);assert.match(all.stopHint,/1 个受保护/);
+  assert.equal(all.stopLabel,'终止全部');assert.deepEqual(all.stopIds,['one','two']);assert.match(all.stopHint,/1 个受保护/);
   const selected=model.detailControls(group,undefined,undefined,['two']);
   assert.equal(selected.stopLabel,'结束所选');assert.deepEqual(selected.stopIds,['two']);assert.equal(selected.canStop,true);
   const expired=model.detailControls(group,undefined,undefined,['gone']);
@@ -54,6 +54,10 @@ test('normal quit and context tabs require actual application capabilities, neve
   const state={canQuit:true,quitInstances:['main'],contextKind:'codex'};
   const controls=model.detailControls(group,state);
   assert.equal(controls.canOpen,true);assert.equal(controls.canQuit,true);
+  assert.equal(controls.quitLabel,'退出');
+  const multiple={...state,canQuit:false,quitInstances:['main','other']};
+  assert.equal(model.detailControls(group,multiple).quitLabel,'选择退出');
+  assert.equal(model.detailControls(group,multiple,'main').quitLabel,'退出');
   assert.equal(controls.contextLabel,'对话与任务');
   assert.equal(model.detailControls(group,{...state,contextKind:'arc'}).contextLabel,'标签页');
   assert.equal(model.detailControls(group,{...state,contextKind:'unsupported'}).contextLabel,undefined);

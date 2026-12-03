@@ -69,7 +69,8 @@
         event.source.postMessage({type:'flowhub:response',id:data.id,result},'*');return;
       }
       if(data.method==='privileged_status'){
-        event.source.postMessage({type:'flowhub:response',id:data.id,result:{ok:true,status:'enabled',message:'已授权',checking:true,vivoStartupSupported:true,vivoStartupControl:true}},'*');return;
+        const result=host.privilegedFixture??{ok:true,status:'enabled',message:'已授权',checking:true,vivoStartupSupported:true,vivoStartupControl:true};
+        event.source.postMessage({type:'flowhub:response',id:data.id,result},'*');return;
       }
       if(['startup_snapshot','startup_set','startup_stop','login_items_settings'].includes(data.method)){
         let result={ok:true};
@@ -517,14 +518,14 @@
     const rankingHelp=doc(main).querySelector('[aria-label="统计口径与监控范围"]');
     assert(rankingHelp&&!sampleBar.contains(rankingHelp)&&doc(main).defaultView.getComputedStyle(rankingHelp).borderTopWidth==='0px','ranking help should be a borderless icon outside the sample bar');
     assert(sampleBar.querySelector('.live-dot')&&[...sampleBar.querySelectorAll('button')].some(button=>button.textContent==='刷新'),'ranking refresh is missing from the sample group');
-    const managementTrigger=doc(main).querySelector('button[aria-label="系统管理"]');
-    const managementMenu=()=>doc(main).querySelector('[role="menu"][aria-label="系统管理"]');
+    const managementTrigger=doc(main).querySelector('.monitor-management-menu');
+    const managementMenu=()=>doc(main).getElementById(managementTrigger.getAttribute('aria-controls'));
     const managementItems=()=>[...(managementMenu()?.querySelectorAll('[role="menuitem"]')??[])];
     const openManagementMenu=async()=>{
       managementTrigger.scrollIntoView({block:'nearest'});
       managementTrigger.focus({preventScroll:true});
       managementTrigger.click();
-      await wait(()=>managementItems().length===4,'system management menu did not open');
+      await wait(()=>managementItems().length>=4,'system management menu did not open');
       return managementItems();
     };
     const chooseManagementItem=async label=>{
@@ -580,8 +581,11 @@
     mainWindow.cancelAnimationFrame=id=>mainWindow.clearTimeout(id);
     const menuKey=key=>doc(main).activeElement.dispatchEvent(new mainWindow.KeyboardEvent('keydown',{key,bubbles:true}));
     const originalManagementWidth=main.element.style.width;
-    for(const width of [1400,600,380]){
+    const originalManagementTheme=doc(main).documentElement.dataset.theme;
+    for(const width of [1400,845,601,600,560,380])for(const theme of ['light','dark']){
       main.element.style.width=width+'px';
+      doc(main).documentElement.dataset.theme=theme;
+      mainWindow.dispatchEvent(new Event('flowhub-theme-change'));
       await wait(()=>mainWindow.innerWidth===width,'management menu viewport did not resize');
       const toolbar=managementTrigger.closest('.monitor-toolbar');
       const {left,right}=toolbar.getBoundingClientRect();
@@ -590,17 +594,19 @@
         return box.left>=left-1&&box.right<=right+1;
       }),`ranking toolbar overflow at ${width}px`);
       managementTrigger.focus();menuKey('ArrowDown');
-      await wait(()=>managementItems().length===4&&doc(main).activeElement===managementItems()[0],'system management menu did not focus its first item');
-      assert(managementItems().map(item=>item.textContent).join('|')==='后台服务|自启动|访达扩展|脚本来源','system management menu labels changed');
+      await wait(()=>managementItems().length>=4&&doc(main).activeElement===managementItems()[0],'system management menu did not focus its first item');
+      assert(managementItems().slice(0,4).map(item=>item.textContent).join('|')==='后台服务|自启动|访达扩展|脚本来源','system management menu labels changed');
       const popup=managementMenu().getBoundingClientRect();
       assert(popup.left>=0&&popup.right<=width,`system management menu clipped at ${width}px`);
       menuKey('End');
-      assert(doc(main).activeElement===managementItems()[3],'system management End did not reach the last item');
+      assert(doc(main).activeElement===managementItems().filter(item=>!item.disabled).at(-1),'system management End did not reach the last item');
       menuKey('Escape');
       await wait(()=>!managementMenu()&&doc(main).activeElement===managementTrigger,'system management Escape did not restore focus');
     }
     main.element.style.width=originalManagementWidth;
-    checks.push('system management menu labels, keyboard focus and viewport fit at 1400/600/380px');
+    doc(main).documentElement.dataset.theme=originalManagementTheme;
+    mainWindow.dispatchEvent(new Event('flowhub-theme-change'));
+    checks.push('system management menu labels, keyboard focus and viewport fit at 1400/845/601/600/560/380px in light/dark');
     await chooseManagementItem('脚本来源');
     await wait(()=>doc(main).querySelectorAll('.script-record').length===2,'script drawer did not load preview activity');
     assert(doc(main).querySelector('.ant-drawer-title').textContent==='脚本来源','script drawer title missing');
@@ -706,12 +712,24 @@
     const instanceRow=pid=>activeTableBody()?.querySelector(`input[aria-label="选择实例 PID ${pid}"]`)?.closest('tr');
     const instanceAction=(pid,label)=>[...(instanceRow(pid)?.querySelectorAll('.instance-row-actions button')??[])].find(button=>button.textContent===label);
     const instanceName=pid=>instanceRow(pid)?.querySelector('.name-link');
+    const instanceMenu=pid=>doc(main).getElementById(instanceAction(pid,'更多')?.getAttribute('aria-controls'));
+    const chooseInstanceAction=async(pid,label)=>{
+      const trigger=instanceAction(pid,'更多');
+      assert(trigger,`instance ${pid} has no action menu`);
+      trigger.scrollIntoView({block:'nearest',inline:'nearest'});
+      trigger.click();
+      await wait(()=>instanceMenu(pid),'instance action menu did not open');
+      const action=[...instanceMenu(pid).querySelectorAll('[role=menuitem]')].find(item=>item.textContent===label);
+      assert(action&&!action.disabled,`instance ${pid} action ${label} is unavailable`);
+      action.click();
+      await wait(()=>!instanceMenu(pid),'instance action menu did not close after selection');
+    };
     const rowDrawer=()=>doc(main).querySelector('.ant-drawer-open #resource-row-detail');
     const rowDrawerTitle=()=>rowDrawer()?.querySelector('.ant-drawer-title').textContent;
     const rowDrawerClose=()=>rowDrawer()?.querySelector('button[aria-label="关闭详情"]');
     const rowDrawerAction=label=>[...(rowDrawer()?.querySelectorAll('.ant-drawer-footer button')??[])]
       .find(button=>button.textContent===label);
-    const processRow=pid=>activeTableBody()?.querySelector(`button[aria-label="详情 PID ${pid}"]`)?.closest('tr');
+    const processRow=pid=>activeTableBody()?.querySelector(`button[aria-label="结束 PID ${pid}"]`)?.closest('tr');
     const escape=element=>element.dispatchEvent(new main.element.contentWindow.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
     const afterRowDrawerClose=async trigger=>{
       await wait(()=>!rowDrawer()&&doc(main).activeElement===trigger,'closing the row drawer did not restore focus');
@@ -837,7 +855,7 @@
       assert(selectionBox.left>=tabsBox.right-.5||selectionBox.top>=tabsBox.bottom-.5,`instance selection overlaps main tabs at ${viewport}`);
       selectionClear().click();
       await wait(()=>!selectionTools()&&instanceRow(101)?.querySelector('input').checked===false,'clear did not reset the instance selection');
-      if(width<800){
+      if(activeTableBody().clientWidth<560){
         const activeBody=activeTableBody();
         activeBody.scrollLeft=activeBody.scrollWidth;
         assert(activeBody.scrollLeft>0,'narrow table cannot scroll to its operation column');
@@ -866,6 +884,7 @@
     lock().click();await wait(()=>lock().getAttribute('aria-pressed')==='true','process order lock missing');
     lock().click();
     const processNameButton=processRow(102).querySelector('.name-link');
+    assert(processNameButton.title.includes('查看详情')&&processRow(102).lastElementChild.textContent==='结束','process row lost its name hint or has extra actions');
     finishMotion(managementModal());
     processNameButton.focus({preventScroll:true});
     const tableGeometry=()=>[header.offsetTop,filter.offsetTop,activeTableBody().querySelector('tbody').offsetHeight];
@@ -901,12 +920,12 @@
     await afterRowDrawerClose(processNameButton);
     delete main.drawerGroup;
     refreshDetail();
-    const nextProcessDetails=processRow(101).querySelector('button[aria-label="详情 PID 101"]');
+    const nextProcessDetails=processRow(101).querySelector('.name-link');
     nextProcessDetails.click();
-    await wait(()=>rowDrawerTitle()?.endsWith('PID 101'),'process action did not switch the drawer target');
+    await wait(()=>rowDrawerTitle()?.endsWith('PID 101'),'process name did not switch the drawer target');
     rowDrawerClose().click();
     await afterRowDrawerClose(nextProcessDetails);
-    checks.push('process drawer opens from name and action, tracks scheduled updates and moved/exited identities, keeps table height, wraps paths at 600/380, and restores focus after Escape and close');
+    checks.push('process drawer opens from row names, tracks scheduled updates and moved/exited identities, keeps table height, wraps paths at 600/380, and restores focus after Escape and close');
     const detailHelp=managementModal().querySelector('[aria-label="口径与归组"]');
     assert(detailHelp&&!managementModal().querySelector('.fh-help__trigger')&&doc(main).defaultView.getComputedStyle(detailHelp).borderTopWidth==='0px','detail accounting help should use borderless InfoPopover');
     detailHelp.click();
@@ -921,14 +940,15 @@
     await wait(()=>historyHelp.getAttribute('aria-expanded')==='false','history help did not close');
     detailTab('instances').click();
     await wait(()=>activeTableBody()?.querySelector('input[aria-label="选择实例 PID 103"]'),'return to instance table failed');
-    assert(!rowDrawer()&&instanceName(101).getAttribute('aria-expanded')==='false','instance drawer should start closed');
+    assert(!rowDrawer()&&instanceName(101).getAttribute('aria-expanded')==='false'&&instanceName(101).title.includes('查看详情'),'instance name hint or collapsed drawer state missing');
     assert(!instanceRow(101).textContent.includes('Fixture Launcher')&&!instanceRow(101).textContent.includes('/Applications/'),'instance summary leaked full source or executable path');
     assert(instanceRow(102).querySelector('.process-row-clue').textContent.includes('启动 · start.mjs')&&!instanceRow(102).textContent.includes(projectEntry),'instance summary did not shorten the entry path');
     instanceName(101).focus();
     assert(doc(main).activeElement===instanceName(101),'instance name could not receive focus');
     instanceName(101).click();
     await wait(()=>rowDrawer()?.textContent.includes(fixtureService.label),'instance name did not open its registered service details');
-    assert(instanceName(101).getAttribute('aria-expanded')==='true'&&instanceRow(101).classList.contains('row-detail-selected')
+    assert(instanceName(101).getAttribute('aria-expanded')==='true'&&instanceName(101).getAttribute('aria-haspopup')==='dialog'
+      &&instanceName(101).getAttribute('aria-controls')===rowDrawer().id&&instanceRow(101).classList.contains('row-detail-selected')
       &&rowDrawer().textContent.includes(fixtureService.restartHint)
       &&rowDrawer().textContent.includes(fixtureProcesses[0].executable)&&rowDrawer().textContent.includes('verified launch chain')
       &&rowDrawer().textContent.includes(new main.element.contentWindow.Date(fixtureProcesses[0].started/1000).toLocaleString()),'instance detail fields are incomplete');
@@ -936,9 +956,8 @@
     rowDrawerClose().click();
     await afterRowDrawerClose(instanceName(101));
 
-    const nextInstanceAction=instanceAction(102,'详情');
-    nextInstanceAction.click();
-    await wait(()=>rowDrawer()?.textContent.includes(projectEntry)&&rowDrawerTitle().endsWith('PID 102'),'instance action did not switch to the selected row');
+    instanceName(102).click();
+    await wait(()=>rowDrawer()?.textContent.includes(projectEntry)&&rowDrawerTitle().endsWith('PID 102'),'instance name did not switch to the selected row');
     assert(instanceName(101).getAttribute('aria-expanded')==='false'&&instanceRow(102).classList.contains('row-detail-selected'),'instance selection did not follow drawer');
     main.drawerGroup={...fixtureGroup,instances:fixtureGroup.instances.map(instance=>instance.root.pid===102?{...instance,cpu:33.3}:instance)};
     await wait(()=>rowDrawer()?.textContent.includes('33.3%'),'instance drawer did not follow the scheduled sample',750);
@@ -964,7 +983,7 @@
     checks.push('history retention save');
     const rootCheckbox=doc(main).querySelector('input[aria-label="选择实例 PID 103"]');
     const rootReason='root 进程：当前授权仅用于采集，不支持结束。';
-    const rootAction=instanceAction(103,'结束实例');
+    const rootAction=instanceAction(103,'结束');
     assert(rootCheckbox.disabled&&rootAction.disabled&&rootAction.title===rootReason&&instanceRow(103).textContent.includes('受保护'),'root instance must remain protected with an explanation');
     assert(!instanceRow(103).textContent.includes(rootReason),'full protection reason overflowed into the summary');
     instanceName(103).click();
@@ -973,7 +992,7 @@
     escape(rowDrawerClose());
     await afterRowDrawerClose(instanceName(103));
     assert([...doc(main).querySelectorAll('.detail-modal button')].some(button=>button.textContent==='后台服务 (1)'),'matched application service shortcut missing');
-    const allStop=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='全部结束');
+    const allStop=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='终止全部');
     assert(allStop(),'initial bulk label missing');
     const frameWidth=main.element.style.width,frameHeight=main.element.style.height;
     const review=()=>doc(main).querySelector('.terminate-review .ant-modal-container');
@@ -1230,7 +1249,7 @@
     finderDrawer().querySelector('.ant-drawer-close').click();
     await wait(()=>!finderDrawer(),'scoped Finder drawer did not close');
     const detailCounts=()=>doc(main).querySelector('.detail-title').textContent;
-    const openAppButton=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='打开应用');
+    const openAppButton=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='打开');
     main.appExited=true;
     const exitStart=main.messages.length;
     doc(main).dispatchEvent(new main.element.contentWindow.Event('visibilitychange'));
@@ -1249,12 +1268,22 @@
     doc(main).dispatchEvent(new main.element.contentWindow.Event('visibilitychange'));
     await wait(chooseRestart,'restart was missing for running GUI instances');
     chooseRestart().click();
-    const restartInstance=()=>instanceAction(101,'重启');
-    await wait(restartInstance,'restart did not take the user to the eligible instances');
-    assert(!instanceAction(103,'重启')&&!instanceAction(103,'退出'),'protected instance exposed quit or restart');
+    const restartTrigger=()=>instanceAction(101,'更多');
+    await wait(restartTrigger,'restart did not take the user to the eligible instances');
+    assert(!instanceAction(103,'更多')&&instanceAction(103,'结束')?.disabled,'protected instance exposed an enabled action');
     assert(!main.messages.slice(restartStart).some(message=>message.method==='restart_preview'),'choosing an instance list targeted an app');
-    for(const width of [1400,600,380]){
+    const firstInstance=fixtureGroup.instances[0];
+    main.drawerGroup={...fixtureGroup,
+      instances:[{...firstInstance,count:2},...fixtureGroup.instances.slice(1)],
+      processes:[...fixtureProcesses,{...fixtureProcesses[0],pid:105,ppid:101}],
+    };
+    refreshDetail();
+    await wait(()=>instanceAction(101,'查看进程'),'multi-process instance did not expose its process shortcut');
+    const instanceTheme=doc(main).documentElement.dataset.theme;
+    for(const width of [1400,845,601,600,560,380])for(const theme of ['light','dark']){
       main.element.style.width=width+'px';
+      doc(main).documentElement.dataset.theme=theme;
+      mainWindow.dispatchEvent(new Event('flowhub-theme-change'));
       await wait(()=>doc(main).defaultView.innerWidth===width,'instance action viewport did not resize');
       const table=activeTableBody();
       table.scrollLeft=table.scrollWidth;
@@ -1266,7 +1295,8 @@
       assert(Math.max(...rowHeights)-Math.min(...rowHeights)<1,`instance row heights diverged at ${width}: ${rowHeights.join(', ')}`);
       for(const pid of [101,102,103]){
         const buttons=[...instanceRow(pid).querySelectorAll('.instance-row-actions button')];
-        assert(buttons.length===(pid===103?3:5),'instance actions missing at '+width);
+        const expected=pid===101?'查看进程|更多':pid===102?'更多':'结束';
+        assert(buttons.map(button=>button.textContent).join('|')===expected,'wrong instance actions at '+width);
         const top=buttons[0].getBoundingClientRect().top;
         for(const button of buttons){
           const box=button.getBoundingClientRect();
@@ -1277,27 +1307,79 @@
             `instance action wrapped or overflowed at ${width}: ${button.textContent}`);
         }
       }
+      const trigger=restartTrigger();
+      trigger.scrollIntoView({block:'nearest',inline:'nearest'});
+      trigger.focus({preventScroll:true});
+      menuKey('ArrowDown');
+      await wait(()=>instanceMenu(101)?.contains(doc(main).activeElement),'instance menu did not take keyboard focus');
+      const items=[...instanceMenu(101).querySelectorAll('[role=menuitem]')];
+      assert(items.map(item=>item.textContent).join('|')==='退出|重启|结束实例'&&doc(main).activeElement===items[0],'instance menu labels or first focus changed');
+      const popup=instanceMenu(101).getBoundingClientRect();
+      assert(popup.left>=0&&popup.right<=width&&popup.top>=0&&popup.bottom<=mainWindow.innerHeight,`instance menu clipped at ${width}px ${theme}`);
+      const option=items[0].getBoundingClientRect();
+      assert(items[0].contains(doc(main).elementFromPoint(option.x+option.width/2,option.y+option.height/2)),`instance menu is covered at ${width}px ${theme}`);
+      menuKey('ArrowDown');
+      assert(doc(main).activeElement===items[1],'ArrowDown did not reach restart');
+      menuKey('Escape');
+      await wait(()=>!instanceMenu(101)&&doc(main).activeElement===trigger,'instance menu Escape did not restore focus');
+      assert(!detailDismissed(),'instance menu Escape dismissed the parent modal');
     }
-    checks.push('instance action buttons and row heights align at 1400/600/380; narrow table scroll exposes all actions');
+    instanceAction(101,'查看进程').click();
+    await wait(()=>detailTab('processes').getAttribute('aria-selected')==='true'&&processRow(105),'inline process shortcut lost the selected instance');
+    assert(activeTableBody().querySelectorAll('.ant-table-row').length===2,'inline process shortcut included another instance');
+    for(const width of [1400,845,601,600,560,380])for(const theme of ['light','dark']){
+      main.element.style.width=width+'px';
+      doc(main).documentElement.dataset.theme=theme;
+      mainWindow.dispatchEvent(new Event('flowhub-theme-change'));
+      await wait(()=>mainWindow.innerWidth===width,'process action viewport did not resize');
+      const table=activeTableBody();
+      table.scrollLeft=table.scrollWidth;
+      const cell=processRow(105).lastElementChild;
+      const {left,right,width:cellWidth}=cell.getBoundingClientRect();
+      const viewport=table.getBoundingClientRect();
+      assert(cellWidth<=65&&left>=viewport.left-1&&right<=viewport.right+1&&cell.textContent==='结束',
+        `process action is not compact or is clipped at ${width}px ${theme}`);
+    }
+    doc(main).documentElement.dataset.theme=instanceTheme;
+    mainWindow.dispatchEvent(new Event('flowhub-theme-change'));
+    [...managementModal().querySelectorAll('.detail-toolbar button')].find(button=>button.textContent==='选择其他实例').click();
+    delete main.drawerGroup;
+    refreshDetail();
+    await wait(()=>instanceRow(101)&&!instanceAction(101,'查看进程'),'single-process row did not remove its process shortcut');
+    checks.push('compact instance and process actions, exact process shortcut, keyboard focus and menu hit-testing at 1400/845/601/600/560/380px in light/dark');
     const confirmationButton=label=>[...doc(main).querySelectorAll('.ant-modal-footer button')]
       .find(button=>!button.disabled&&button.getClientRects().length>0&&button.textContent.replace(/\s/g,'')===label);
     const stopStart=main.messages.length;
-    instanceAction(102,'详情').click();
+    instanceName(102).click();
     await wait(()=>rowDrawerAction('退出')&&rowDrawerAction('重启'),'eligible instance drawer lost quit or restart');
-    rowDrawerAction('结束实例').click();
+    assert([...rowDrawer().querySelectorAll('.ant-drawer-footer button')].map(button=>button.textContent).join('|')==='打开|查看进程|退出|重启|结束实例',
+      'eligible instance drawer did not keep its full actions');
+    rowDrawerClose().click();
+    await afterRowDrawerClose(instanceName(102));
+    await chooseInstanceAction(102,'结束实例');
     await wait(()=>confirmationButton('确认结束'),'single-instance termination confirmation did not open');
     assert(review().textContent.includes('结束此运行实例？')&&review().querySelectorAll('.confirm-target').length===1
       &&review().querySelector('.confirm-target').textContent.includes('PID 102'),'termination review included another instance');
     const stopRequest=main.messages.slice(stopStart).find(message=>message.method==='terminate_preview');
     assert(stopRequest?.params.instanceId==='instance-102'&&!stopRequest.params.instanceIds,'single-instance termination scope is incorrect');
-    escape(confirmationButton('确认结束'));
-    await wait(()=>rowDrawerAction('结束实例')&&!rowDrawerAction('结束实例').disabled,'Escape did not cancel the review alone');
+    cancelReviewButton().click();
+    const terminationModal=()=>doc(main).querySelector('.terminate-review');
+    await wait(()=>modalClosed(terminationModal())&&allStop()&&!allStop().disabled&&!detailDismissed(),'cancel did not release the instance actions');
     assert(!main.messages.slice(stopStart).some(message=>message.method==='terminate_confirm'),'cancelled termination still executed');
+    instanceName(102).click();
+    await wait(()=>rowDrawerAction('结束实例')&&!rowDrawerAction('结束实例').disabled,'drawer termination action did not recover');
+    rowDrawerAction('结束实例').click();
+    await wait(()=>confirmationButton('确认结束')&&rowDrawerAction('结束实例').disabled,'drawer termination review did not open');
+    const stopConfirmation=confirmationButton('确认结束');
+    stopConfirmation.focus();
+    escape(stopConfirmation);
+    await wait(()=>modalClosed(terminationModal())&&rowDrawerAction('结束实例')&&!rowDrawerAction('结束实例').disabled,'Escape did not cancel the review alone');
+    assert(!main.messages.slice(stopStart).some(message=>message.method==='terminate_confirm'),'Escape cancellation executed termination');
     rowDrawerClose().click();
-    await afterRowDrawerClose(instanceAction(102,'详情'));
+    await afterRowDrawerClose(instanceName(102));
 
     const quitStart=main.messages.length;
-    instanceAction(102,'退出').click();
+    await chooseInstanceAction(102,'退出');
     await wait(()=>confirmationButton('确认退出此实例'),'quit confirmation did not open');
     assert(confirmationButton('确认退出此实例').closest('.ant-modal').textContent.includes('PID 102')
       &&!main.messages.slice(quitStart).some(message=>message.method==='quit_confirm'),'quit requested the wrong instance or ran before confirmation');
@@ -1306,16 +1388,17 @@
     assert(main.messages.slice(quitStart).filter(message=>message.method==='quit_confirm').length===1,'quit was submitted more than once');
     checks.push('single-instance termination review and cancellation; selected-instance quit confirmation');
 
-    restartInstance().click();
+    await chooseInstanceAction(101,'重启');
     await wait(()=>confirmationButton('确认重启此实例'),'restart confirmation did not open');
     assert(!main.messages.slice(restartStart).some(message=>message.method==='restart_confirm'),'restart ran before confirmation');
     await checkReviewLayout(main,confirmationButton('确认重启此实例'));
-    [...confirmationButton('确认重启此实例').closest('.ant-modal-footer').querySelectorAll('button')]
+    const cancelRestartModal=confirmationButton('确认重启此实例').closest('.ant-modal');
+    [...cancelRestartModal.querySelectorAll('.ant-modal-footer button')]
       .find(button=>button.textContent.replace(/\s/g,'')==='取消').click();
-    await wait(()=>{const action=restartInstance();return action&&!action.disabled;},'cancel did not release the restart action');
+    await wait(()=>modalClosed(cancelRestartModal),'restart confirmation did not close after cancel');
     assert(!main.messages.slice(restartStart).some(message=>message.method==='restart_confirm'),'cancelling restart still executed it');
-    restartInstance().click();
-    await wait(()=>restartInstance()?.disabled&&confirmationButton('确认重启此实例'),'restart review did not reopen');
+    await chooseInstanceAction(101,'重启');
+    await wait(()=>confirmationButton('确认重启此实例'),'restart review did not reopen');
     const confirmRestart=confirmationButton('确认重启此实例');
     const restartModal=confirmRestart.closest('.ant-modal'),restartWrap=confirmRestart.closest('.ant-modal-wrap');
     confirmRestart.click();
@@ -1497,7 +1580,7 @@
     const dialogDirectory=contextModal().querySelector('.context-detail-directory');
     dialogDirectory.querySelector('.copy-button').click();
     await wait(()=>copied==='/fixture','related dialog did not copy the conversation directory');
-    const ownerDetailsAction=serviceSection.querySelector('[aria-label="详情 PID 42002"]');
+    const ownerDetailsAction=serviceSection.querySelector('[aria-label="结束 PID 42002"]').closest('tr').querySelector('.name-link');
     ownerDetailsAction.click();
     await wait(()=>rowDrawerTitle()?.endsWith('PID 42002'),'owner details did not open the side drawer');
     const ownerPath=[...rowDrawer().querySelectorAll('.copyable-path')].find(path=>path.querySelector('.path').textContent==='/fixture/codex-cli/codex');
@@ -1560,16 +1643,28 @@
     closeDetailButton().click();
 
     main.restrictedFixture=true;
-    doc(main).dispatchEvent(new main.element.contentWindow.Event('visibilitychange'));
-    const uninstall=()=>[...doc(main).querySelectorAll('button')].find(button=>button.textContent==='停用并卸载');
-    await wait(uninstall,'system monitoring action was missing');
-    uninstall().click();
+    main.privilegedFixture={ok:true,status:'needsUpdate',message:'fixture service needs an update'};
+    refreshDetail();
+    await wait(()=>managementTrigger.classList.contains('monitor-management-attention'),'system monitoring update hint was missing');
+    const inlinePrivilegeNotice=()=>doc(main).querySelector('.privileged-notice')||doc(main).querySelector('main').textContent.includes(main.privilegedFixture?.message??'已授权');
+    assert(!inlinePrivilegeNotice(),'routine update status appeared in an inline notice');
     const systemReview=label=>[...doc(main).querySelectorAll('.privileged-confirmation .ant-modal-confirm-btns button')]
       .find(button=>button.textContent.replace(/\s/g,'')===label);
+    await chooseManagementItem('系统监控服务（待更新） · 授权更新');
+    await wait(()=>systemReview('继续授权'),'system monitoring update review was missing');
+    const updateReview=systemReview('继续授权').closest('.ant-modal');
+    systemReview('取消').click();
+    await wait(()=>modalClosed(updateReview),'system monitoring update review did not close');
+    delete main.privilegedFixture;
+    refreshDetail();
+    await wait(()=>!managementTrigger.classList.contains('monitor-management-attention'),'enabled service kept its update hint');
+    assert(!inlinePrivilegeNotice(),'enabled service appeared in an inline notice');
+    await chooseManagementItem('系统监控服务（已启用） · 停用并卸载');
     await wait(()=>systemReview('卸载'),'system monitoring review was missing');
     await checkReviewLayout(main,systemReview('卸载'));
     systemReview('取消').click();
-    assert(!main.messages.some(message=>message.method==='privileged_disable'),'checking layout executed a privileged operation');
+    assert(!main.messages.some(message=>['privileged_enable','privileged_disable'].includes(message.method)),'checking layout executed a privileged operation');
+    checks.push('system monitoring update and uninstall confirmations open from System Management without routine status banners');
     checks.push('restart, startup, Finder and system monitoring reviews center and keep footer actions visible; long service details scroll');
     checks.push('application detail links to registered Finder extensions even when stopped, scoped to its app');
     const detail=await frame('widget-detail.html',true);
