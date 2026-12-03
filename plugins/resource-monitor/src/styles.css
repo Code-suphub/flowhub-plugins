@@ -144,10 +144,7 @@
   .process-filter-select {width:116px}
   .process-filter-select .fh-select__trigger {min-height:28px}
   .lock-process-order[aria-pressed=true] {border-color:var(--fh-accent);background:var(--fh-surface-soft)}
-  .detail-tabs .codex-contexts,.detail-tabs .codex-contexts>div:has(>.codex-context-search) {
-    display:flex;flex:1;flex-direction:column;min-height:0
-  }
-  .detail-tabs .codex-contexts .codex-conversations {overflow:auto;min-height:0;overscroll-behavior:contain}
+  .detail-tabs .codex-contexts {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
   .detail-list-table,.detail-list-table .ant-spin,.detail-list-table .ant-spin-nested-loading,.detail-list-table .ant-spin-container,
   .detail-list-table .ant-table,.detail-list-table .ant-table-container {
     display:flex;flex:1;flex-direction:column;min-height:0;min-width:0
@@ -170,7 +167,8 @@
   .process-inline-detail .ant-descriptions-item-label {width:96px;white-space:normal}
   .process-inline-detail .ant-descriptions-item-content {min-width:0;overflow-wrap:anywhere}
   @media(max-width:760px) {
-    .detail-tabs>.ant-tabs-nav>.ant-tabs-extra-content {flex:1 1 100%;width:100%}
+    .detail-tabs>.ant-tabs-nav>.ant-tabs-extra-content {display:contents}
+    .detail-tabs>.ant-tabs-nav>.ant-tabs-extra-content>* {flex:1 1 100%;width:100%}
     .process-filters .search-input {width:auto;max-width:none}
   }
   @media(max-width:680px) {
@@ -196,7 +194,12 @@
   }
   .exited {opacity:.55}
   .path {overflow-wrap:anywhere;white-space:pre-wrap;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12px}
-  .confirm-targets {max-height:300px;overflow-y:auto}
+  .confirm-targets {min-height:4rem;max-height:300px;overflow-y:auto}
+  .privileged-confirmation .ant-modal-body,.privileged-confirmation .ant-modal-confirm-body-wrapper {
+    display:flex;flex-direction:column;min-height:0
+  }
+  .privileged-confirmation .ant-modal-confirm-body {min-height:0;overflow-y:auto}
+  .privileged-confirmation .ant-modal-confirm-btns {flex:none}
   .resource-drawer-header {padding:12px 16px}
   /* 抽屉仅动画位移动效，避免视口宽度变化时宽度滞后过渡。 */
   .resource-drawer-wrapper {transition-property:transform}

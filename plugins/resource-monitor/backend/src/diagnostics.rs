@@ -337,6 +337,8 @@ pub fn method(name: &str) -> &str {
         | "terminate_confirm"
         | "quit_preview"
         | "quit_confirm"
+        | "restart_preview"
+        | "restart_confirm"
         | "contexts"
         | "arc_tasks"
         | "focus_app"

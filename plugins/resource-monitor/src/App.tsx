@@ -15,6 +15,7 @@ import {BackgroundServices,restartLabel,sameServiceProcess,useBackgroundServices
 import {ResourceHistory} from './ResourceHistory';
 import {CodexContexts} from './CodexContexts';
 import {RequestDetails} from './RequestDetails';
+import {confirmationLayout} from './confirmationLayout';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
 import type {ContextRow,ProcessFilter,ProcessSort} from './model';
@@ -107,7 +108,8 @@ export function App({api,context}:{api:Api;context:Context}) {
   const [contextDetail,setContextDetail]=useState<string>();
   const [linksBusy,setLinksBusy]=useState(false);const contextGeneration=useRef(0);
   const [plan,setPlan]=useState<Plan>();const [force,setForce]=useState(false);
-  const [quitPlan,setQuitPlan]=useState<QuitPlan>();const [applicationState,setApplicationState]=useState<ApplicationState>();
+  const [quitPlan,setQuitPlan]=useState<QuitPlan&{restart:boolean}>();const [applicationState,setApplicationState]=useState<ApplicationState>();
+  const multipleGuiInstances=(applicationState?.quitInstances?.length??0)>1;
   const [expires,setExpires]=useState(0);const [remaining,setRemaining]=useState(0);
   const [busy,setBusy]=useState(false);const [refreshing,setRefreshing]=useState(false);
   const [privilegedWarning,setPrivilegedWarning]=useState<DisplayError>('');const privilegedReading=useRef(false);
@@ -216,6 +218,8 @@ export function App({api,context}:{api:Api;context:Context}) {
   }
   function confirmPrivileged(action:'enable'|'disable'){
     Modal.confirm({
+      ...confirmationLayout,
+      className:'privileged-confirmation',
       zIndex:2000,
       title:action==='enable'?'授权系统监控服务？':'卸载系统监控服务？',
       content:action==='enable'?'安装或更新需管理员授权。服务随系统启动，可读取系统进程资源、结束选定的第三方 root 进程，以及管理后台服务和受支持的自启动项。':'卸载需要管理员授权。之后仅采集当前用户可读取的数据。如需恢复已暂停的服务，请先在「后台服务」中恢复。',
@@ -251,11 +255,14 @@ export function App({api,context}:{api:Api;context:Context}) {
   },[api]);
   useEffect(()=>{if(!plan&&!quitPlan)return;const update=()=>setRemaining(Math.max(0,Math.ceil((expires-Date.now())/1000)));update();const timer=setInterval(update,500);return()=>clearInterval(timer);},[plan,quitPlan,expires]);
 
-  async function prepareQuit(instanceId?:string){
+  async function prepareQuit(instanceId?:string,restart=false){
     if(!detail||api.preview||operation.current||plan||quitPlan)return;
-    if(!instanceId&&(applicationState?.quitInstances?.length??0)>1){setTab('instances');return;}
+    if(!instanceId&&multipleGuiInstances){setTab('instances');return;}
     operation.current=true;setBusy(true);setError('');setNotice('');
-    try{const next=await api.invoke<QuitPlan>('quit_preview',{groupId:detail.id,...(instanceId?{instanceId}:{})});if(alive.current){setQuitPlan(next);setExpires(Date.now()+next.expiresIn*1000);}}
+    try{
+      const next=await api.invoke<QuitPlan>(restart?'restart_preview':'quit_preview',{groupId:detail.id,...(instanceId?{instanceId}:{})});
+      if(alive.current){setQuitPlan({...next,restart});setExpires(Date.now()+next.expiresIn*1000);}
+    }
     catch(reason){if(alive.current)setError(displayError(reason));}
     finally{operation.current=false;if(alive.current)setBusy(false);}
   }
@@ -263,12 +270,18 @@ export function App({api,context}:{api:Api;context:Context}) {
     if(!quitPlan||remaining<=0||api.preview||operation.current)return;
     operation.current=true;setBusy(true);setError('');
     try{
-      const result=await api.invoke<{requested:boolean;results:Array<{pid:number;requested:boolean}>;snapshot:Snapshot;refreshError?:string|null}>('quit_confirm',{token:quitPlan.token,confirmed:true});
+      const result=await api.invoke<{requested:boolean;results:Array<{pid:number;requested:boolean}>;snapshot:Snapshot;refreshError?:string|null;reopened?:boolean;restartError?:string|null}>(
+        quitPlan.restart?'restart_confirm':'quit_confirm',{token:quitPlan.token,confirmed:true});
       if(alive.current){
         acceptFull(result.snapshot);setQuitPlan(undefined);
-        if(result.requested)setNotice('已发送正常退出请求。请在应用中处理可能出现的保存提示；后台服务可能继续运行。');
+        if(result.reopened){
+          setSelectedInstance(undefined);setCheckedInstances([]);
+          setNotice('原实例已退出，正在重新打开应用。');
+        }else if(!quitPlan.restart&&result.requested){
+          setNotice('已发送正常退出请求。请在应用中处理可能出现的保存提示；后台服务可能继续运行。');
+        }
         const rejected=result.results.filter(item=>!item.requested);
-        setError([rejected.length?`以下实例未接受退出请求（PID ${rejected.map(item=>item.pid).join('、')}），请从应用菜单退出或处理保存提示。`:'',result.refreshError].filter(Boolean).join(' '));
+        setError([rejected.length?`以下实例未接受退出请求（PID ${rejected.map(item=>item.pid).join('、')}），请从应用菜单退出或处理保存提示。`:'',result.restartError,result.refreshError].filter(Boolean).join(' '));
       }
     }catch(reason){if(alive.current){setQuitPlan(undefined);setError(displayError(reason));}}
     finally{operation.current=false;if(alive.current)setBusy(false);}
@@ -308,7 +321,10 @@ export function App({api,context}:{api:Api;context:Context}) {
   async function openApp(group:Group,token?:string){
     if(api.preview||linksBusy||busy||plan)return;
     const generation=++contextGeneration.current;setLinksBusy(true);setContextError('');
-    try{await api.invoke(token?'open_context':'focus_app',{groupId:group.id,...(token?{token}:{})});}
+    try{
+      await api.invoke(token?'open_context':'focus_app',{groupId:group.id,...(token?{token}:{})});
+      if(!token&&alive.current&&generation===contextGeneration.current)await Promise.all([refresh(),readDetail()]);
+    }
     catch(e){if(alive.current&&generation===contextGeneration.current)setContextError(displayError(e));}
     finally{if(alive.current&&generation===contextGeneration.current)setLinksBusy(false);}
   }
@@ -392,9 +408,20 @@ export function App({api,context}:{api:Api;context:Context}) {
     {title:'进程',dataIndex:'count',width:60,align:'right'},
     {title:'内存足迹',key:'footprint',width:100,align:'right',render:(_,instance)=>bytes(instance.footprint)},
     {title:'CPU',key:'cpu',width:65,align:'right',render:(_,instance)=>cpu(instance.cpu)},
-    {title:'操作',key:'actions',width:190,render:(_,instance)=>{const reason=detail?instanceStopReason(detail,instance):'';return <div><div className="flex flex-wrap gap-1"><Button size="sm" className="compact-button" onClick={()=>{setSelectedInstance(instance.id);setCheckedInstances([]);setTab('processes');}}>查看进程</Button>{applicationState?.quitInstances?.includes(instance.id)?<Button size="sm" className="compact-button" disabled={api.preview||busy||!!plan||!!quitPlan} onClick={()=>void prepareQuit(instance.id)}>退出</Button>:null}<Button size="sm" className="compact-button" disabled={api.preview||busy||!!plan||!!quitPlan||!instance.canTerminate} title={reason||undefined} onClick={()=>detail&&void prepare(detail,instance.id)}>结束实例</Button></div>{reason?<p className="muted text-xs mt-1">{reason}</p>:null}</div>;}}
+    {title:'操作',key:'actions',width:230,render:(_,instance)=>{
+      const reason=detail?instanceStopReason(detail,instance):'';
+      return <div><div className="flex flex-wrap gap-1">
+        <Button size="sm" className="compact-button" onClick={()=>{setSelectedInstance(instance.id);setCheckedInstances([]);setTab('processes');}}>查看进程</Button>
+        {applicationState?.quitInstances?.includes(instance.id)?<>
+          <Button size="sm" className="compact-button" disabled={operationsDisabled} onClick={()=>void prepareQuit(instance.id)}>退出</Button>
+          <Button size="sm" className="compact-button" disabled={operationsDisabled} onClick={()=>void prepareQuit(instance.id,true)}>重启</Button>
+        </>:null}
+        <Button size="sm" className="compact-button" disabled={operationsDisabled||!instance.canTerminate} title={reason||undefined} onClick={()=>detail&&void prepare(detail,instance.id)}>结束实例</Button>
+      </div>{reason?<p className="muted text-xs mt-1">{reason}</p>:null}</div>;
+    }}
   ];
   const operationsDisabled=api.preview||busy||!!plan||!!quitPlan;
+  const quitVerb=quitPlan?.restart?'重启':'退出';
   const processStopDisabled=(process:Process)=>operationsDisabled||process.protected||process.exited||process.moved;
 
   // 从当前表格记录读取来源与操作目标，采样刷新后展开行同步更新。
@@ -684,6 +711,8 @@ export function App({api,context}:{api:Api;context:Context}) {
               onClick={()=>void openApp(detail)}>打开应用</Button>:null}
             {controls.canQuit?<Button size="sm" className="compact-button" disabled={operationsDisabled}
               onClick={()=>void prepareQuit(selectedInstance)}>{controls.quitLabel}</Button>:null}
+            {controls.canQuit&&instanceCount>0?<Button size="sm" className="compact-button" disabled={operationsDisabled}
+              onClick={()=>void prepareQuit(selectedInstance,true)}>{!selectedInstance&&multipleGuiInstances?'选择重启':'重启'}</Button>:null}
             <Button size="sm" variant="danger" className="compact-button" disabled={operationsDisabled||!controls.canStop}
               title={controls.stopHint||undefined} onClick={()=>void prepare(detail,undefined,controls.stopIds)}>{controls.stopLabel}</Button>
           </div>
@@ -733,17 +762,22 @@ export function App({api,context}:{api:Api;context:Context}) {
       {rowDetail?<><div className="flex flex-wrap items-center gap-2 mb-3"><Tag>{rowDetail.source}</Tag><span className="numeric">足迹 {bytes(rowDetail.footprint)} · RSS {bytes(rowDetail.memory)} · CPU {cpu(rowDetail.cpu)}</span></div>{rowDetail.shared||rowDetail.ambiguous?<Alert type="warning" showIcon title={rowDetail.shared?'同一进程承载多个标签，结束可能影响它们；各标签显示的进程占用不能相加。':'存在同名标签，无法确定唯一跳转目标。此处只展示任务管理器报告的进程。'} className="mb-3"/>:null}<p className="muted text-xs mb-3">{contexts?.kind==='codex'?'仅统计携带此对话 ID 的工作进程，未包含共享界面、GPU 与服务。':'按任务管理器 PID 关联；没有把整个应用占用分摊给标签。'} 新进程需重新读取关联。</p><Table<Process> size="small" dataSource={rowDetail.liveProcesses} {...processTableOptions(true)} scroll={{x:680}} pagination={{pageSize:8,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} locale={{emptyText:rowDetail.expired?'映射已过期，请重新读取':'没有仍在运行的关联进程'}}/>{error?<Alert type="error" title={errorText(error)} description={error instanceof RequestError?<RequestDetails error={error}/>:undefined} className="mt-3"/>:null}{actionNotice?<Alert type="success" title={actionNotice} className="mt-3"/>:null}</>:null}
     </Modal>
 
-    <Modal title={quitPlan?`退出 ${applicationIdentity({name:quitPlan.name,appPath:quitPlan.appPath},applications).name}${quitPlan.root?` · PID ${quitPlan.root.pid}`:''}？`:'退出此实例？'} open={!!quitPlan} onCancel={()=>{if(!busy)setQuitPlan(undefined);}} onOk={()=>void executeQuit()} okText={remaining>0?'确认退出此实例':'确认已过期'} cancelText="取消" confirmLoading={busy} okButtonProps={{danger:true,disabled:api.preview||remaining<=0}} cancelButtonProps={{disabled:busy}} closable={!busy} mask={{closable:!busy}} keyboard={!busy} zIndex={1300}>
+    <Modal {...confirmationLayout} title={quitPlan?`${quitVerb} ${applicationIdentity({name:quitPlan.name,appPath:quitPlan.appPath},applications).name}${quitPlan.root?` · PID ${quitPlan.root.pid}`:''}？`:`${quitVerb}此实例？`} open={!!quitPlan} onCancel={()=>{if(!busy)setQuitPlan(undefined);}} onOk={()=>void executeQuit()} okText={busy&&quitPlan?.restart?'等待应用退出…':remaining>0?`确认${quitVerb}此实例`:'确认已过期'} cancelText="取消" confirmLoading={busy} okButtonProps={{danger:true,disabled:api.preview||remaining<=0}} cancelButtonProps={{disabled:busy}} closable={!busy} mask={{closable:!busy}} keyboard={!busy} zIndex={1300}>
       <p className="mb-3">应用可能提示保存内容，也可能关闭其管理的连接或任务。</p>
+      {quitPlan?.restart?<p className="mb-3">所选实例正常退出后会重新打开应用，后台服务可能继续运行。</p>:null}
       <p className="muted text-xs">主进程 {quitPlan?.targets.map(target=>`PID ${target.pid}`).join('、')} · 剩余 {remaining} 秒</p>
     </Modal>
 
-    <Modal title={plan?.scope?.kind==='instances'?`结束这 ${plan.scope.instances?.length} 个运行实例？`:plan?.scope?.kind==='instance'?(force?'强制结束此运行实例？':'结束此运行实例？'):(force?'强制结束此进程？':'结束此进程？')} open={!!plan} onCancel={()=>{if(!busy)setPlan(undefined);}} onOk={()=>void execute()} okText={remaining>0?force?'确认强制结束':'确认结束':'确认已过期'} cancelText="取消" confirmLoading={busy} okButtonProps={{danger:true,disabled:api.preview||remaining<=0}} cancelButtonProps={{disabled:busy}} closable={!busy} mask={{closable:!busy}} keyboard={!busy} zIndex={1300}>
-      {plan?.scope?.kind==='instance'?<p className="mb-3"><strong>{plan.scope.name} · 根进程 PID {plan.scope.root?.pid}</strong></p>:plan?.scope?.kind==='instances'?<p className="mb-3"><strong>{plan.scope.name} · {plan.scope.instances?.length} 个运行实例</strong><br/>根进程 {plan.scope.instances?.map(i=>`PID ${i.root.pid}`).join('、')}</p>:null}
-      <Alert type="warning" showIcon title={force?'立即终止进程，未保存内容可能丢失。':'结束下列进程可能关闭关联页面、连接或任务。'} className="mb-3"/>
-      <label className="flex items-center gap-2 mb-3"><Switch aria-label="强制结束" checked={force} onChange={setForce} disabled={busy}/>强制结束<span className="muted text-xs">无响应时使用</span></label>
-      <p className="muted text-xs mb-3">{plan?.targets.length??0} 个进程 · 剩余 {remaining} 秒</p>
-      <div className="confirm-targets">{plan?.targets.map(p=><div key={`${p.pid}:${p.started}`} className="confirm-target"><strong>{processName(p)}</strong><span className="muted text-xs">PID {p.pid} · 足迹 {bytes(p.footprint)} · RSS {bytes(p.memory)}</span><span className="path muted text-xs">{p.executable}</span></div>)}</div>
+    <Modal {...confirmationLayout} title={plan?.scope?.kind==='instances'?`结束这 ${plan.scope.instances?.length} 个运行实例？`:plan?.scope?.kind==='instance'?(force?'强制结束此运行实例？':'结束此运行实例？'):(force?'强制结束此进程？':'结束此进程？')}
+      open={!!plan} className="terminate-review"
+      onCancel={()=>{if(!busy)setPlan(undefined);}} onOk={()=>void execute()} okText={remaining>0?force?'确认强制结束':'确认结束':'确认已过期'} cancelText="取消" confirmLoading={busy} okButtonProps={{danger:true,disabled:api.preview||remaining<=0}} cancelButtonProps={{disabled:busy}} closable={!busy} mask={{closable:!busy}} keyboard={!busy} zIndex={1300}>
+      <div className="shrink-0">
+        {plan?.scope?.kind==='instance'?<p className="mb-3"><strong>{plan.scope.name} · 根进程 PID {plan.scope.root?.pid}</strong></p>:plan?.scope?.kind==='instances'?<p className="mb-3"><strong>{plan.scope.name} · {plan.scope.instances?.length} 个运行实例</strong><br/>根进程 {plan.scope.instances?.map(i=>`PID ${i.root.pid}`).join('、')}</p>:null}
+        <Alert type="warning" showIcon title={force?'立即终止进程，未保存内容可能丢失。':'结束下列进程可能关闭关联页面、连接或任务。'} className="mb-3"/>
+        <label className="flex items-center gap-2 mb-3"><Switch aria-label="强制结束" checked={force} onChange={setForce} disabled={busy}/>强制结束<span className="muted text-xs">无响应时使用</span></label>
+        <p className="muted text-xs mb-3">{plan?.targets.length??0} 个进程 · 剩余 {remaining} 秒</p>
+      </div>
+      <div className="confirm-targets" role="region" aria-label="将结束的进程" tabIndex={0}>{plan?.targets.map(p=><div key={`${p.pid}:${p.started}`} className="confirm-target"><strong>{processName(p)}</strong><span className="muted text-xs">PID {p.pid} · 足迹 {bytes(p.footprint)} · RSS {bytes(p.memory)}</span><span className="path muted text-xs">{p.executable}</span></div>)}</div>
     </Modal>
     {servicesOpen?<BackgroundServices api={api} data={background.data} error={background.error} scope={servicesScope} onClose={()=>setServicesOpen(false)} onRefresh={background.refresh} withOperation={background.withOperation} onChanged={()=>void refresh(true)} onAuthorize={()=>{setServicesOpen(false);confirmPrivileged('enable');}}/>:null}
     {startupScope?<StartupSettings api={api} scope={startupScope==='all'?undefined:startupScope}

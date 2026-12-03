@@ -28,7 +28,7 @@ use model::{Identity, Process};
 use cache::{Cache, Snapshot};
 use serde_json::{json, Value};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet, VecDeque},
     sync::Arc,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -52,6 +52,7 @@ struct Plan {
 struct Monitor {
     snapshot: Arc<Snapshot>,
     cache: Cache,
+    exited_apps: VecDeque<(String, String)>,
     previous: HashMap<i32, (Identity, u64)>,
     sampled: Option<Instant>,
     system: system_metrics::Sampler,
@@ -67,6 +68,7 @@ impl Monitor {
         Self {
             snapshot: cache.get(),
             cache,
+            exited_apps: VecDeque::new(),
             previous: HashMap::new(),
             sampled: None,
             system: system_metrics::Sampler::default(),
@@ -84,6 +86,18 @@ impl Monitor {
         diagnostics::sample_started();
         self.cache.begin();
         let result = collect(self);
+        if let Ok(next) = &result {
+            let live: HashSet<_> = next.groups.iter().map(|group| group.id.as_str()).collect();
+            self.exited_apps.retain(|(id, _)| !live.contains(id.as_str()));
+            for group in self.snapshot.groups.iter().filter(|group| !live.contains(group.id.as_str())) {
+                if let Some(path) = surfaces::application_path(group) {
+                    self.exited_apps.push_back((group.id.clone(), path.to_owned()));
+                }
+            }
+            const EXITED_APP_LIMIT: usize = 256;
+            let excess = self.exited_apps.len().saturating_sub(EXITED_APP_LIMIT);
+            self.exited_apps.drain(..excess);
+        }
         let error = result.as_ref().err().cloned();
         self.snapshot = self.cache.finish(result);
         self.cache.history.observe(&self.snapshot);
@@ -303,8 +317,8 @@ impl Monitor {
             }
             "terminate_preview" => self.preview(params),
             "terminate_confirm" => self.execute(params),
-            "application_state" | "quit_preview" => {
-                if method=="quit_preview" {self.refresh()?;}
+            "application_state" | "quit_preview" | "restart_preview" => {
+                if method!="application_state" {self.refresh()?;}
                 let id=params["groupId"].as_str().ok_or("应用标识无效")?;
                 let group=self.snapshot.groups.iter().find(|group|group.id==id);
                 if method=="application_state" {Ok(group.map(|group| {
@@ -312,17 +326,30 @@ impl Monitor {
                     state["contextKind"]=json!(surfaces::context_kind(group));
                     state
                 }).unwrap_or_else(||json!({"canQuit":false,"contextKind":null,"message":"应用已退出。"})))}
-                else{self.quitter.preview(group.ok_or("应用已退出，请刷新")?,params["instanceId"].as_str())}
+                else{self.quitter.preview(group.ok_or("应用已退出，请刷新")?,params["instanceId"].as_str(),method=="restart_preview")}
             }
-            "quit_confirm" => {
-                self.quitter.validate(params)?;
+            "quit_confirm" | "restart_confirm" => {
+                let restart=method=="restart_confirm";
+                self.quitter.validate(params,restart)?;
                 self.refresh()?;
-                let mut result=self.quitter.execute(params,&self.snapshot.groups)?;
+                let mut result=self.quitter.execute(params,&self.snapshot.groups,restart)?;
                 let refresh_error=self.refresh().err();
                 result["snapshot"]=self.snapshot.full();result["refreshError"]=json!(refresh_error);
                 Ok(result)
             }
-            "contexts" | "arc_tasks" | "focus_app" | "open_context" => {
+            "focus_app" => {
+                let id = params["groupId"].as_str().ok_or("应用标识无效")?;
+                let path = self.snapshot.groups.iter().find(|group| group.id == id)
+                    .and_then(surfaces::application_path)
+                    .or_else(|| self.exited_apps.iter().find(|(group_id, _)| group_id == id)
+                        .map(|(_, path)| path.as_str()))
+                    .ok_or("未找到这个应用的安装路径，请从启动器打开")?;
+                let result = surfaces::focus_app(path)?;
+                // Publish a fresh sample for the UI before regular polling resumes.
+                let _ = self.refresh();
+                Ok(result)
+            }
+            "contexts" | "arc_tasks" | "open_context" => {
                 self.refresh()?;
                 let id = params["groupId"].as_str().ok_or("应用标识无效")?;
                 let group = self
@@ -338,7 +365,6 @@ impl Monitor {
                         &self.snapshot.groups,
                         params["open"] == true,
                     ),
-                    "focus_app" => surfaces::focus_app(group),
                     _ => self
                         .links
                         .open(group, params["token"].as_str().ok_or("跳转标识无效")?),
@@ -375,6 +401,8 @@ impl Monitor {
                         "application_state",
                         "quit_preview",
                         "quit_confirm",
+                        "restart_preview",
+                        "restart_confirm",
                         "contexts",
                         "arc_tasks",
                         "accessibility_settings",

@@ -97,6 +97,10 @@ fn app_path(group: &Group) -> Result<&str, String> {
     Ok(path)
 }
 
+pub fn application_path(group: &Group) -> Option<&str> {
+    group.app_path.as_deref().filter(|_| group.origin.is_none())
+}
+
 /// Capability discovery only: never reads titles, databases or Apple Events.
 pub fn context_kind(group: &Group) -> Option<&'static str> {
     if group.origin.is_some() { return None; }
@@ -107,10 +111,19 @@ pub fn context_kind(group: &Group) -> Option<&'static str> {
     else { None }
 }
 
-pub fn focus_app(group: &Group) -> Result<Value, String> {
-    let path = app_path(group)?;
-    run("/usr/bin/open", &["-a", path])?;
+pub fn focus_app(path: &str) -> Result<Value, String> {
+    open_application(path, false)?;
     Ok(json!({"ok":true,"scope":"application"}))
+}
+
+pub fn open_application(path: &str, new_instance: bool) -> Result<(), String> {
+    let bundle = Path::new(path);
+    if !bundle.is_absolute() || !path.ends_with(".app") || !bundle.is_dir() {
+        return Err("应用包已移动或已移除，请从启动器打开".into());
+    }
+    let args: &[&str] = if new_instance { &["-n", "-a", path] } else { &["-a", path] };
+    run("/usr/bin/open", args)?;
+    Ok(())
 }
 
 #[derive(Clone, Deserialize)]

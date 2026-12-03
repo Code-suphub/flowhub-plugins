@@ -6,6 +6,7 @@ import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
 import type {Api,BackgroundService,ServicePlan,ServiceSnapshot} from './types';
 import {ResourceDrawer} from './ResourceDrawer';
+import {confirmationLayout} from './confirmationLayout';
 import {filterServices,serviceInScope,serviceStatus,type ServiceFilter} from './service-model';
 
 const serviceFilters=[
@@ -92,7 +93,7 @@ export function BackgroundServices({api,data,error,scope,onClose,onRefresh,onCha
       </article>;})}</div>
       {!rows.length?<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={data?(scoped.length?'没有符合筛选条件的后台服务':'当前范围没有可管理的后台服务'):error?'服务列表暂不可读取':'正在读取后台服务…'}/>:null}
     </div>
-    <Modal title={plan?.action==='stop'?'停止这个后台服务？':'恢复这个后台服务？'} open={!!plan} zIndex={1600} confirmLoading={busy} closable={!busy} mask={{closable:!busy}} keyboard={!busy} onCancel={()=>{if(!busy)setPlan(undefined);}} onOk={()=>void execute()} okText={remaining<=0?'确认已过期':plan?.action==='stop'?'确认停止服务':'确认恢复启动'} cancelText="取消" okButtonProps={{danger:plan?.action==='stop',disabled:api.preview||remaining<=0}} cancelButtonProps={{disabled:busy}}>
+    <Modal {...confirmationLayout} title={plan?.action==='stop'?'停止这个后台服务？':'恢复这个后台服务？'} open={!!plan} zIndex={1600} confirmLoading={busy} closable={!busy} mask={{closable:!busy}} keyboard={!busy} onCancel={()=>{if(!busy)setPlan(undefined);}} onOk={()=>void execute()} okText={remaining<=0?'确认已过期':plan?.action==='stop'?'确认停止服务':'确认恢复启动'} cancelText="取消" okButtonProps={{danger:plan?.action==='stop',disabled:api.preview||remaining<=0}} cancelButtonProps={{disabled:busy}}>
       <Alert type="warning" showIcon title={plan?.action==='stop'?'暂停服务并请求进程退出，可能中断连接或任务。':'按原配置恢复服务，可能立即启动相关进程。'} className="mb-3"/>
       {plan?.action==='stop'?<p className="muted text-xs mb-3">{plan.service.domain==='system'?'本次开机内暂停，影响所有用户。自启动设置保留。':'暂停仅限当前会话，自启动设置保留。'}</p>:null}
       {plan?<Descriptions column={1} size="small" items={[{key:'label',label:'服务',children:plan.service.label},{key:'domain',label:'范围',children:plan.service.domain},{key:'pid',label:'当前 PID',children:plan.service.identity?.pid??'未运行'},{key:'program',label:'程序',children:<span className="path">{plan.service.program}</span>},{key:'path',label:'配置文件',children:<span className="path">{plan.service.plistPath}</span>}]}/>:null}

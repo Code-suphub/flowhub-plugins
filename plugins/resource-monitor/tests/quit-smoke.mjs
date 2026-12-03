@@ -1,6 +1,6 @@
 // The only app quit by this test is its own disposable AppKit fixture.
 import {spawn,execFileSync} from 'node:child_process';
-import {mkdtempSync,mkdirSync,writeFileSync,copyFileSync,renameSync,realpathSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,writeFileSync,copyFileSync,renameSync,realpathSync,readFileSync,readdirSync,rmSync} from 'node:fs';
 import {createInterface} from 'node:readline';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
@@ -22,6 +22,7 @@ let app = NSApplication.shared
 app.setActivationPolicy(CommandLine.arguments.contains("--background") ? .prohibited : .regular)
 class Delegate: NSObject, NSApplicationDelegate {
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    if FileManager.default.fileExists(atPath: "${root}/cancel-quit") { return .terminateCancel }
     try? "normal quit".write(toFile: "${root}/quit-received-\\(ProcessInfo.processInfo.processIdentifier)", atomically: true, encoding: .utf8)
     return .terminateNow
   }
@@ -148,10 +149,67 @@ app.run()
   for(let attempt=0;attempt<30;attempt++){await read();if(!group.processes.some(p=>p.pid===backgroundPid))break;await new Promise(resolve=>setTimeout(resolve,100));}
   assert.ok(group.processes.some(p=>p.pid===helper.pid));
   assert.equal(state.canQuit,false);assert.match(state.message,/只剩后台或辅助/);
-  console.log('PASS: signing-clone attribution, explicit GUI instance selection, isolated normal quit, changed-root rejection, confirmation/token checks and preserved headless/background processes and source-only external jobs');
+  const groupId=group.id;
+  const helperExited=once(helper,'exit');
+  helper.kill('SIGTERM');
+  await helperExited;
+  await read();
+  assert.equal(group,undefined,'fixture group must be absent from the latest sample');
+  await assert.rejects(rpc('focus_app',{groupId:'unknown',appPath}),/未找到/);
+  assert.equal((await rpc('focus_app',{groupId})).ok,true,'a stopped app can be opened by its observed group ID');
+  for(let attempt=0;attempt<30;attempt++){
+    await read();
+    if(state?.canQuit&&group?.processes.some(p=>p.executable===executable))break;
+    await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  assert.equal(group?.id,groupId,'the reopened app must reappear in the original group');
+  assert.ok(state?.canQuit,'the reopened app must finish launching before preparing a restart');
+  const running=group.processes.find(p=>p.executable===executable);
+  assert.ok(running);
+  const singleRestart=await rpc('restart_preview',{groupId});
+  await assert.rejects(rpc('quit_confirm',{token:singleRestart.token,confirmed:true}),/失效/);
+  writeFileSync(root+'/cancel-quit','1');
+  const cancelled=await rpc('restart_confirm',{token:singleRestart.token,confirmed:true});
+  assert.equal(cancelled.reopened,false);
+  assert.match(cancelled.restartError,/原实例仍在运行/);
+  assert.deepEqual(cancelled.snapshot.groups.find(g=>g.id===groupId).processes.map(p=>p.pid),[running.pid]);
+  rmSync(root+'/cancel-quit');
+
+  launch();
+  for(let attempt=0;attempt<30;attempt++){
+    await read();if(state?.quitInstances.length===2)break;
+    await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  assert.equal(state.quitInstances.length,2);
+  const otherPid=group.processes.find(p=>p.executable===executable&&p.pid!==running.pid).pid;
+  const restartTarget=group.instances.find(instance=>instance.root.pid===running.pid);
+  await assert.rejects(rpc('restart_preview',{groupId}),/多个.*实例/);
+  const restart=await rpc('restart_preview',{groupId,instanceId:restartTarget.id});
+  assert.deepEqual(restart.targets.map(target=>target.pid),[running.pid]);
+  await assert.rejects(rpc('restart_confirm',{token:restart.token}),/确认/);
+  const restarted=await rpc('restart_confirm',{token:restart.token,confirmed:true});
+  assert.equal(restarted.reopened,true,JSON.stringify(restarted.restartError));
+  await assert.rejects(rpc('restart_confirm',{token:restart.token,confirmed:true}),/失效/);
+  let guiPids;
+  for(let attempt=0;attempt<30;attempt++){
+    await read();
+    guiPids=group.processes.filter(p=>p.executable===executable).map(p=>p.pid);
+    if(guiPids.length===2&&!guiPids.includes(running.pid))break;
+    await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  assert.equal(guiPids.length,2);
+  assert.ok(guiPids.includes(otherPid),'the other instance must remain running');
+  assert.ok(!guiPids.includes(running.pid),'the original instance must be replaced by a new PID');
+  console.log('PASS: guarded normal quit, background and source-only processes preserved, reopening a stopped app, cancelled quit never reopens, and selected-instance restart preserves the other instance');
 }finally{
   backend?.stdin.end();for(const item of pending.values())clearTimeout(item.timer);
   for(const child of [...apps,helper])if(child&&child.exitCode===null&&child.signalCode===null)child.kill('SIGTERM');
+  for(const entry of readdirSync(root)){
+    const job=/^job-(?:second-)?(\d+)$/.exec(entry);
+    if(!job)continue;
+    fixturePids.add(Number(job[1]));
+    externalPids.add(Number(readFileSync(root+'/'+entry,'utf8')));
+  }
   for(const pid of fixturePids){try{const path=execFileSync('/bin/ps',['-p',String(pid),'-o','comm='],{encoding:'utf8'}).trim();if(path.startsWith(root)&&path.endsWith('/Fixture'))process.kill(pid,'SIGTERM');}catch{}}
   for(const pid of externalPids){try{if(execFileSync('/bin/ps',['-p',String(pid),'-o','comm='],{encoding:'utf8'}).trim()===independent)process.kill(pid,'SIGTERM');}catch{}}
   rmSync(root,{recursive:true,force:true});

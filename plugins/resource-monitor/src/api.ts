@@ -27,7 +27,7 @@ export function createApi(host:Window):Api {
   }
   function timedOut(id:string,item:Request){
     pending.delete(id);expired.set(id,{method:item.method,traceId:item.traceId,started:item.started,hidden:item.hidden});if(expired.size>32)expired.delete(expired.keys().next().value!);
-    const action=['terminate_confirm','quit_confirm','service_confirm','startup_set','startup_stop','finder_extension_set','script_observer_config','privileged_enable','privileged_disable','resource_history_settings'].includes(item.method);
+    const action=['terminate_confirm','quit_confirm','restart_confirm','service_confirm','startup_set','startup_stop','finder_extension_set','script_observer_config','privileged_enable','privileged_disable','resource_history_settings'].includes(item.method);
     const message=action?'请求等待超时，操作结果尚未确认。请刷新核实状态，再决定是否重试。':`${requestLabel(item.method)}超时，请稍后刷新。`;
     failed.add(item.method);diagnose('timeout',item);item.reject(requestError(message,item,'timeout'));
   }
@@ -90,7 +90,7 @@ export function createApi(host:Window):Api {
         return Promise.reject(new Error('浏览器预览不执行清理操作'));
       }
       return new Promise<T>((resolve,reject)=>{
-        const timeout=method==='privileged_enable'||method==='privileged_disable'?300000:20000;
+        const timeout=method==='privileged_enable'||method==='privileged_disable'?300000:method==='restart_confirm'?30000:20000;
         const id=requestId(),timer=setTimeout(()=>{const item=pending.get(id);if(item)timedOut(id,item);},timeout);
         const item:Request={resolve:value=>resolve(value as T),reject,timer,method,traceId:id,started:Date.now(),hidden:!!host.document.hidden};pending.set(id,item);
         try {send(widget?{type:'flowhub:widget-rpc',id,params:{action:'management',method,params,_trace:metadata(id)}}:{type:'flowhub:request',id,method,params:{...params,_trace:metadata(id)}});}

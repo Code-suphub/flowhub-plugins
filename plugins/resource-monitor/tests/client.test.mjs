@@ -270,6 +270,7 @@ test('standalone preview blocks mutations and host settings without posting',asy
   assert.equal((await api.invoke('application_state',{groupId:'app:codex'})).canQuit,false);
   await assert.rejects(api.invoke('terminate_preview'),/预览/);
   await assert.rejects(api.invoke('quit_confirm',{confirmed:true,token:'fake'}),/预览/);
+  await assert.rejects(api.invoke('restart_confirm',{confirmed:true,token:'fake'}),/预览/);
   await assert.rejects(api.invoke('flowhub_status'),/预览/);
   assert.equal(h.messages.length,0);api.dispose();
 });
