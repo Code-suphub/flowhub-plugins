@@ -7,6 +7,7 @@ import {RequestDetails} from './RequestDetails';
 import type {Api,StartupRow,StartupSnapshot} from './types';
 
 import {ResourceDrawer} from './ResourceDrawer';
+import {confirmationLayout} from './confirmationLayout';
 import {filterStartupRows,type StartupFilter} from './startup-model';
 
 const startupFilters=[
@@ -121,7 +122,7 @@ export function StartupSettings({api,scope,rootAccess,onAuthorize,onStopped,onCl
       </article>;})}</div>
       {!rows.length?<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={loading?'正在读取自启动设置…':error?'暂无法读取自启动设置':scoped.length?'没有符合筛选条件的自启动项':'没有找到可核验的自启动登记'}/>:null}
     </div>
-    <Modal open={!!selected} title={stopping?`停止 ${selected?.row.name} 后台服务？`:`${restoring?'恢复':'关闭'} ${selected?.row.name??''} 自启动？`} zIndex={1600} onCancel={()=>{if(!busy)setSelected(undefined);}} onOk={()=>void change()} okText={stopping?'确认停止':restoring?'确认恢复':'确认关闭'} cancelText="取消" confirmLoading={busy} closable={!busy} mask={{closable:!busy}} keyboard={!busy} okButtonProps={{disabled:api.preview||loading||selected?.row.system===true&&rootAccess!=='ready',danger:stopping}} cancelButtonProps={{disabled:busy}}>
+    <Modal {...confirmationLayout} open={!!selected} title={stopping?`停止 ${selected?.row.name} 后台服务？`:`${restoring?'恢复':'关闭'} ${selected?.row.name??''} 自启动？`} zIndex={1600} onCancel={()=>{if(!busy)setSelected(undefined);}} onOk={()=>void change()} okText={stopping?'确认停止':restoring?'确认恢复':'确认关闭'} cancelText="取消" confirmLoading={busy} closable={!busy} mask={{closable:!busy}} keyboard={!busy} okButtonProps={{disabled:api.preview||loading||selected?.row.system===true&&rootAccess!=='ready',danger:stopping}} cancelButtonProps={{disabled:busy}}>
       <p className="mb-2">{stopping?'会断开当前数据库连接。':restoring?'允许后续加载，当前不会立即启动。':'当前进程和连接可继续运行。'}</p>
       <p className="muted text-xs">{selected?.row.id} · {selected?.row.system?'系统（root）':'当前用户'}</p>
     </Modal>

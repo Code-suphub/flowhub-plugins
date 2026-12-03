@@ -7,6 +7,7 @@ import {RequestDetails} from './RequestDetails';
 import type {Api,FinderExtension} from './types';
 
 import {ResourceDrawer} from './ResourceDrawer';
+import {confirmationLayout} from './confirmationLayout';
 import {filterFinderExtensions} from './finder-model';
 
 const states={enabled:'已启用',disabled:'已停用',default:'由系统决定',unknown:'状态无法核实'};
@@ -113,7 +114,7 @@ export function FinderExtensions({api,appPath,onClose,onChanged}:{
       {!rows.length?<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
         description={loading?'正在读取访达扩展…':error?'暂无法读取访达扩展':appPath?'此应用没有已登记的访达扩展':query.trim()&&data?.length?'没有符合筛选条件的访达扩展':'没有找到已登记的访达扩展'}/>:null}
     </div>
-    <Modal open={!!selected} className="finder-extension-review" title={selected?.enabled?`启用 ${selected.row.name}？`:`关闭 ${selected?.row.name??''} 的访达扩展？`}
+    <Modal {...confirmationLayout} open={!!selected} className="finder-extension-review" title={selected?.enabled?`启用 ${selected.row.name}？`:`关闭 ${selected?.row.name??''} 的访达扩展？`}
       zIndex={1600} onCancel={()=>{if(!busy)setSelected(undefined);}} onOk={()=>void apply()}
       okText={selected?.enabled?'确认启用':'确认关闭'} cancelText="取消" confirmLoading={busy}
       closable={!busy} keyboard={!busy} mask={{closable:!busy}} cancelButtonProps={{disabled:busy}}

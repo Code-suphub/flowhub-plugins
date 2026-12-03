@@ -53,7 +53,7 @@ export function CodexContexts({contexts,rows,unassigned,busy,canOpen,read,inspec
     read({scope,offset:0,search:''});
   }
 
-  return <section className="codex-contexts" aria-label="Codex 对话与工作进程" aria-busy={busy}>
+  return <section className="codex-contexts" aria-label="Codex 对话与工作进程" aria-busy={busy} tabIndex={0}>
     {contexts?<div className="codex-context-summary">
       <Button size="sm" variant="ghost" className="codex-summary-shortcut" disabled={busy}
         aria-pressed={ownerScope} onClick={()=>changeScope('owners')}>

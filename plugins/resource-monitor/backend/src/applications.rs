@@ -375,6 +375,44 @@ struct Plan {
     path: String,
     identities: Vec<Identity>,
     instance: String,
+    restart: bool,
+}
+
+fn bundle_processes(path: &Path) -> Vec<Identity> {
+    autoreleasepool(|_| {
+        appkit_turn();
+        let apps = NSWorkspace::sharedWorkspace().runningApplications();
+        (0..apps.count()).filter_map(|index| {
+            let app = apps.objectAtIndex(index);
+            if app.isTerminated() {
+                return None;
+            }
+            let bundle = app.bundleURL()?.path()?.to_string();
+            if Path::new(&bundle).canonicalize().ok().as_deref() != Some(path) {
+                return None;
+            }
+            native::identity(app.processIdentifier())
+                .filter(|identity| identity.uid == native::uid())
+        }).collect()
+    })
+}
+
+fn reopen(path: &Path, targets: &[Identity], previous: &[Identity]) -> Result<(), String> {
+    let deadline = Instant::now() + Duration::from_secs(8);
+    while !targets.iter().all(native::exited) {
+        if Instant::now() >= deadline {
+            return Err("原实例仍在运行。请检查应用是否在等待保存，或是否已取消退出。".into());
+        }
+        NSRunLoop::currentRunLoop().runUntilDate(&NSDate::dateWithTimeIntervalSinceNow(0.05));
+    }
+    let remaining = bundle_processes(path);
+    if remaining.iter().any(|identity| !previous.iter().chain(targets).any(|old|
+        old.pid == identity.pid && old.started == identity.started && old.uid == identity.uid)) {
+        return Ok(());
+    }
+    let path = path.to_str().ok_or("原应用已退出，无法读取应用包路径")?;
+    crate::surfaces::open_application(path, !remaining.is_empty())
+        .map_err(|message| format!("原应用已退出，重新打开失败：{message}"))
 }
 
 fn scoped_group(group: &Group, instance: &str) -> Result<Group, String> {
@@ -408,7 +446,7 @@ impl Quitter {
             }
         }
     }
-    pub fn preview(&mut self, group: &Group, requested: Option<&str>) -> Result<Value, String> {
+    pub fn preview(&mut self, group: &Group, requested: Option<&str>, restart: bool) -> Result<Value, String> {
         let instance = if let Some(id) = requested {
             id.to_string()
         } else {
@@ -420,7 +458,7 @@ impl Quitter {
                 .map(|p| p.instance_id.clone())
                 .collect();
             if ids.len() != 1 {
-                return Err("包含多个界面实例，请先选择要退出的实例".into());
+                return Err(if restart {"包含多个界面实例，请先选择要重启的实例"} else {"包含多个界面实例，请先选择要退出的实例"}.into());
             }
             ids.into_iter().next().unwrap()
         };
@@ -444,25 +482,28 @@ impl Quitter {
                 path,
                 identities,
                 instance,
+                restart,
             },
         );
         Ok(response)
     }
-    pub fn validate(&self, params: &Value) -> Result<(), String> {
+    pub fn validate(&self, params: &Value, restart: bool) -> Result<(), String> {
+        let action = if restart { "重启" } else { "退出" };
         if params["confirmed"] != true {
-            return Err("请先确认退出应用及影响范围".into());
+            return Err(format!("请先确认{action}应用及影响范围"));
         }
         let plan = params["token"]
             .as_str()
             .and_then(|token| self.plans.get(token))
-            .ok_or("退出确认已失效，请重新选择")?;
+            .filter(|plan| plan.restart == restart)
+            .ok_or_else(|| format!("{action}确认已失效，请重新选择"))?;
         if plan.created.elapsed() >= Duration::from_secs(30) {
-            return Err("退出确认已过期，请重新选择".into());
+            return Err(format!("{action}确认已过期，请重新选择"));
         }
         Ok(())
     }
-    pub fn execute(&mut self, params: &Value, groups: &[Group]) -> Result<Value, String> {
-        self.validate(params)?;
+    pub fn execute(&mut self, params: &Value, groups: &[Group], restart: bool) -> Result<Value, String> {
+        self.validate(params, restart)?;
         let plan = self
             .plans
             .remove(params["token"].as_str().unwrap())
@@ -484,6 +525,13 @@ impl Quitter {
         {
             return Err("主应用实例或进程身份已变化，请重新确认".into());
         }
+        let restart_scope = if restart {
+            let path = Path::new(&plan.path).canonicalize().map_err(|_| "应用包已移动，请刷新")?;
+            let previous = bundle_processes(&path);
+            Some((path, previous))
+        } else {
+            None
+        };
         let results: Vec<_> = current
             .into_iter()
             .map(|target| {
@@ -493,9 +541,14 @@ impl Quitter {
                 json!({"pid":target.identity.pid,"requested":requested})
             })
             .collect();
-        Ok(
-            json!({"requested":results.iter().all(|result| result["requested"] == true),"results":results}),
-        )
+        let requested = results.iter().all(|result| result["requested"] == true);
+        let mut response = json!({"requested":requested,"results":results});
+        if let Some((path, previous)) = restart_scope.filter(|_| requested) {
+            let outcome = reopen(&path, &plan.identities, &previous);
+            response["reopened"] = json!(outcome.is_ok());
+            response["restartError"] = json!(outcome.err());
+        }
+        Ok(response)
     }
 }
 
@@ -606,11 +659,11 @@ mod tests {
     fn quit_requires_a_fresh_single_purpose_confirmation_before_appkit_access() {
         let mut quitter = Quitter::default();
         assert!(quitter
-            .execute(&json!({}), &[])
+            .execute(&json!({}), &[], false)
             .unwrap_err()
             .contains("确认"));
         assert!(quitter
-            .execute(&json!({"confirmed":true,"token":"forged"}), &[])
+            .execute(&json!({"confirmed":true,"token":"forged"}), &[], false)
             .unwrap_err()
             .contains("失效"));
         let identity = Identity {
@@ -627,10 +680,11 @@ mod tests {
                 path: "/Example.app".into(),
                 identities: vec![identity.clone()],
                 instance: "instance".into(),
+                restart: false,
             },
         );
         assert!(quitter
-            .execute(&json!({"confirmed":true,"token":"expired"}), &[])
+            .execute(&json!({"confirmed":true,"token":"expired"}), &[], false)
             .unwrap_err()
             .contains("过期"));
         quitter.plans.insert(
@@ -641,10 +695,13 @@ mod tests {
                 path: "/Example.app".into(),
                 identities: vec![identity],
                 instance: "instance".into(),
+                restart: false,
             },
         );
+        let confirmed = json!({"confirmed":true,"token":"valid"});
+        assert!(quitter.execute(&confirmed, &[], true).unwrap_err().contains("失效"));
         assert!(quitter
-            .execute(&json!({"confirmed":true,"token":"valid"}), &[])
+            .execute(&confirmed, &[], false)
             .unwrap_err()
             .contains("已退出"));
         assert!(!quitter.plans.contains_key("valid"));

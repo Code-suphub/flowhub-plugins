@@ -21,7 +21,7 @@
   const fixtureProcesses=[101,102,103].map((pid,index)=>({pid,started:1700000000000000+pid,uid:index===2?0:501,name:index===2?'root-helper':'worker',executable:'/Applications/Codex.app/Contents/MacOS/worker',ppid:1,parentName:'launchd',cwd:'',role:'fixture',attribution:'fixture',avd:'',groupId:'app:codex',instanceId:`instance-${pid}`,memory:1048576,footprint:2097152,cpu:0,protected:index===2,protection:index===2?'其他用户或系统账户':''}));
   const fixtureGroup={id:'app:codex',name:'Codex',source:'fixture',memory:3145728,footprint:6291456,cpu:0,appPath:'/Applications/Codex.app',processes:fixtureProcesses,instances:fixtureProcesses.map(p=>({id:p.instanceId,root:p,count:1,memory:p.memory,footprint:p.footprint,cpu:0,canTerminate:!p.protected})),system:false,canTerminate:false,incomplete:false};
   const {processes:unusedProcesses,instances:unusedInstances,...fixtureSummary}=fixtureGroup;
-  const fixtureService={id:'a'.repeat(64),label:'test.fixture-service',name:'Fixture service',domain:'gui/501',plistPath:'/Library/LaunchAgents/test.fixture-service.plist',program:fixtureProcesses[0].executable,appPath:'/Applications/Codex.app',restart:'always',restartHint:'服务会自动重新启动',loaded:true,paused:false,identity:fixtureProcesses[0],canStop:true,canResume:false,blockedReason:''};
+  const fixtureService={id:'a'.repeat(64),label:'test.fixture-service',name:'Fixture service',domain:'gui/501',plistPath:'/Users/example/Library/LaunchAgents/test.fixture-service.plist',program:'/Applications/Fixture Sync.app/Contents/Library/LoginItems/Fixture Sync Helper.app/Contents/MacOS/Fixture Sync Helper',appPath:'/Applications/Codex.app',restart:'always',restartHint:'服务会自动重新启动',loaded:true,paused:false,identity:fixtureProcesses[0],canStop:true,canResume:false,blockedReason:''};
   const mysqlStartup={id:'homebrew.mxcl.mysql',name:'MySQL',kind:'mysql',state:'enabled',revision:'a'.repeat(64),loaded:true};
   const postgresStartup={id:'homebrew.mxcl.postgresql@14',name:'PostgreSQL 14',kind:'postgresql',state:'enabled',revision:'1'.repeat(64),loaded:true,keepAlive:true,pid:63742};
   const postgresProcess={...fixtureProcesses[0],pid:63742,name:'postgres',executable:'/opt/homebrew/Cellar/postgresql@14/14.19/bin/postgres',groupId:'postgres',instanceId:'instance-63742'};
@@ -109,11 +109,48 @@
         event.source.postMessage({type:'flowhub:response',id:data.id,result},'*');return;
       }
       if(data.method==='set_view_preferences')changeView(data.params);
-      const result=data.method==='script_activity'?{at,records:scriptRecords}:data.method==='application_metadata'?{applications:[]}:{at,groups:[{id:'app:codex',name:'Codex',source:'fixture',memory:1048576,footprint:2097152,cpu:1,processes:[],processCount:0,instanceCount:0,system:false,canTerminate:false,incomplete:false}],query:data.params?.query??'',includeSystem,sorting,hasRestrictedProcesses:false,matchedGroupIds:[],system:{},interval:5,memoryMetric:'footprint'};
-      const group=data.params?.groupId==='postgres'?postgresGroup:fixtureGroup;
-      const rankingGroups=[{...fixtureSummary,processCount:3,instanceCount:3},postgresSummary];
+      if(data.method==='contexts'){
+        const result={at:Date.now(),kind:'codex',hint:'',mapping:'process-linked',unmappedProcesses:0,
+          entries:[{id:'fixture-conversation',title:'布局测试对话',detail:'/fixture',source:'fixture',
+            processes:[(host.restartedGroup??fixtureGroup).processes[0]],shared:false,ambiguous:false}]};
+        event.source.postMessage({type:'flowhub:response',id:data.id,result},'*');return;
+      }
+      if(data.method==='focus_app'){
+        assert(data.params.groupId===fixtureGroup.id,'open app lost its selected group');
+        host.appExited=false;
+        event.source.postMessage({type:'flowhub:response',id:data.id,result:{ok:true,scope:'application'}},'*');return;
+      }
+      const result=data.method==='script_activity'?{at,records:scriptRecords}:data.method==='application_metadata'?{applications:[]}:{at,groups:[{id:'app:codex',name:'Codex',source:'fixture',memory:1048576,footprint:2097152,cpu:1,processes:[],processCount:0,instanceCount:0,system:false,canTerminate:false,incomplete:false}],query:data.params?.query??'',includeSystem,sorting,hasRestrictedProcesses:!!host.restrictedFixture,matchedGroupIds:[],system:{},interval:5,memoryMetric:'footprint'};
+      if(data.method==='terminate_preview'){
+        const instances=fixtureGroup.instances.filter(instance=>data.params.instanceIds.includes(instance.id));
+        const targets=instances.map(instance=>instance.root);
+        for(let index=targets.length;index<(host.bulkTargetCount??0);index++){
+          targets.push({...instances[index%instances.length].root,pid:200+index,name:'Fixture Helper (Renderer)',
+            executable:'/Applications/Codex.app/Contents/Frameworks/Fixture Helper (Renderer).app/Contents/MacOS/Fixture Helper (Renderer)'});
+        }
+        const result={token:'fixture-review-only',expiresIn:30,targets,scope:{kind:'instances',name:'Codex',instances}};
+        event.source.postMessage({type:'flowhub:response',id:data.id,result},'*');return;
+      }
+      if(data.method==='restart_preview'){
+        assert(data.params.groupId===fixtureGroup.id&&data.params.instanceId==='instance-101','restart scope must be the explicitly selected instance');
+        const [root]=fixtureProcesses;
+        const result={token:'restart-review',expiresIn:30,name:'Codex',appPath:fixtureGroup.appPath,root,targets:[root]};
+        event.source.postMessage({type:'flowhub:response',id:data.id,result},'*');return;
+      }
+      if(data.method==='restart_confirm'){
+        assert(data.params.token==='restart-review'&&data.params.confirmed===true,'restart must use its exact confirmation');
+        const root={...fixtureProcesses[0],pid:104,started:fixtureProcesses[0].started+1,instanceId:'instance-104'};
+        host.restartedGroup={...fixtureGroup,processes:[root,...fixtureProcesses.slice(1)],
+          instances:[{...fixtureGroup.instances[0],id:'instance-104',root},...fixtureGroup.instances.slice(1)]};
+        host.quitInstances=['instance-104','instance-102'];
+        const payload={requested:true,reopened:true,results:[{pid:101,requested:true}],snapshot:{...result,groups:[host.restartedGroup,postgresGroup]}};
+        event.source.postMessage({type:'flowhub:response',id:data.id,result:payload},'*');return;
+      }
+      const group=data.params?.groupId==='postgres'?postgresGroup:host.restartedGroup??fixtureGroup;
+      const quitInstances=group.id===fixtureGroup.id&&!host.appExited?host.quitInstances??[]:[];
+      const rankingGroups=host.appExited?[postgresSummary]:[{...fixtureSummary,processCount:3,instanceCount:3},postgresSummary];
       if(includeSystem)rankingGroups.push({...postgresSummary,id:systemRow.id,name:systemRow.name,system:true});
-      const payload=data.method==='group_detail'?{at,groupId:group.id,group,elsewhere:[],contextProcesses:[]}:data.method==='application_state'?{canQuit:false,message:'fixture',contextKind:data.params.groupId==='app:codex'?'codex':null}:data.method==='terminate_preview'?{token:'fixture-review-only',expiresIn:30,targets:fixtureProcesses.filter(p=>data.params.instanceIds.includes(p.instanceId)),scope:{kind:'instances',name:'Codex',instances:fixtureGroup.instances.filter(i=>data.params.instanceIds.includes(i.id))}}:['ranking_snapshot','set_view_preferences'].includes(data.method)?{...result,groups:rankingGroups}:result;
+      const payload=data.method==='group_detail'?{at,groupId:group.id,group:host.appExited&&group.id===fixtureGroup.id?null:group,elsewhere:[],contextProcesses:[]}:data.method==='application_state'?{canQuit:quitInstances.length===1,quitInstances,message:'fixture',contextKind:data.params.groupId==='app:codex'&&!host.appExited?'codex':null}:['ranking_snapshot','set_view_preferences'].includes(data.method)?{...result,groups:rankingGroups}:result;
       if(data.method==='terminate_confirm')throw Error('browser fixture must never execute termination');
       event.source.postMessage({type:'flowhub:response',id:data.id,result:payload},'*');return;
     }
@@ -146,6 +183,39 @@
     return host;
   };
   const doc=host=>host.element.contentDocument;
+  async function checkReviewLayout(host,confirm,{scrolls=false}={}){
+    const {element}=host;
+    const originalWidth=element.style.width,originalHeight=element.style.height;
+    const panel=confirm.closest('.ant-modal-container');
+    const footer=confirm.closest('.ant-modal-footer,.ant-modal-confirm-btns');
+    const label=confirm.textContent;
+    try{
+      for(const [width,height] of [[845,531],[380,360]]){
+        element.style.width=width+'px';
+        element.style.height=height+'px';
+        await wait(()=>{
+          const rect=panel.getBoundingClientRect();
+          return element.contentWindow.innerHeight===height&&rect.top>0&&Math.abs(rect.top-(height-rect.bottom))<=2;
+        },label+' review is not centered at '+width+'×'+height);
+        const checkButtons=()=>assert([...footer.querySelectorAll('button')].every(button=>{
+          const bounds=button.getBoundingClientRect();
+          return bounds.top>=0&&bounds.bottom<=height&&bounds.left>=0&&bounds.right<=width;
+        }),label+' review buttons do not fit in the viewport');
+        checkButtons();
+        if(scrolls&&height===360){
+          const body=panel.querySelector('.ant-modal-body');
+          const footerTop=footer.getBoundingClientRect().top;
+          body.scrollTop=body.scrollHeight;
+          assert(body.scrollTop>0,'long service details did not scroll inside the modal');
+          assert(Math.abs(footer.getBoundingClientRect().top-footerTop)<1,'scrolling service details moved the footer');
+          checkButtons();
+          body.scrollTop=0;
+        }
+      }
+    }finally{
+      element.style.width=originalWidth;element.style.height=originalHeight;
+    }
+  }
   const searchDrawer=(drawer,label,value)=>{
     const input=drawer.querySelector(`input[aria-label="${label}"]`);
     assert(input&&drawer.querySelector('.resource-drawer-toolbar').contains(input),`search missing from fixed toolbar: ${label}`);
@@ -585,15 +655,49 @@
     assert(rootCheckbox.disabled,'root instance must remain protected');
     assert(doc(main).body.textContent.includes('root 进程：当前授权仅用于采集，不支持结束。'),'root protection reason missing');
     assert([...doc(main).querySelectorAll('.detail-modal button')].some(button=>button.textContent==='后台服务 (1)'),'matched application service shortcut missing');
-    assert([...doc(main).querySelectorAll('button')].some(button=>button.textContent==='全部结束'),'initial bulk label missing');
+    const allStop=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='全部结束');
+    assert(allStop(),'initial bulk label missing');
+    const frameWidth=main.element.style.width,frameHeight=main.element.style.height;
+    const review=()=>doc(main).querySelector('.terminate-review .ant-modal-container');
+    const reviewButtons=()=>[...review().querySelectorAll('.ant-modal-footer button')];
+    const cancelReviewButton=()=>reviewButtons().find(button=>button.textContent.replace(/\s/g,'')==='取消');
+    const centered=height=>{
+      const box=review()?.getBoundingClientRect();
+      return box&&box.top>0&&Math.abs(box.top-(height-box.bottom))<=2;
+    };
+    main.element.style.width='845px';
+    main.element.style.height='531px';
+    main.bulkTargetCount=12;
+    allStop().click();
+    await wait(()=>review()?.querySelectorAll('.confirm-target').length===12,'bulk review did not show the 12 targets');
+    for(const [width,height] of [[845,531],[380,360]]){
+      main.element.style.width=width+'px';
+      main.element.style.height=height+'px';
+      await wait(()=>doc(main).defaultView.innerHeight===height&&centered(height),'bulk review was not centered at '+width+'×'+height);
+      const targets=review().querySelector('.confirm-targets');
+      assert(targets.scrollHeight>targets.clientHeight,'long list did not scroll within the modal');
+      targets.scrollTop=targets.scrollHeight;
+      assert(targets.lastElementChild.getBoundingClientRect().bottom<=targets.getBoundingClientRect().bottom+1,'last target could not be scrolled into view');
+      assert(reviewButtons().every(button=>{
+        const rect=button.getBoundingClientRect();
+        return rect.top>=0&&rect.bottom<height&&rect.left>=0&&rect.right<=width;
+      }),'confirmation buttons were clipped at '+width+'×'+height);
+    }
+    cancelReviewButton().click();
+    await wait(()=>allStop()&&!allStop().disabled,'cancel did not release the bulk action');
+    delete main.bulkTargetCount;
+    main.element.style.width=frameWidth;
+    main.element.style.height=frameHeight;
+    checks.push('bulk confirmation centered at 845×531 and 380×360; long list scrolls with both footer actions visible');
     doc(main).querySelector('.ant-modal .ant-table-thead input[type="checkbox"]').click();
     await wait(()=>[...doc(main).querySelectorAll('button')].some(button=>button.textContent==='结束所选'),'checkbox selection did not change bulk action');
     assert(!rootCheckbox.checked,'select all included root instance');
     [...doc(main).querySelectorAll('button')].find(button=>button.textContent==='结束所选').click();
-    await wait(()=>doc(main).body.textContent.includes('结束这 2 个运行实例？'),'bulk review did not show instance count');
+    await wait(()=>review()?.querySelectorAll('.confirm-target').length===2
+      &&review().textContent.includes('结束这 2 个运行实例？'),'selected review did not show the two targets');
     const bulkRequest=main.messages.findLast(message=>message.method==='terminate_preview');
     assert(JSON.stringify(bulkRequest.params.instanceIds)===JSON.stringify(['instance-101','instance-102']),'bulk preview scope includes unselected/protected instances');
-    const cancelReview=[...doc(main).querySelectorAll('.ant-modal-footer button')].find(button=>button.textContent.replace(/\s/g,'')==='取消');
+    const cancelReview=cancelReviewButton();
     assert(cancelReview,'bulk review cancel button missing');
     await wait(()=>!cancelReview.disabled,'bulk review remained busy');cancelReview.click();
     await wait(()=>{const action=[...doc(main).querySelectorAll('button')].find(button=>button.textContent==='结束所选');return action&&!action.disabled;},'cancel did not release the selected action');
@@ -629,7 +733,9 @@
     assert(doc(main).body.textContent.includes('暂停仅限当前会话，自启动设置保留。'),'stop review omitted the effect on startup policy');
     assert(!main.messages.some(message=>message.method==='service_confirm'),'opening service review executed an action');
     let serviceConfirm=[...doc(main).querySelectorAll('.ant-modal-footer button')].find(button=>button.textContent.replace(/\s/g,'')==='确认停止服务');
-    await wait(()=>serviceConfirm&&!serviceConfirm.disabled,'service confirmation remained disabled');serviceConfirm.click();
+    await wait(()=>serviceConfirm&&!serviceConfirm.disabled,'service confirmation remained disabled');
+    await checkReviewLayout(main,serviceConfirm,{scrolls:true});
+    serviceConfirm.click();
     await wait(()=>doc(main).querySelector('.monitor-drawer-actions').textContent.includes('1 已暂停'),'background list did not refresh paused state');
     assert(!serviceAction('恢复')&&!serviceAction('暂停服务'),'running and PID filters kept the paused row');
     searchDrawer(serviceDrawer(),'搜索后台服务','fixture-service');
@@ -670,6 +776,7 @@
     startupAction('关闭').click();
     await wait(()=>startupConfirm('确认关闭'),'startup confirmation missing');
     assert(!main.messages.slice(startupStart).some(message=>message.method==='startup_set'),'opening startup confirmation changed policy');
+    await checkReviewLayout(main,startupConfirm('确认关闭'));
     startupConfirm('确认关闭').click();
     await wait(()=>startupAction('刷新')&&!startupAction('刷新').disabled,'startup policy readback is still pending');
     await chooseDrawerStatus(startupDrawer(),'自启动状态','已关闭');
@@ -764,6 +871,7 @@
     finderAction('停用').click();
     await wait(()=>finderConfirm('确认关闭'),'Finder extension review did not open');
     assert(!main.messages.slice(finderStart).some(message=>message.method==='finder_extension_set'),'Finder review changed settings before confirmation');
+    await checkReviewLayout(main,finderConfirm('确认关闭'));
     finderConfirm('取消').click();
     await wait(()=>finderAction('停用'),'Finder cancel did not restore the original action');
     finderAction('停用').click();
@@ -799,7 +907,92 @@
     assert(main.messages.slice(finderStart).filter(message=>message.method==='finder_extension_set').length===2,'residual process confirmation wrote before approval');
     finderDrawer().querySelector('.ant-drawer-close').click();
     await wait(()=>!finderDrawer(),'scoped Finder drawer did not close');
+    const detailCounts=()=>doc(main).querySelector('.detail-title').textContent;
+    const openAppButton=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='打开应用');
+    main.appExited=true;
+    const exitStart=main.messages.length;
+    doc(main).dispatchEvent(new main.element.contentWindow.Event('visibilitychange'));
+    await wait(()=>detailCounts().includes('0 实例 · 0 进程'),'detail did not reflect exit on return to the page');
+    assert(!main.messages.slice(exitStart).some(message=>message.method==='refresh_summary'),'exit required manual sampling');
+    assert(!openAppButton().disabled,'opening a stopped app was disabled');
+    openAppButton().click();
+    await wait(()=>detailCounts().includes('3 实例 · 3 进程'),'reopened app did not refresh the detail');
+    const launchRequests=main.messages.slice(exitStart);
+    const focusIndex=launchRequests.findIndex(message=>message.method==='focus_app');
+    assert(focusIndex>=0&&launchRequests.slice(focusIndex+1).some(message=>message.method==='group_detail'),'opening the app did not request updated detail');
+    checks.push('visible detail tracks app exit; opening the stopped app refreshes its process counts');
+    const restartStart=main.messages.length;
+    main.quitInstances=['instance-101','instance-102'];
+    const chooseRestart=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='选择重启');
+    doc(main).dispatchEvent(new main.element.contentWindow.Event('visibilitychange'));
+    await wait(chooseRestart,'restart was missing for running GUI instances');
+    chooseRestart().click();
+    const instanceRow=pid=>doc(main).querySelector(`input[aria-label="选择实例 PID ${pid}"]`)?.closest('tr');
+    const restartInstance=()=>[...(instanceRow(101)?.querySelectorAll('button')??[])].find(button=>button.textContent==='重启');
+    await wait(restartInstance,'restart did not take the user to the eligible instances');
+    assert(![...instanceRow(103).querySelectorAll('button')].some(button=>button.textContent==='重启'),'protected instance exposed restart');
+    assert(!main.messages.slice(restartStart).some(message=>message.method==='restart_preview'),'choosing an instance list targeted an app');
+    const confirmationButton=label=>[...doc(main).querySelectorAll('.ant-modal-footer button')]
+      .find(button=>!button.disabled&&button.getClientRects().length>0&&button.textContent.replace(/\s/g,'')===label);
+    restartInstance().click();
+    await wait(()=>confirmationButton('确认重启此实例'),'restart confirmation did not open');
+    assert(!main.messages.slice(restartStart).some(message=>message.method==='restart_confirm'),'restart ran before confirmation');
+    await checkReviewLayout(main,confirmationButton('确认重启此实例'));
+    [...confirmationButton('确认重启此实例').closest('.ant-modal-footer').querySelectorAll('button')]
+      .find(button=>button.textContent.replace(/\s/g,'')==='取消').click();
+    await wait(()=>{const action=restartInstance();return action&&!action.disabled;},'cancel did not release the restart action');
+    assert(!main.messages.slice(restartStart).some(message=>message.method==='restart_confirm'),'cancelling restart still executed it');
+    restartInstance().click();
+    await wait(()=>restartInstance()?.disabled&&confirmationButton('确认重启此实例'),'restart review did not reopen');
+    confirmationButton('确认重启此实例').click();
+    await wait(()=>instanceRow(104)&&!instanceRow(101),'the new process did not replace the selected running instance in the detail');
+    assert(instanceRow(102)&&instanceRow(103),'restart affected other instances');
+    assert(main.messages.slice(restartStart).filter(message=>message.method==='restart_confirm').length===1,'restart was submitted more than once');
+    checks.push('restart selects one eligible instance, requires confirmation and refreshes the replaced PID');
+
+    main.element.style.width='520px';main.element.style.height='400px';
+    await wait(()=>doc(main).defaultView.innerHeight===400,'minimum detail viewport was not resized');
+    detailTab('processes').click();
+    await wait(()=>detailTab('processes').getAttribute('aria-selected')==='true','process filters did not open in the minimum detail viewport');
+    const pagesTab=detailTab('pages');
+    await wait(()=>{
+      const box=pagesTab.getBoundingClientRect(),nav=pagesTab.closest('.ant-tabs-nav-wrap').getBoundingClientRect();
+      return box.width>0&&box.left>=nav.left-1&&box.right<=nav.right+1;
+    },'process filters displaced the conversation tab at 520×400');
+    pagesTab.click();
+    main.element.style.width='845px';main.element.style.height='531px';
+    await wait(()=>doc(main).defaultView.innerHeight===531,'short conversation fixture was not resized');
+    assert(trendToggle().getAttribute('aria-expanded')==='true','conversation fixture must keep the trend visible');
+    const readConversations=()=>[...doc(main).querySelectorAll('.codex-contexts button')].find(button=>button.textContent==='读取对话与子进程');
+    await wait(readConversations,'read conversations action was missing');
+    readConversations().click();
+    const workerButton=()=>doc(main).querySelector('.codex-worker-link');
+    await wait(workerButton,'related process action was missing');
+    const conversationPane=workerButton().closest('.codex-contexts');
+    assert(conversationPane.clientHeight>0&&conversationPane.scrollHeight>conversationPane.clientHeight,'short conversation panel had no usable scroll area');
+    workerButton().scrollIntoView({block:'nearest'});
+    await wait(()=>{
+      const button=workerButton(),box=button.getBoundingClientRect();
+      return button.contains(doc(main).elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+    },'scrolling the conversation panel did not expose the related process action');
+    workerButton().click();
+    await wait(()=>doc(main).querySelector('.context-detail-modal .ant-modal-title')?.textContent==='布局测试对话','related process details did not open');
+    doc(main).querySelector('.context-detail-modal .ant-modal-close').click();
+    checks.push('Codex conversation tab is reachable at 520×400 and the process action scrolls into view with the trend expanded at 845×531');
     doc(main).querySelector('.detail-modal .ant-modal-close').click();
+
+    main.restrictedFixture=true;
+    doc(main).dispatchEvent(new main.element.contentWindow.Event('visibilitychange'));
+    const uninstall=()=>[...doc(main).querySelectorAll('button')].find(button=>button.textContent==='停用并卸载');
+    await wait(uninstall,'system monitoring action was missing');
+    uninstall().click();
+    const systemReview=label=>[...doc(main).querySelectorAll('.privileged-confirmation .ant-modal-confirm-btns button')]
+      .find(button=>button.textContent.replace(/\s/g,'')===label);
+    await wait(()=>systemReview('卸载'),'system monitoring review was missing');
+    await checkReviewLayout(main,systemReview('卸载'));
+    systemReview('取消').click();
+    assert(!main.messages.some(message=>message.method==='privileged_disable'),'checking layout executed a privileged operation');
+    checks.push('restart, startup, Finder and system monitoring reviews center and keep footer actions visible; long service details scroll');
     checks.push('application detail links to registered Finder extensions even when stopped, scoped to its app');
     const detail=await frame('widget-detail.html',true);
     await wait(()=>detail.messages.some(message=>message.type==='flowhub:widget-ready'),'detail ready missing');
