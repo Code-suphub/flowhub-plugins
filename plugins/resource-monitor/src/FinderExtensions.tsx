@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Empty,Modal,Tag} from 'antd';
-import {Button,Input} from '@flowhub/plugin-common/react';
+import {Button} from '@flowhub/plugin-common/react';
+import {SearchInput} from './SearchInput';
 import {InfoPopover} from './InfoPopover';
 import {displayError,errorText,RequestError,type DisplayError} from './errors';
 import {RequestDetails} from './RequestDetails';
@@ -84,8 +85,8 @@ export function FinderExtensions({api,appPath,onClose,onChanged}:{
   return <ResourceDrawer open title="访达扩展" zIndex={1400} onClose={close}
     closable={!busy&&!selected} mask={{closable:!busy&&!selected}} keyboard={!busy&&!selected} className="finder-extensions-drawer">
     <div className="resource-drawer-toolbar">
-      {!appPath?<Input className="drawer-search" aria-label="搜索访达扩展" placeholder="搜索扩展名称、应用路径或 ID"
-        value={query} onChange={event=>setQuery(event.target.value)}/>:null}
+      {!appPath?<SearchInput className="drawer-search" aria-label="搜索访达扩展" placeholder="搜索扩展名称、应用路径或 ID"
+        value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>:null}
       {appPath?<span className="muted text-xs mr-auto">当前用户 · Finder Sync</span>:null}
       <div className="flex items-center gap-1.5 ml-auto">
         <Button size="sm" className="compact-button" disabled={loading||busy||!!selected} onClick={()=>void refresh()}>{loading?'读取中…':'刷新'}</Button>

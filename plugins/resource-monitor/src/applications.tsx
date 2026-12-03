@@ -37,7 +37,7 @@ export function applicationIdentity(group:AppGroup,applications:ApplicationMap) 
     group.origin?`来源线索：${originName} · ${group.source||'独立任务'}`:
     related?`${related.name} 的辅助应用 · 独立运行`:
     !group.appPath&&['mds','mds_stores'].includes(group.name)?'Spotlight 文件搜索索引 · 系统服务，建议保留':group.source||'';
-  return {name,description,app,originName,related,sourceText};
+  return {name,description,app,originName,related,sourceText,sources};
 }
 
 export function useApplications(api:Api,groups:readonly {appPath?:string|null;origin?:SourceOrigin|null;presentation?:Presentation|null}[]) {

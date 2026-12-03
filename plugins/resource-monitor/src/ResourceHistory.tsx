@@ -1,4 +1,5 @@
 import {memo,useEffect,useMemo,useRef,useState} from 'react';
+import type {ReactNode} from 'react';
 import {Button,EmptyState,HistoryChart,Select,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
 import {InfoPopover} from './InfoPopover';
 import type {Api} from './types';
@@ -8,7 +9,7 @@ const metrics:[ResourceMetric,string][]=[['cpu','CPU'],['footprint','活跃足�
 const retention=[{value:'48',label:'48 小时'},{value:'168',label:'7 天'}];
 
 /** 展示当前应用的历史采样与全局保留设置。 */
-export const ResourceHistory=memo(function ResourceHistory({api,groupId}:{api:Api;groupId:string}){
+export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAction}:{api:Api;groupId:string;headerAction?:ReactNode}){
  const [stored,setStored]=useState<ResourceReport>();const report=stored?.groupId===groupId?stored:undefined;
  const [metric,setMetric]=useState<ResourceMetric>('footprint'),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const live=useRef(true),reading=useRef(false),saving=useRef(false),revision=useRef(0);
@@ -44,7 +45,7 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId}:{api:Ap
   <Tabs value={metric} onValueChange={value=>setMetric(value as ResourceMetric)}>
   <div className="resource-history-toolbar">
    <strong className="text-xs">历史曲线</strong>
-   {report?<TabsList aria-label="资源历史指标" className="flex gap-1">{metrics.map(([key,label])=><TabsTrigger key={key} value={key} className="resource-history-tab">{label}</TabsTrigger>)}</TabsList>:null}
+   {report?<TabsList aria-label="资源历史指标" className="resource-history-segments">{metrics.map(([key,label])=><TabsTrigger key={key} value={key} className="resource-history-tab">{label}</TabsTrigger>)}</TabsList>:null}
    <div className="resource-history-retention flex items-center gap-1.5">
     <span className="muted text-xs">保留</span>
     <Select ariaLabel="资源历史保留时间" options={retention} value={String(report?.hours??48)} disabled={!report||busy||api.preview} onChange={hours=>void change(Number(hours))}/>
@@ -56,6 +57,7 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId}:{api:Ap
       <div><strong>断点与隐私</strong> 退出、重启或采样失败保留断点、不填零；仅保存匿名标识、指标和时间。</div>
      </div>
     </InfoPopover>
+    {headerAction}
    </div>
   </div>
   {report?.hours===168?<p className="muted text-xs">改回 48 小时会清理更早记录。</p>:null}

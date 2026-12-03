@@ -1,4 +1,4 @@
-//! User-initiated metadata; PID links require native evidence, never a title guess.
+//! Application context metadata; PID links require native evidence, never a title guess.
 use crate::{
     accessibility::{self, TaskSnapshot},
     attribution,
@@ -18,6 +18,8 @@ use std::{
 
 const ARC_LIST: &str = include_str!("arc-list.applescript");
 const ARC_FOCUS: &str = include_str!("arc-focus.applescript");
+const LINK_TTL: Duration = Duration::from_secs(300);
+const MAX_LINK_TARGETS: usize = 8192;
 
 fn command_error(program: &str, stderr: &[u8]) -> String {
     if program != "/usr/bin/osascript" {
@@ -402,6 +404,29 @@ impl CodexThread {
 }
 
 impl Links {
+    fn store_targets(&mut self, batch: HashMap<String, Link>) {
+        self.targets.retain(|_, link| link.created.elapsed() < LINK_TTL);
+        let excess = (self.targets.len() + batch.len()).saturating_sub(MAX_LINK_TARGETS);
+        if excess > 0 {
+            let mut oldest: Vec<_> = self.targets.iter()
+                .map(|(token, link)| (token.clone(), link.created))
+                .collect();
+            oldest.sort_unstable_by_key(|(_, created)| *created);
+            for (token, _) in oldest.into_iter().take(excess) {
+                self.targets.remove(&token);
+            }
+        }
+        self.targets.extend(batch);
+    }
+
+    fn target(&self, group_id: &str, token: &str) -> Result<&Destination, String> {
+        let link = self.targets.get(token).ok_or("跳转列表已失效，请重新读取")?;
+        if link.group != group_id || link.created.elapsed() >= LINK_TTL {
+            return Err("跳转列表已过期，请重新读取".into());
+        }
+        Ok(&link.destination)
+    }
+
     pub fn read_arc_tasks(
         &mut self,
         group: &Group,
@@ -418,18 +443,16 @@ impl Links {
 
     pub fn list(&mut self, group: &Group, groups: &[Group], params: &Value) -> Result<Value, String> {
         let path = app_path(group)?;
-        self.targets.retain(|_, link| {
-            link.created.elapsed() < Duration::from_secs(300) && link.group != group.id
-        });
-        if self.targets.len() > 1000 {
-            self.targets.clear();
-        }
+        let context = context_kind(group);
         self.arc_tasks
             .retain(|_, snapshot| crate::now().saturating_sub(snapshot.at) < 300_000);
         let mut entries = vec![];
+        let mut targets = HashMap::new();
         let mut diagnostics = Value::Null;
         let mut codex_page = Value::Null;
-        let (kind, hint) = if context_kind(group) == Some("arc") {
+        let (kind, hint) = if context == Some("arc") {
+            // Arc targets identify windows and tabs from the last manual read.
+            self.targets.retain(|_, link| link.group != group.id);
             let tabs: Vec<ArcTab> = serde_json::from_slice(&run(
                 "/usr/bin/osascript",
                 &["-l", "AppleScript", "-e", ARC_LIST, path],
@@ -445,7 +468,7 @@ impl Links {
                     &[],
                     "Arc 标签接口",
                 ));
-                self.targets.insert(
+                targets.insert(
                     token,
                     Link {
                         group: group.id.clone(),
@@ -468,7 +491,7 @@ impl Links {
                 diagnostics = json!({"state":snapshot.state,"hint":snapshot.hint,"at":snapshot.at,"unmatchedTasks":unmatched,"readTasks":snapshot.tasks.len(),"partial":true});
             }
             ("arc","普通窗口标签最多 500 项。读取任务管理器可关联当前标签进程；同一 PID 可能承载多个标签，不能重复相加。未关联不代表零占用。映射五分钟失效，导航或新开标签后请重新读取。")
-        } else if context_kind(group) == Some("codex") {
+        } else if context == Some("codex") {
             let database = codex_database().ok_or("没有找到本机 Codex 对话索引")?;
             let index = CodexIndex::open(&database)?;
             let query = CodexQuery::from_params(params);
@@ -520,12 +543,14 @@ impl Links {
                 selected.push((thread, processes, owners, !matches!(query.scope, CodexScope::Workers | CodexScope::Owners)));
             }
             for (thread, processes, owners, outside_page) in selected {
-                let token = uuid::Uuid::new_v4().to_string();
+                // Leave room for a previous batch even when many threads are active.
+                let token = (targets.len() < MAX_LINK_TARGETS / 2)
+                    .then(|| uuid::Uuid::new_v4().to_string());
                 let mut entry = context_entry(
                     &thread.id,
                     &thread.title,
                     &thread.cwd,
-                    Some(&token),
+                    token.as_deref(),
                     &processes,
                     if processes.is_empty() { "本机 Codex 索引" } else { "CODEX_THREAD_ID" },
                 );
@@ -533,14 +558,16 @@ impl Links {
                 entry["archived"] = json!(thread.archived);
                 entry["owners"] = json!(owners);
                 entries.push(entry);
-                self.targets.insert(
-                    token,
-                    Link {
-                        group: group.id.clone(),
-                        created: Instant::now(),
-                        destination: Destination::Codex { id: thread.id },
-                    },
-                );
+                if let Some(token) = token {
+                    targets.insert(
+                        token,
+                        Link {
+                            group: group.id.clone(),
+                            created: Instant::now(),
+                            destination: Destination::Codex { id: thread.id },
+                        },
+                    );
+                }
             }
             diagnostics = json!({"state":"ready","at":crate::now(),"unreadable":linked.unreadable,"writerServers":writer_servers,"hint":"工作进程按对话 ID 关联，后台持有由本机 Codex 的开放写入描述符确认。"});
             ("codex","工作进程状态来自本机采样。没有识别到子进程的对话仍可能已加载或在运行。")
@@ -566,6 +593,7 @@ impl Links {
             .flatten()
             .filter_map(|id| id["pid"].as_i64())
             .collect();
+        self.store_targets(targets);
         Ok(
             json!({"kind":kind,"hint":hint,"entries":entries,"codexPage":codex_page,"mapping":if linked{"process-linked"}else{"application-only"},"at":crate::now(),"diagnostics":diagnostics,"unmappedProcesses":group.processes.iter().filter(|p|!associated.contains(&(p.identity.pid as i64))).count()}),
         )
@@ -573,14 +601,7 @@ impl Links {
 
     pub fn open(&mut self, group: &Group, token: &str) -> Result<Value, String> {
         let path = app_path(group)?;
-        let link = self
-            .targets
-            .get(token)
-            .ok_or("跳转列表已失效，请重新读取")?;
-        if link.group != group.id || link.created.elapsed() >= Duration::from_secs(300) {
-            return Err("跳转列表已过期，请重新读取".into());
-        }
-        match &link.destination {
+        match self.target(&group.id, token)? {
             Destination::Arc { window, tab } => {
                 run(
                     "/usr/bin/osascript",
@@ -601,6 +622,55 @@ impl Links {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn codex_link(created: Instant, id: &str) -> Link {
+        Link {
+            group: "codex".into(),
+            created,
+            destination: Destination::Codex { id: id.into() },
+        }
+    }
+
+    #[test]
+    fn codex_refresh_preserves_previous_tokens_until_their_original_expiry() {
+        let mut links = Links::default();
+        let now = Instant::now();
+        let first = now - Duration::from_secs(5);
+        links.store_targets(HashMap::from([("previous".into(), codex_link(first, "thread-a"))]));
+        links.store_targets(HashMap::from([("new".into(), codex_link(now, "thread-b"))]));
+
+        assert!(matches!(links.target("codex", "previous"), Ok(Destination::Codex { id }) if id == "thread-a"));
+        assert!(matches!(links.target("codex", "new"), Ok(Destination::Codex { id }) if id == "thread-b"));
+        assert_eq!(links.targets["previous"].created, first);
+        assert!(links.target("other", "previous").is_err());
+
+        links.targets.get_mut("previous").unwrap().created = now - LINK_TTL;
+        assert!(links.target("codex", "previous").is_err());
+        links.store_targets(HashMap::new());
+        assert!(!links.targets.contains_key("previous"));
+        assert!(links.target("codex", "new").is_ok());
+    }
+
+    #[test]
+    fn link_capacity_evicts_oldest_tokens_and_keeps_the_latest_batches() {
+        let mut links = Links::default();
+        let now = Instant::now();
+        let half = MAX_LINK_TARGETS / 2;
+        links.store_targets(HashMap::from([("old".into(), codex_link(now - Duration::from_secs(10), "old"))]));
+        for batch in 0..2 {
+            links.store_targets((0..half).map(|index| {
+                let id = format!("{batch}-{index}");
+                let link = codex_link(now - Duration::from_secs(5 - batch), &id);
+                (id, link)
+            }).collect());
+        }
+
+        assert_eq!(links.targets.len(), MAX_LINK_TARGETS);
+        assert!(links.target("codex", "old").is_err());
+        assert!(links.target("codex", "0-0").is_ok());
+        assert!(links.target("codex", "1-0").is_ok());
+    }
+
     #[test]
     fn context_capability_is_limited_to_supported_applications_not_source_associations() {
         use crate::model::{group_processes, tests::process, SourceOrigin};
