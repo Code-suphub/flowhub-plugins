@@ -103,9 +103,11 @@
           if(typeof data.params.enabled==='boolean')host.observerEnabled=data.params.enabled;
           if(typeof data.params.keychainNames==='boolean')host.keychainNames=data.params.keychainNames;
         }
-        const administrator=host.adminResult?{name:'sfltool',pid:25277,path:'/usr/bin/sfltool',at:host.adminResult,status:'granted'}:null;
-        const observation={id:'auth-fixture',windowId:42,owner:script,firstSeen:at-3000,lastSeen:at,visible:!administrator,candidateCount:1,requestApp:host.keychainNames?'Arc':null,administratorName:host.adminLabel?'sfltool':null,administratorAt:administrator?.at};
-        const result=data.method==='script_observer_event'?{...observation,administrator,candidates:[scriptRecords[0]],canReplay:true}:data.method==='script_observer_replay'?{shown:true}:{supported:true,enabled:host.observerEnabled!==false,keychainNames:host.keychainNames===true,available:true,revision:at,at,interval:1,records:scriptRecords,observations:[observation]};
+        const requester=host.adminLaunch?script:{name:'sfltool',pid:25277,executable:'/usr/bin/sfltool'};
+        const administrator=host.adminResult?{name:requester.name,pid:requester.pid,path:requester.executable,at:host.adminResult,status:'granted'}:null;
+        const verifiedLaunch=host.adminLaunch?{recordId:scriptRecords[0].id,launcherName:owner.name,chain:scriptRecords[0].chain}:null;
+        const observation={id:'auth-fixture',windowId:42,owner:script,firstSeen:at-3000,lastSeen:at,visible:!administrator,candidateCount:1,requestApp:host.keychainNames?'Arc':null,administratorName:host.adminLabel?requester.name:null,administratorAt:administrator?.at,launcherName:verifiedLaunch?.launcherName};
+        const result=data.method==='script_observer_event'?{...observation,administrator,verifiedLaunch,candidates:[scriptRecords[0]],canReplay:true}:data.method==='script_observer_replay'?{shown:true}:{supported:true,enabled:host.observerEnabled!==false,keychainNames:host.keychainNames===true,available:true,revision:at,at,interval:1,records:scriptRecords,observations:[observation]};
         event.source.postMessage({type:'flowhub:response',id:data.id,result},'*');return;
       }
       if(data.method==='set_view_preferences')changeView(data.params);
@@ -533,6 +535,11 @@
     await wait(()=>doc(main).querySelector('.script-record-detail')?.textContent.includes('/usr/bin/sfltool'),'authorization result should arrive without reopening the record',600);
     const authDetails=doc(main).querySelector('.script-record-detail').textContent;
     assert(authDetails.includes('25277')&&authDetails.includes('已授权'),'authorization detail omitted PID or result');
+    main.adminLaunch=true;
+    main.adminResult+=1;
+    await wait(()=>doc(main).querySelector('.script-record-detail')?.textContent.includes('已核验启动链'),'verified requester chain should arrive without reopening the record',600);
+    assert(doc(main).querySelector('.script-record-toggle').textContent.includes('FlowHub → osascript'),'authorization summary omitted the verified launcher');
+    assert(doc(main).querySelectorAll('.script-record-detail .script-chain').length===1&&!doc(main).querySelector('.script-record-detail details'),'verified chain also appeared as a coincident clue');
     const observationSwitch=doc(main).querySelector('[aria-label="自动观察与右上角提示"]');observationSwitch.click();
     await wait(()=>observationSwitch.getAttribute('aria-checked')==='false','observer switch did not pause');
     assert(main.messages.filter(message=>message.method==='script_observer_config'&&message.params.enabled===false).length===1,'observer switch duplicated its write');
