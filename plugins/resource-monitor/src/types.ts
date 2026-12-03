@@ -50,6 +50,8 @@ export interface ScriptObservation {
   administratorName?:string|null;
   administratorAt?:number|null;
   administrator?:AdministratorAuthorization|null;
+  launcherName?:string|null;
+  verifiedLaunch?:{recordId:string;launcherName:string;chain:ScriptNode[]}|null;
   candidates?:ScriptRecord[];
   canReplay?:boolean;
 }
