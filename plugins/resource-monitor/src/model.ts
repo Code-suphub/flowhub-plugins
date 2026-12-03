@@ -20,9 +20,9 @@ export function detailControls(group:Group|undefined,state?:ApplicationState,sel
   const protectedCount=instances.filter(i=>!i.canTerminate).length;
   const stopHint=selectedId&&!instance||checkedIds.length&&invalid?'所选运行实例已退出或不可操作，请重新选择。':!instances.length?'当前没有仍在运行的实例。':!canStop&&instance&&group?instanceStopReason(group,instance):!canStop?'当前实例均受保护，无法结束。':
     !selectedId&&!checkedIds.length&&protectedCount?`将结束 ${stopIds.length} 个可操作实例，${protectedCount} 个受保护实例不在本次范围内。`:'';
-  return {instance,chooseInstance,canStop,stopIds,protectedCount,canOpen:application,stopHint,stopLabel:selectedId||instances.length===1?'结束实例':checkedIds.length?'结束所选':'全部结束',
+  return {instance,chooseInstance,canStop,stopIds,protectedCount,canOpen:application,stopHint,stopLabel:selectedId||instances.length===1?'结束实例':checkedIds.length?'结束所选':'终止全部',
     canQuit:application&&(selectedId?!!instance&&!!state?.quitInstances?.includes(selectedId):!!state?.canQuit||(state?.quitInstances?.length??0)>1),
-    quitLabel:selectedId?'退出实例':(state?.quitInstances?.length??0)>1?'选择退出':'退出应用',
+    quitLabel:!selectedId&&(state?.quitInstances?.length??0)>1?'选择退出':'退出',
     contextKind,contextLabel:contextKind==='arc'?'标签页':contextKind==='codex'?'对话与任务':undefined};
 }
 export const defaultRankingOrder:RankingOrder={key:'cpu',order:'descend'};

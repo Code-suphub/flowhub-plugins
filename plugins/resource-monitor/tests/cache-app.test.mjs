@@ -47,6 +47,9 @@ function fixture(t){
  t.after(()=>{view.unmount();delete globalThis[hookKey];if(originalDocument)Object.defineProperty(globalThis,'document',originalDocument);else delete globalThis.document;});view.render();return view;
 }
 const rowDrawer=view=>view.nodes('Drawer').find(node=>node.props.id==='resource-row-detail');
+const managementMenu=view=>view.nodes('DropdownMenu').find(node=>node.props.ariaLabel.startsWith('系统管理')).props;
+const privilegedItem=(view,action)=>managementMenu(view).items.find(item=>item.id===`privileged-${action}`);
+const privilegedNotices=view=>view.nodes('div').filter(node=>node.props.className==='privileged-notice');
 const detailTrigger={currentTarget:{isConnected:true,getClientRects:()=>[{}],focus(){}}};
 const snapshot=(revision=2)=>({...model.sampleSnapshot(),at:1000+revision,revision});
 async function seed(view){const full=snapshot();const read=view.calls.find(call=>call.method==='ranking_snapshot');read.resolve(model.rankingFrom(full,'',false));await view.settle();return full;}
@@ -68,7 +71,7 @@ test('ranking renders legacy accounting preference as footprint without updating
 test('ranking groups system actions in a dropdown and keeps desktop settings separate',async t=>{
  const view=fixture(t);
  view.calls[0].resolve({...model.rankingFrom(snapshot(),'',false),scriptRunningCount:3});await view.settle();
- const menu=()=>view.nodes('DropdownMenu').find(node=>node.props.ariaLabel==='系统管理').props;
+ const menu=()=>managementMenu(view);
  assert.equal(menu().className,'compact-button monitor-management-menu');
  assert.ok(view.nodes('Button').some(node=>node.props.className?.includes('monitor-desktop-action')&&node.props.children==='桌面与菜单栏'));
  assert.deepEqual(menu().items.map(item=>item.label),['后台服务','自启动','访达扩展','脚本来源 (3)']);
@@ -118,7 +121,8 @@ test('Codex related modal shows owner-only conversations and refreshes the servi
  const tables=()=>view.nodes('Table',modal());
  assert.deepEqual(tables().map(node=>node.props.dataSource),[[],[owner]]);
  assert.equal(view.nodes('li',ownerSection())[0].props.children.join(''),'PID 1403 · 共享 2 条 · 128 MiB');
- const details=tables()[1].props.columns.find(column=>column.key==='action').render(undefined,owner).props.children[0];
+ const ownerCell=tables()[1].props.columns.find(column=>column.key==='name').render(undefined,owner);
+ const details=view.nodes('button',ownerCell).find(node=>node.props.className==='name-link');
  details.props.onClick(detailTrigger);view.render();
  const drawerAttribute=key=>view.nodes('Descriptions',rowDrawer(view))[0].props.items.find(item=>item.key===key).children;
  assert.equal(drawerAttribute('path').props.children,owner.executable);
@@ -296,7 +300,7 @@ test('detail bulk action switches from all operable instances to explicit checkb
  const services=view.calls.find(call=>call.method==='services_snapshot');
  services.resolve({at:Date.now(),supported:true,services:[{id:'unrelated',appPath:'/Applications/Other.app'}]});await view.settle();
  assert.equal(view.nodes('Button').filter(node=>Array.isArray(node.props.children)&&node.props.children.includes('后台服务 (')).length,0);
- view.nodes('Button').find(node=>node.props.children==='全部结束').props.onClick();view.render();
+ view.nodes('Button').find(node=>node.props.children==='终止全部').props.onClick();view.render();
  let request=view.calls.at(-1);assert.equal(request.method,'terminate_preview');assert.deepEqual(request.params.instanceIds,['instance-0','instance-1']);
  request.reject(Error('fixture cancelled'));await view.settle();
  instances().props.rowSelection.onChange(['instance-1']);view.render();
@@ -327,12 +331,13 @@ test('instance drawer switches rows, follows samples and terminates only the rev
  view.calls.find(call=>call.method==='group_detail').resolve(model.detailFrom(full,group.id));await view.settle();
  const table=()=>view.nodes('Table').find(node=>node.props.rowSelection).props;
  const instance=(index=0)=>table().dataSource[index];
- const name=()=>table().columns[0].render(undefined,instance()).props.children[0].props.children[0];
- const details=(index)=>view.nodes('Button',table().columns.find(column=>column.key==='actions').render(undefined,instance(index)))
-   .find(node=>node.props.children==='详情');
+ const name=(index=0)=>view.nodes('button',table().columns[0].render(undefined,instance(index))).find(node=>node.props.className==='name-link');
+ const actionsCell=table().columns.find(column=>column.key==='actions').render(undefined,instance());
  const drawer=()=>rowDrawer(view);
  const actions=()=>view.nodes('Button',drawer().props.footer);
  assert.equal(table().expandable,undefined);
+ assert.deepEqual(view.nodes('Button',actionsCell).map(node=>node.props.children),['结束']);
+ assert.equal(view.nodes('DropdownMenu',actionsCell).length,0);
  assert.equal(name().props['aria-expanded'],false);
  name().props.onClick(detailTrigger);view.render();
  assert.equal(drawer().props.open,true);
@@ -340,7 +345,7 @@ test('instance drawer switches rows, follows samples and terminates only the rev
  assert.equal(table().rowClassName(instance()),'row-detail-selected');
  assert.equal(view.detail().props.keyboard,false);
 
- details(1).props.onClick(detailTrigger);view.render();
+ name(1).props.onClick(detailTrigger);view.render();
  assert.equal(name().props['aria-expanded'],false);
  assert.equal(table().rowClassName(instance(1)),'row-detail-selected');
  assert.match(drawer().props.title,new RegExp(`PID ${instance(1).root.pid}$`));
@@ -407,7 +412,9 @@ test('single-instance detail sorts and refreshes the selected process drawer by 
  view.render();
  assert.deepEqual(pids(),[402,400,401]);
  const first=table().props.dataSource[0];
- const toggle=()=>table().props.columns[4].render(undefined,first).props.children[0];
+ const nameCell=table().props.columns.find(column=>column.key==='name').render(undefined,first);
+ const toggle=()=>view.nodes('button',nameCell).find(node=>node.props.className==='name-link');
+ assert.equal(table().props.columns.find(column=>column.key==='action').render(undefined,first).props.children,'结束');
  toggle().props.onClick(detailTrigger);view.render();
  assert.equal(table().props.expandable,undefined);
  assert.equal(table().props.rowClassName(first),'row-detail-selected');
@@ -531,18 +538,45 @@ test('authorization status has one in-flight query and a timeout preserves known
  for(let i=0;i<3;i++)await view.advance(5000);
  assert.equal(queries().length,1,'slow status requests must not accumulate');
  queries()[0].resolve({ok:true,status:'enabled',rootControl:true,message:'control approved'});await view.settle();
+ assert.equal(privilegedItem(view,'disable').label,'系统监控服务（已启用） · 停用并卸载');
+ assert.equal(privilegedNotices(view).length,0);
  await view.advance(5000);assert.equal(queries().length,2);
  queries()[1].reject(Error('temporary timeout'));await view.settle();
- assert.ok(view.nodes('Alert').some(node=>node.props.title==='control approved'));
- assert.equal(view.nodes('Button').some(node=>node.props.children==='管理员授权安装'),false);
+ assert.equal(privilegedItem(view,'disable').label,'系统监控服务（已启用） · 停用并卸载');
+ assert.equal(privilegedItem(view,'enable'),undefined);
+ assert.equal(privilegedNotices(view).length,1);
  assert.ok(view.nodes('p').some(node=>node.props.role==='status'&&String(node.props.children).includes('自动重试')));
+});
+
+test('system monitoring service status and authorization actions stay in the system management menu',async t=>{
+ const view=fixture(t);
+ const ranked=model.rankingFrom(snapshot(),'',true);
+ view.calls.find(call=>call.method==='ranking_snapshot').resolve({...ranked,hasRestrictedProcesses:false});await view.settle();
+ const states=[
+   ['notRegistered','未安装','管理员授权安装'],['needsUpdate','待更新','授权更新'],
+   ['needsRepair','待修复','授权修复'],['unreachable','连接异常','授权修复'],['enabled','已启用'],
+ ];
+ for(const [status,label,action] of states){
+   view.calls.findLast(call=>call.method==='privileged_status').resolve({ok:true,status,message:'fixture service status'});await view.settle();
+   assert.equal(privilegedNotices(view).length,0);
+   assert.ok(!view.nodes('Alert').some(node=>node.props.title==='fixture service status'));
+   assert.equal(managementMenu(view).className.includes('monitor-management-attention'),!!action);
+   const item=privilegedItem(view,action?'enable':'disable');
+   assert.equal(item.label,`系统监控服务（${label}） · ${action??'停用并卸载'}`);
+   assert.equal(item.disabled,false);
+   item.onSelect();
+   assert.equal(view.confirmation.title,action?'授权系统监控服务？':'卸载系统监控服务？');
+   assert.ok(!view.calls.some(call=>['privileged_enable','privileged_disable'].includes(call.method)));
+   await view.advance(5000);
+ }
 });
 
 async function startInstallation(view){
  const full=snapshot();full.groups[0].processes[0].uid=0;
  view.calls.find(call=>call.method==='ranking_snapshot').resolve(model.rankingFrom(full,'',false));await view.settle();
  view.calls.find(call=>call.method==='privileged_status').resolve({ok:true,status:'needsUpdate',message:'upgrade required',vivoStartupSupported:true});await view.settle();
- view.nodes('Button').find(node=>node.props.children==='授权更新').props.onClick();
+ const update=privilegedItem(view,'enable');assert.match(update.label,/授权更新$/);assert.equal(update.disabled,false);
+ update.onSelect();
  assert.doesNotMatch(view.confirmation.content,/vivo/i);
  assert.match(view.confirmation.content,/管理员授权.*后台服务和受支持的自启动项/);
  const pending=view.confirmation.onOk();view.render();
@@ -550,7 +584,7 @@ async function startInstallation(view){
 }
 test('a late successful installation clears its old timeout only after a fresh confirmed status',async t=>{
  const view=fixture(t);await startInstallation(view);
- const failure=()=>view.nodes('Alert').find(node=>node.props.title==='安装或升级结果尚未确认');
+ const failure=()=>privilegedNotices(view).find(node=>view.nodes('strong',node).some(title=>title.props.children==='安装或升级结果尚未确认'));
  assert.ok(failure());
  assert.ok(view.nodes('Button').some(node=>node.props.children==='核实中…'));
  let query=view.calls.filter(call=>call.method==='privileged_status').at(-1);
@@ -559,7 +593,8 @@ test('a late successful installation clears its old timeout only after a fresh c
  query.resolve({ok:true,status:'enabled',rootControl:true,serviceControl:true,message:'approved',stale:true,warning:'temporarily unreachable'});await view.settle();assert.ok(failure(),'stale approval must not hide uncertainty');
  await view.advance(5000);query=view.calls.filter(call=>call.method==='privileged_status').at(-1);
  query.resolve({ok:true,status:'enabled',rootControl:true,serviceControl:true,message:'approved',checking:false});await view.settle();
- assert.equal(failure(),undefined);assert.ok(view.nodes('Alert').some(node=>node.props.title==='approved'));
+ assert.equal(failure(),undefined);assert.equal(privilegedNotices(view).length,0);
+ assert.equal(privilegedItem(view,'disable').label,'系统监控服务（已启用） · 停用并卸载');
  assert.equal(view.nodes('Button').some(node=>node.props.children==='重新授权安装'),false);
  assert.equal(view.calls.filter(call=>call.method==='privileged_enable').length,1,'status recovery must never retry installation');
 });
