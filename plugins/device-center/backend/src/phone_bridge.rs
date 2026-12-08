@@ -1,10 +1,10 @@
-//! Paired phones work independently of the ADB catalog. Secrets stay in the native process.
+//! Phone Bridge pairing and sessions. Secrets stay in the native process.
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use reqwest::{blocking::Client, Url};
 use ring::{aead, digest, rand::{SecureRandom, SystemRandom}};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{collections::HashMap, io::Read, path::PathBuf, sync::{Arc, Mutex, OnceLock}, time::Duration};
+use std::{collections::{BTreeMap, HashMap}, io::Read, path::PathBuf, sync::{Arc, Mutex, OnceLock}, time::Duration};
 mod recovery;
 pub(crate) mod automatic;
 
@@ -36,6 +36,37 @@ fn root() -> Result<PathBuf,String> {
         .ok_or("找不到外设中心数据目录".into())
 }
 fn read() -> Result<Config,String> { crate::local_preferences::read(&root()?,FILE,65536).map(|v|v.unwrap_or_default()).map_err(|_|"手机配对配置无法读取".into()) }
+
+pub(crate) fn adb_links(devices: &[crate::Device]) -> BTreeMap<String, String> {
+    if devices.is_empty() { return BTreeMap::new(); }
+    read().map_or_else(|_| BTreeMap::new(), |config| link_adb_devices(&config.phones, devices))
+}
+
+fn link_adb_devices(phones: &[Phone], devices: &[crate::Device]) -> BTreeMap<String, String> {
+    let mut links = BTreeMap::new();
+    let mut match_counts = HashMap::new();
+    for phone in phones {
+        if !valid_id(&phone.id) { continue; }
+        let Some(binding) = phone.adb_recovery.as_ref().filter(|binding| !binding.identity.is_empty()) else { continue; };
+        let registered_id = crate::stable_id("adb", "toolkit", &binding.identity);
+        let matches = devices.iter().filter(|device| device.adb.as_ref().is_some_and(|adb|
+            match adb.hardware_identity.as_deref() {
+                Some(observed) => observed == binding.identity,
+                // Grouped Toolkit rows retain their registered ID without a live readback.
+                None => device.id == registered_id && adb.shared_alias.is_some(),
+            }
+        ));
+        for device in matches {
+            *match_counts.entry(phone.id.as_str()).or_insert(0) += 1;
+            links.entry(device.id.as_str()).and_modify(|entry| *entry = None)
+                .or_insert(Some(phone.id.as_str()));
+        }
+    }
+    links.into_iter().filter_map(|(device, phone)| {
+        let phone = phone?;
+        (match_counts[phone] == 1).then(|| (device.to_owned(), phone.to_owned()))
+    }).collect()
+}
 pub(super) fn valid_id(id:&str)->bool { (16..=80).contains(&id.len()) && id.bytes().all(|c|c.is_ascii_alphanumeric()||c==b'-') }
 fn validate_url(value:&str, relay:bool)->Result<(),String> {
     let url=Url::parse(value).map_err(|_|"连接地址无效")?;
@@ -207,6 +238,37 @@ pub fn dispatch(method:&str,params:&Value)->Result<Value,String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn links_only_unique_adb_hardware_or_registered_toolkit_matches() {
+        let mut phone = Phone {
+            id: "phone-1234567890".into(), name: "K80".into(), token: String::new(),
+            routes: vec![], relay: None, auto_recovery: false,
+            adb_recovery: Some(RecoveryBinding { alias: "old-alias".into(), identity: "test-hardware".into() }),
+        };
+        let mut usb = crate::adb::parse("List of devices attached\nUSB-TEST device model:K80 transport_id:1\n")
+            .unwrap().remove(0);
+        usb.adb.as_mut().unwrap().hardware_identity = Some("test-hardware".into());
+        let mut registered = usb.clone();
+        registered.id = crate::stable_id("adb", "toolkit", "test-hardware");
+        let expected = |device: &crate::Device| BTreeMap::from([(device.id.clone(), phone.id.clone())]);
+        let lookup = |devices: &[crate::Device]| link_adb_devices(std::slice::from_ref(&phone), devices);
+        assert_eq!(lookup(std::slice::from_ref(&usb)), expected(&usb));
+        let adb = registered.adb.as_mut().unwrap();
+        adb.hardware_identity = None;
+        assert!(lookup(std::slice::from_ref(&registered)).is_empty());
+        registered.adb.as_mut().unwrap().shared_alias = Some("new-alias".into());
+        assert_eq!(lookup(std::slice::from_ref(&registered)), expected(&registered));
+        assert!(lookup(&[usb.clone(), registered.clone()]).is_empty());
+        registered.adb.as_mut().unwrap().hardware_identity = Some("different-hardware".into());
+        assert!(lookup(&[registered]).is_empty());
+
+        let mut duplicate = phone.clone();
+        duplicate.id = "phone-0987654321".into();
+        assert!(link_adb_devices(&[phone.clone(), duplicate], std::slice::from_ref(&usb)).is_empty());
+        phone.adb_recovery = None;
+        assert!(link_adb_devices(&[phone], &[usb]).is_empty());
+    }
     #[test] fn connection_only_wakes_explicitly_nonsecure_locked_or_sleeping_devices(){
         assert!(needs_wake(&json!({"secure":false,"screenOn":false,"locked":true})));
         assert!(!needs_wake(&json!({"secure":true,"screenOn":false,"locked":true})));

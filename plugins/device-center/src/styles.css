@@ -115,9 +115,27 @@ html:root[data-theme=dark]{--fh-canvas:#151922;--fh-surface:#1d2330;--fh-surface
 .dc-history-readings small,.dc-history-empty{color:var(--fh-muted)}
 @media(min-width:481px) and (max-width:600px){.dc-toolbar{flex-wrap:wrap}.dc-search{width:100%;flex:none}.dc-filters{flex:1}}
 /* Phone Bridge uses an independent paired-phone list, even when ADB is disabled. */
-.dc-phone-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--fh-border)}
+.dc-adb > .dc-group-heading,.dc-adb-actions { flex-wrap:wrap; }
+.dc-adb .dc-device-grid { align-items:start; }
+.dc-card-paired { flex:none; padding:1px 5px; border-radius:5px; background:var(--fh-surface-soft); color:var(--fh-muted); font-size:10px; line-height:1.45; white-space:nowrap; }
+.dc-paired-adb-card { min-width:0; border:1px solid var(--fh-border); border-radius:9px; background:var(--fh-surface); box-shadow:var(--dc-shadow); }
+.dc-paired-adb-card > .dc-card { height:auto; min-height:54px; border-color:transparent; border-radius:8px 8px 0 0; box-shadow:none; }
+.dc-paired-adb-card > .dc-card:hover { border-color:var(--fh-accent); }
+.dc-paired-adb-card .dc-card-title { flex-wrap:wrap; row-gap:3px; }
+.dc-unlinked-phones { margin-block-start:12px; }
+.dc-unlinked-phones > h3 { margin:0 0 6px; color:var(--fh-muted); font-size:11px; font-weight:600; }
+.dc-phone-row { min-width:0; display:grid; gap:7px; padding:9px 11px; border:1px solid var(--fh-border); border-radius:9px; background:var(--fh-surface); }
+.dc-paired-adb-card > .dc-phone-row { border:0; border-top:1px solid var(--fh-border); border-radius:0 0 8px 8px; }
+.dc-phone-health:empty { display:none; }
+.dc-phone-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; }
+.dc-phone-identity { flex:1 1 170px; min-width:0; }
+.dc-phone-identity h3 { margin:0 0 3px; color:var(--fh-text); font-size:13px; font-weight:650; overflow-wrap:anywhere; }
+.dc-group-label { display:flex; align-items:center; min-width:0; gap:4px; }
+.dc-phone-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+.dc-phone-status { margin:0; color:var(--fh-muted); font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
+.dc-phone-health { display:grid; gap:4px; }
 .dc-phone-dialog{width:min(760px,calc(100vw - 24px));height:min(900px,calc(100dvh - 24px))}
 .dc-phone-content{display:flex;flex-direction:column;min-height:0;overflow:auto}
 .dc-phone-screen{display:flex;align-items:center;justify-content:center;flex:1;min-height:160px;overflow:hidden;background:var(--fh-surface-soft)}
 .dc-phone-screen img{display:block;max-width:100%;max-height:58dvh;width:auto;height:auto;user-select:none}
-@media(max-width:480px){.dc-phone-row{align-items:flex-start;flex-direction:column}.dc-phone-screen img{max-height:52dvh}}
+@media(max-width:480px){.dc-phone-screen img{max-height:52dvh}}

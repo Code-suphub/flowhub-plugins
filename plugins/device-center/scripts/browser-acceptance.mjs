@@ -17,7 +17,7 @@ const out=resolve(process.argv.slice(2).find(arg=>!arg.startsWith('--'))||join(r
 await mkdir(out,{recursive:true});
 const compiled=buildSync({entryPoints:[join(root,'src/fixtures.ts')],bundle:true,platform:'node',format:'cjs',write:false}).outputFiles[0].text;
 const module={exports:{}};new Function('module','exports',compiled)(module,module.exports);
-const fixture=module.exports.demo;
+const fixture=scenario=>module.exports.demo(scenario==='phone'?'adb-toolkit':scenario);
 let artwork={available:false,icons:{}};
 try{const icons=JSON.parse(execFileSync(join(root,'build/bin/flowhub-device-icons'),[],{timeout:4000,maxBuffer:600000,stdio:['ignore','pipe','ignore']}));artwork={available:true,icons};}catch{}
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.txt':'text/plain'};
@@ -45,6 +45,9 @@ const server=createServer(async(req,res)=>{
      canvas.width=8;canvas.height=8;
      window.__qa.snapshot.catalog['pixel-8-pro'].image={dataUrl:canvas.toDataURL('image/jpeg'),author:'Test Author',license:'CC BY 4.0'};
    }
+   const scenario=${JSON.stringify(context.scenario)};
+   const phoneId='phone-test-123456789';
+   if(scenario==='phone')window.__qa.snapshot.devices.find(device=>device.id==='adb-usb').pairedPhoneId=phoneId;
    let pending=${Boolean(context.pending)};
    if(${JSON.stringify(context.scenario)}==='adb-dual'){const device=window.__qa.snapshot.devices.find(d=>d.id==='adb-offline');device.name='Note 11T';device.status='connected';device.adb.state='device';}
    window.addEventListener('message',event=>{if(event.source===document.querySelector('iframe').contentWindow&&event.data?.type==='flowhub:widget-config')window.__qa.savedConfig=event.data.config;});
@@ -54,8 +57,8 @@ const server=createServer(async(req,res)=>{
    if(method==='open_device_reference'){window.__qa.reference=widget?m.params.params:m.params;reply.result={opened:true};frame.contentWindow.postMessage(reply,'*');return;}
    if(method.startsWith('phone_')){
     const args=widget?m.params.params:m.params;
-    const phone={id:'phone-test-123456789',name:'K80 测试手机',canRecover:true,connected:true,route:'EasyTier',health:{version:'0.2.3',accessibilityConnected:true,batteryExempt:true}};
-    if(method==='phone_list')reply.result={phones:${JSON.stringify(context.scenario)}==='phone'?[phone]:[]};
+    const phone={id:phoneId,name:'K80 测试手机',canRecover:true,connected:true,route:'EasyTier',health:{version:'0.2.3',accessibilityConnected:true,batteryExempt:true}};
+    if(method==='phone_list')reply.result={phones:['phone','phone-unlinked'].includes(scenario)?[phone]:[]};
     else if(method==='phone_connect')reply.result=phone;
     else if(method==='phone_disconnect'){window.__qa.phoneDisconnected=true;reply.result={ok:true};}
     else if(method==='phone_recover'){window.__qa.recoveryStarts=(window.__qa.recoveryStarts||0)+1;window.__qa.recoveryRunning=true;reply.result={status:'running',stage:'easytier'};}
@@ -201,9 +204,29 @@ try{
  await send('Page.enable');await send('Runtime.enable');await send('Network.enable');await send('Emulation.setFocusEmulationEnabled',{enabled:true});await size(800);await navigate();
  acceptance:{
  if(phoneOnly){
+  await navigate('/qa?scenario=phone-unlinked');
+  await click('[data-category=adb]');
+  await wait('Boolean(document.querySelector(".dc-unlinked-phones [data-phone-recover]:enabled"))');
+  await check('document.querySelector(".dc-unlinked-phones")?.textContent.includes("K80 测试手机") && !document.querySelector(".dc-paired-adb-card")','a phone without a matching ADB row can still be recovered from the ADB filter');
   await navigate('/qa?scenario=phone');
-  await wait('document.querySelector(".dc-phone-row")?.textContent.includes("K80 测试手机")');
-  await check('!document.querySelector(".dc-phone-row").textContent.includes("token")','paired list exposes no credentials');
+  await wait('Boolean(document.querySelector(".dc-paired-adb-card .dc-card-paired"))');
+  await check('document.querySelectorAll(".dc-phone-row").length===1 && Boolean(document.querySelector(".dc-paired-adb-card [data-device=adb-usb]")) && !document.querySelector(".dc-unlinked-phones")','a verified phone has one card, with ADB details and Phone Bridge controls');
+  await check('!document.querySelector(".dc-phone-row").textContent.includes("token")','the card exposes no credentials');
+  await evaluate('document.querySelector(".dc-paired-adb-card [data-device]").focus()');
+  await keyboard('Tab','Tab',9);
+  await check('document.activeElement.textContent==="连接与操控"','Tab moves from ADB details to the separate remote control button');
+  await click('[data-category=adb]');
+  await check('Boolean(document.querySelector(".dc-paired-adb-card [data-phone-recover]")) && document.querySelector(".dc-adb-actions").textContent.includes("添加手机")','ADB filter keeps the combined card and pairing entry');
+  await click('[data-category=all]');
+  await evaluate('document.querySelector(".dc-search input").focus()');
+  await send('Input.insertText',{text:'K80 测试手机'});
+  await wait('document.querySelectorAll("[data-device]").length===1 && Boolean(document.querySelector(".dc-paired-adb-card"))');
+  report.checks.push('paired phone name finds the ADB card');
+  for(const width of [800,390,320]){
+   await size(width,800);
+   await check('document.documentElement.scrollWidth<=innerWidth && document.querySelector(".dc-paired-adb-card").scrollWidth<=document.querySelector(".dc-paired-adb-card").clientWidth','combined card fits '+width+' px');
+  }
+  await size(800);
   await wait('Boolean(document.querySelector(".dc-phone-row input[type=checkbox]"))');
   await check('!document.querySelector(".dc-phone-row input[type=checkbox]").checked','new phones default to manual recovery');
   await click('.dc-phone-row input[type=checkbox]');

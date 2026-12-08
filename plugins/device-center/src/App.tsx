@@ -4,7 +4,7 @@ import type {Api} from './api';
 import {DeviceArt,Icon} from './Icons';
 import {AdbPreferenceEditor} from './AdbPreferenceEditor';
 import {AdbDeviceDetail, adbIdentifierLabel} from './AdbDetail';
-import {PhoneBridge} from './PhoneBridge';
+import {PhoneBridge,type PhoneBridgeContent} from './PhoneBridge';
 import {BatteryHistory} from './BatteryHistory';
 import {KeyboardMode} from './KeyboardMode';
 import {KeyboardConnections,UsbPath,UsbTree} from './UsbConnections';
@@ -14,7 +14,7 @@ type Page='devices'|'power'|'events';
 type Filter='all'|Category;
 const validIntervals=[5,10,30,60];
 
-function DeviceCard({device,artwork,catalog,stale,preferences,onOpen}:{device:Device;artwork:Artwork;catalog?:DeviceCatalog;stale:boolean;preferences?:AdbPreferences;onOpen:(device:Device)=>void}) {
+function DeviceCard({device,artwork,catalog,stale,preferences,paired=false,onOpen}:{device:Device;artwork:Artwork;catalog?:DeviceCatalog;stale:boolean;preferences?:AdbPreferences;paired?:boolean;onOpen:(device:Device)=>void}) {
  const level=deviceBattery(device,stale);
  const name=deviceName(device,preferences);
  const low=level!==null&&(device.adb?level<(preferences?.lowBatteryThreshold??30):level<=20);
@@ -22,24 +22,42 @@ function DeviceCard({device,artwork,catalog,stale,preferences,onOpen}:{device:De
  const info=device.adb?adbConnectionSummary(device.adb):device.category==='display'?device.pixelResolution||'像素参数未提供':device.detail||categories.find(c=>c.id===device.category)?.short||'设备';
  const connection=device.adb?(stale?'上次 · ':'')+adbState(device.adb.state):'';
  const battery=device.adb?(level===null?'电量未知':`电量 ${level}%${low?'，低电量':''}`):'';
- return <Button variant="ghost" className={'dc-card '+(stale?'is-stale':'')} data-device={device.id} aria-haspopup="dialog" aria-label={[name,connection,battery,'查看详情'].filter(Boolean).join('，')} onClick={event=>{event.currentTarget.focus();onOpen(device);}}>
+ return <Button variant="ghost" className={'dc-card '+(stale?'is-stale':'')} data-device={device.id} aria-haspopup="dialog" aria-label={[name,connection,paired?'已配对':'',battery,'查看详情'].filter(Boolean).join('，')} onClick={event=>{event.currentTarget.focus();onOpen(device);}}>
   <DeviceArt device={device} artwork={artwork} catalog={catalog}/>
   <span className="dc-card-name">
-   <span className="dc-card-title"><strong title={name}>{name}</strong>{device.adb?<span className="dc-adb-state" data-tone={stale?'stale':device.adb.state==='device'?'connected':'disconnected'}>{connection}</span>:null}</span>
+   <span className="dc-card-title"><strong title={name}>{name}</strong>{device.adb?<span className="dc-adb-state" data-tone={stale?'stale':device.adb.state==='device'?'connected':'disconnected'}>{connection}</span>:null}{paired?<span className="dc-card-paired">已配对</span>:null}</span>
    <small title={info}>{info}</small>
   </span>
   <span className="dc-card-value">{level!==null?<><strong className={low?'low':''}>{level}<small>%</small></strong><span className={'dc-battery-track '+(low?'low':'')} style={{'--level':level+'%'} as CSSProperties}><i/></span></>:device.adb?<small>电量未知</small>:device.category==='display'?<strong className="dc-spec">{displaySpec(device)}</strong>:speed?<strong className="dc-spec">{speed[0]}</strong>:<small>{stale?'上次连接':device.kind==='headphones'||device.kind==='mouse'||device.kind==='keyboard'?'电量未提供':'已连接'}</small>}</span>
  </Button>;
 }
 
-function AdbSection({snapshot,devices,artwork,busy,query,preview,onRefresh,onOpen,onThreshold}:{snapshot:Snapshot;devices:Device[];artwork:Artwork;busy:boolean;query:string;preview:boolean;onRefresh:()=>void;onOpen:(device:Device)=>void;onThreshold:(value:string)=>Promise<void>}) {
- const report=snapshot.adb,stale=adbStale(report),count=snapshot.devices.filter(d=>d.category==='adb').length;
+function AdbSection({snapshot,devices,artwork,busy,query,preview,phoneBridge,onRefresh,onOpen,onThreshold}:{snapshot:Snapshot;devices:Device[];artwork:Artwork;busy:boolean;query:string;preview:boolean;phoneBridge:PhoneBridgeContent;onRefresh:()=>void;onOpen:(device:Device)=>void;onThreshold:(value:string)=>Promise<void>}) {
+ const report=snapshot.adb,stale=adbStale(report),adbDevices=snapshot.devices.filter(d=>d.category==='adb');
+ const phones=new Map(phoneBridge.phones.map(phone=>[phone.id,phone]));
+ const pairedIds=new Set(adbDevices.map(device=>device.pairedPhoneId));
+ const matchingIds=new Set(devices.map(device=>device.id));
+ const matchesPhone=(name:string|undefined)=>name?.toLocaleLowerCase().includes(query)??false;
+ const visible=adbDevices.filter(device=>matchingIds.has(device.id)||matchesPhone(phones.get(device.pairedPhoneId??'')?.name));
+ const unmatched=phoneBridge.phones.filter(phone=>!pairedIds.has(phone.id)&&matchesPhone(phone.name));
  const [thresholdOpen,setThresholdOpen]=useState(false);
- return <section className="dc-group dc-adb" aria-label="ADB 设备"><div className="dc-group-heading"><h2><Icon name="adb"/>ADB 设备<small>({count})</small></h2><div className="dc-adb-actions"><HelpPopover label="ADB 设备说明"><p>使用本机 ADB 查询 Android 设备和模拟器，已授权连接会额外读取电量。USB 与 ADB 分别表示物理连接和调试连接，同一台手机可以出现在两处。</p><p>离线、未授权或读不到电量时显示未知。点击设备进入详情可以编辑该连接的别名。</p></HelpPopover><Button className="dc-button" disabled={preview} aria-expanded={thresholdOpen} onClick={()=>setThresholdOpen(value=>!value)}>电量设置</Button><Button className="dc-button" disabled={busy} onClick={onRefresh} aria-label="刷新 ADB 设备"><Icon name="refresh"/>刷新</Button></div></div>
+ return <section className="dc-group dc-adb" aria-label="ADB 设备"><div className="dc-group-heading">
+  <div className="dc-group-label"><h2><Icon name="adb"/>ADB 设备<small>({adbDevices.length})</small></h2><HelpPopover label="ADB 设备说明">已配对手机的远控和恢复操作会显示在对应的 ADB 卡片上。USB 区域显示物理连接和设备拓扑。离线或未授权时电量会显示为未知。</HelpPopover></div>
+  <div className="dc-adb-actions">{phoneBridge.addPhoneButton}<Button className="dc-button" disabled={preview} aria-expanded={thresholdOpen} onClick={()=>setThresholdOpen(value=>!value)}>电量设置</Button><Button className="dc-button" disabled={busy} onClick={onRefresh} aria-label="刷新 ADB 设备" title="刷新 ADB 设备"><Icon name="refresh"/>刷新</Button></div>
+ </div>
+  {phoneBridge.warning}
   {thresholdOpen?<AdbPreferenceEditor kind="threshold" saved={String(snapshot.adbPreferences?.lowBatteryThreshold??30)} save={onThreshold}/>:null}
-  {report?.error?<div className="dc-warning" role="alert">{report.error}{count?' 以下为上次采集结果。':''}</div>:report?.at&&stale?<div className="dc-warning" role="status">ADB 数据已过期，以下为上次采集结果。</div>:null}
-  {devices.some(d=>d.adb?.state==='unauthorized')?<p className="dc-adb-hint" role="status">请在 Android 设备上确认调试授权，然后刷新。</p>:null}
-  {devices.length?<div className="dc-device-grid">{devices.map(device=><DeviceCard key={device.id} device={device} artwork={artwork} catalog={snapshot.catalog} stale={stale} preferences={snapshot.adbPreferences} onOpen={onOpen}/>)}</div>:!report?.error?<EmptyState className="dc-empty dc-adb-empty" title={!report?.checkedAt?'正在读取 ADB 设备':query&&count?'没有匹配的 ADB 设备':'没有检测到 ADB 设备'} description={!report?.checkedAt?'首次查询可能需要几秒。':query&&count?'尝试搜索别名、型号、序列号或连接状态。':'连接 Android 设备并启用 USB 调试，或启动模拟器后刷新。'}/>:null}
+  {report?.error?<div className="dc-warning" role="alert">{report.error}{adbDevices.length?' 以下为上次采集结果。':''}</div>:report?.at&&stale?<div className="dc-warning" role="status">ADB 数据已过期，以下为上次采集结果。</div>:null}
+  {visible.some(d=>d.adb?.state==='unauthorized')?<p className="dc-adb-hint" role="status">请在 Android 设备上确认调试授权，然后刷新。</p>:null}
+  {visible.length?<div className="dc-device-grid">{visible.map(device=>{
+   const phone=phones.get(device.pairedPhoneId??'');
+   const card=<DeviceCard key={device.id} device={device} artwork={artwork} catalog={snapshot.catalog} stale={stale} preferences={snapshot.adbPreferences} paired={!!phone} onOpen={onOpen}/>;
+   return phone?<article className="dc-paired-adb-card" key={device.id}>{card}{phoneBridge.renderPhone(phone,true)}</article>:card;
+  })}</div>:!unmatched.length&&!report?.error?<EmptyState className="dc-empty dc-adb-empty" title={!report?.checkedAt?'正在读取 ADB 设备':query&&adbDevices.length?'没有匹配的 ADB 设备':'没有检测到 ADB 设备'} description={!report?.checkedAt?'首次查询可能需要几秒。':query&&adbDevices.length?'尝试搜索设备名、别名、型号、序列号或连接状态。':'连接 Android 设备并启用 USB 调试，或启动模拟器后刷新。'}/>:null}
+  {unmatched.length?<section className="dc-unlinked-phones" aria-label="未关联 ADB 的配对手机">
+   <h3>未关联 ADB 的配对手机</h3>
+   <div className="dc-device-grid">{unmatched.map(phone=>phoneBridge.renderPhone(phone))}</div>
+  </section>:null}
  </section>;
 }
 
@@ -113,7 +131,7 @@ export function App({api}:{api:Api}) {
   d.adb?adbState(d.adb.state):'',d.adb?adbTransport(d.adb.transport):'',
   ...(d.adb?.connections??[]).flatMap(connection=>[connection.serial,adbState(connection.state),adbConnectionLabel(connection,true)])
  ].join(' ').toLocaleLowerCase().includes(search));
- const showAdb=filter==='adb'||filter==='all'&&Boolean(snapshot.adb?.available||snapshot.devices.some(d=>d.category==='adb'));
+ const showAdb=filter==='adb'||filter==='all';
  const current=selected?snapshot.devices.find(d=>d.id===selected.id||d.adb?.legacyIds?.includes(selected.id)):undefined;
  const detail=current||selected;
  const detailProfile=detail?.catalogKey?snapshot.catalog?.[detail.catalogKey]:undefined;
@@ -157,8 +175,9 @@ export function App({api}:{api:Api}) {
      const card=(device:Device)=><DeviceCard key={device.id} device={device} artwork={artwork} catalog={snapshot.catalog} stale={stale} onOpen={openDevice}/>;
      return devices.length?<section key={category.id} className="dc-group"><div className="dc-group-heading"><h2><Icon name={category.id}/>{category.label}<small>({devices.length})</small></h2>{category.id==='display'?<Button className="dc-button dc-display-settings" disabled={api.preview||settingsBusy} title={api.preview?'只读预览不打开系统设置':'在 macOS 中调整分辨率、刷新率、镜像／扩展和屏幕排列'} onClick={()=>void openDisplaySettings()}><Icon name="external"/>{settingsBusy?'正在打开…':'显示设置'}</Button>:null}</div>{category.id==='usb'?<UsbTree devices={devices} renderCard={card}/>:<div className="dc-device-grid">{devices.map(card)}</div>}</section>:null;
     })}
-    {showAdb?<AdbSection snapshot={snapshot} devices={visible.filter(d=>d.category==='adb')} artwork={artwork} busy={busy} query={query} preview={api.preview} onRefresh={()=>reload.current(true,true)} onOpen={openDevice} onThreshold={value=>saveAdbPreference('adb_set_low_battery_threshold',{threshold:Number(value)})}/>:null}
-    {filter==='all'?<PhoneBridge api={api} query={query}/>:null}
+    {showAdb?<PhoneBridge api={api}>{phoneBridge=><AdbSection snapshot={snapshot} devices={visible.filter(d=>d.category==='adb')}
+      artwork={artwork} busy={busy} query={search} preview={api.preview} phoneBridge={phoneBridge} onRefresh={()=>reload.current(true,true)}
+      onOpen={openDevice} onThreshold={value=>saveAdbPreference('adb_set_low_battery_threshold',{threshold:Number(value)})}/>}</PhoneBridge>:null}
    </Tabs.Panel>
    <Tabs.Panel value="power" className="dc-power-panel" tabIndex={-1}><PowerView snapshot={snapshot} stale={stale}/></Tabs.Panel>
    <Tabs.Panel value="events" className="dc-events" tabIndex={-1}>
