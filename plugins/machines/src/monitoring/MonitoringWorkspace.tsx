@@ -230,7 +230,8 @@ export function MonitoringWorkspace({ hostId, hostName, api, footerTarget }: { h
           {collectorState.message ? <p className={`monitor-workspace__collector-status monitor-workspace__collector-status--${collectorState.status}`} role={collectorState.status === 'error' ? 'alert' : 'status'}>{collectorState.message}</p> : null}
         </section>
         : view === 'traffic'
-        ? <CloudTrafficPanel machineName={hostName} draft={trafficDraft} netdataNodes={netdataNodes} result={trafficResult} state={trafficState} busy={busy} onChange={changeTraffic} />
+        ? <CloudTrafficPanel machineName={hostName} draft={trafficDraft} netdataNodes={netdataNodes} result={trafficResult} state={trafficState} busy={busy}
+            onChange={changeTraffic} onOpenZgoCloudPanel={() => api('openZgoCloudPanel')} />
         : <NetdataPanel instances={hostInstances} unassigned={unassigned} charts={charts} chartLoad={chartLoad} draft={netDraft} historyQuery={historyQuery} history={history} installDraft={installDraft} installHostName={hostName} installPreview={installPreview} suggestion={suggestion} state={netState} busy={busy} actions={netActions} />}
     </div>
     {view === 'netdata' && footerTarget ? createPortal(<>

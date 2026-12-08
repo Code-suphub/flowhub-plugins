@@ -14,3 +14,6 @@ html,body,#widget-root{height:100%;overflow:hidden;background:transparent}body{m
 .network-row--compact .bottom-metrics{column-gap:4px}
 
 .network-row--compact>:first-child{margin-left:0}
+.traffic-auth{border:0;padding:0;color:var(--fh-accent,#f7a454);background:transparent;text-align:start;cursor:pointer}
+.traffic-auth:hover{text-decoration:underline;text-underline-offset:2px}
+.traffic-auth:focus-visible{outline:2px solid var(--fh-accent,#f7a454);outline-offset:2px}
