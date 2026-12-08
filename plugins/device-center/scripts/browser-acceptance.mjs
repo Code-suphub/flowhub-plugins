@@ -59,7 +59,7 @@ const server=createServer(async(req,res)=>{
     const args=widget?m.params.params:m.params;
     const phone={id:phoneId,name:'K80 测试手机',canRecover:true,connected:true,route:'EasyTier',health:{version:'0.2.3',accessibilityConnected:true,batteryExempt:true}};
     if(method==='phone_list')reply.result={phones:['phone','phone-unlinked'].includes(scenario)?[phone]:[]};
-    else if(method==='phone_connect')reply.result=phone;
+    else if(method==='phone_connect'){window.__qa.nativePattern=args.nativePattern;reply.result=phone;}
     else if(method==='phone_disconnect'){window.__qa.phoneDisconnected=true;reply.result={ok:true};}
     else if(method==='phone_recover'){window.__qa.recoveryStarts=(window.__qa.recoveryStarts||0)+1;window.__qa.recoveryRunning=true;reply.result={status:'running',stage:'easytier'};}
     else if(method==='phone_recovery_status'){reply.result={...(!window.__qa.recoveryRunning?{status:'idle'}:window.__qa.recoveryError?{status:'failed',stage:'connecting-adb',error:window.__qa.recoveryError}:window.__qa.recoveryDone?{status:'success',stage:'ready',identityVerified:true}:{status:'running',stage:'wireless-settings'}),autoEnabled:window.__qa.phoneAuto===true,automatic:{reason:'online',attempts:0,maxAttempts:3}};}
@@ -154,7 +154,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 const profile=await mkdtemp(join(tmpdir(),'flowhub-devices-browser-'));
-const chromePath=process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const chromePath=process.env.CHROME_PATH || process.env.FLOWHUB_TEST_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const chrome=spawn(chromePath,['--headless=new','--remote-debugging-port=0',`--user-data-dir=${profile}`,'--no-first-run','--disable-gpu','--disable-site-isolation-trials','--disable-features=IsolateOrigins,site-per-process','about:blank'],{stdio:'ignore'});
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 let socket;
@@ -236,6 +236,8 @@ try{
   report.checks.push('fresh pairing keeps automatic recovery disabled until explicitly enabled');
   await evaluate('[...document.querySelectorAll(".dc-phone-row button")].find(b=>b.textContent==="连接与操控").click()');
   await wait('Boolean(document.querySelector(".dc-phone-screen img"))');
+  if(await parent('window.__qa.nativePattern')!==true)throw Error('Connect button did not opt in to the native pattern prompt');
+  report.checks.push('only the explicit connection requests the native pattern prompt');
   await sleep(1100);
   if(await parent('window.__qa.phoneFrames')<2)throw Error('Continuous frames did not refresh');report.checks.push('continuous view refreshes without ADB');
   const phoneImage=await evaluate('(()=>{const r=document.querySelector(".dc-phone-screen img").getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,dy:r.height*.15};})()');

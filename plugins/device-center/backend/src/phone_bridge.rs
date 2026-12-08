@@ -4,8 +4,9 @@ use reqwest::{blocking::Client, Url};
 use ring::{aead, digest, rand::{SecureRandom, SystemRandom}};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{collections::{BTreeMap, HashMap}, io::Read, path::PathBuf, sync::{Arc, Mutex, OnceLock}, time::Duration};
+use std::{collections::{BTreeMap, HashMap}, io::Read, path::PathBuf, sync::{Arc, Mutex, OnceLock}, time::{Duration, Instant}};
 mod recovery;
+mod pattern;
 pub(crate) mod automatic;
 
 const FILE: &str = "phone-bridge.json";
@@ -22,7 +23,14 @@ struct RecoveryBinding { alias:String, identity:String }
 #[derive(Default, Serialize, Deserialize)]
 struct Config { #[serde(default)] phones: Vec<Phone> }
 #[derive(Default)]
-struct Live { route: Option<usize>, session: Option<String>, health: Value, error: Option<String> }
+struct Live {
+    route: Option<usize>,
+    session: Option<String>,
+    health: Value,
+    error: Option<String>,
+    pattern: Option<pattern::Window>,
+    resume_after_pattern: Option<Instant>,
+}
 static CONFIG: Mutex<()> = Mutex::new(());
 type Sessions = Mutex<HashMap<String, Arc<Mutex<Live>>>>;
 static LIVE: OnceLock<Sessions> = OnceLock::new();
@@ -157,16 +165,40 @@ fn choose(p:&Phone,s:&mut Live)->Result<(),String> {
 fn needs_wake(display:&Value)->bool {
     display["secure"]==false && (display["screenOn"]==false || display["locked"]==true)
 }
-fn start_viewer(p:&Phone,s:&mut Live)->Result<(),String> {
+fn start_viewer(p:&Phone,s:&mut Live)->Result<Value,String> {
     let route=s.route.ok_or("线路未连接")?;
     let result=rpc(p,route,"viewer.start",json!({}))?;
     s.session=result["session"].as_str().map(String::from);
     if needs_wake(&result["display"]) { rpc(p,route,"wake",json!({}))?; }
-    Ok(())
+    Ok(result["display"].clone())
 }
 fn summary(p:&Phone,s:&Live)->Value {json!({"id":p.id,"name":p.name,"connected":s.route.is_some(),"viewing":s.session.is_some(),
     "route":s.route.map(|i|if i<p.routes.len(){p.routes[i].label.as_str()}else{"腾讯上海中转"}),"error":s.error,"health":s.health,
     "routes":p.routes.iter().map(|r|r.label.clone()).collect::<Vec<_>>(),"relay":p.relay.is_some(),"canRecover":p.adb_recovery.is_some(),"autoRecovery":p.auto_recovery})}
+
+pub(crate) fn unlock_by_alias(alias: &str) -> Result<Value, String> {
+    let phone = {
+        let _guard = CONFIG.lock().map_err(|_| "配对配置忙")?;
+        let mut matches = read()?.phones.into_iter().filter(|phone| {
+            phone.adb_recovery.as_ref().is_some_and(|binding| binding.alias == alias)
+        });
+        let phone = matches.next().ok_or("外设中心未绑定这个 ADB 别名")?;
+        if matches.next().is_some() {
+            return Err("多个 Phone Bridge 配对使用这个 ADB 别名，无法确定要解锁的手机".into());
+        }
+        phone
+    };
+    validate(&phone)?;
+    let shared = live(&phone.id)?;
+    let mut session = shared.try_lock().map_err(|_| "手机正在处理另一项操作")?;
+    let status = if session.pattern.as_mut().is_some_and(pattern::Window::active) {
+        "prompt-active"
+    } else {
+        session.pattern = pattern::Window::open(&phone)?;
+        if session.pattern.is_some() { "prompt-opened" } else { "already-unlocked" }
+    };
+    Ok(json!({"alias": alias, "status": status}))
+}
 
 pub fn dispatch(method:&str,params:&Value)->Result<Value,String> {
     if method=="phone_list" {
@@ -201,26 +233,60 @@ pub fn dispatch(method:&str,params:&Value)->Result<Value,String> {
         if method=="phone_recovery_status" {let mut value=recovery::status(id)?;value["autoEnabled"]=json!(p.auto_recovery);value["automatic"]=automatic::summary(id);return Ok(value);}
         let shared=live(id)?;let mut s=shared.try_lock().map_err(|_|"手机正在处理上一项请求，请稍候")?;
         if method=="phone_remove" {
+            s.pattern=None;
+            pattern::forget(&p)?;
             if let (Some(route),Some(session))=(s.route,s.session.as_ref()){let _=rpc(&p,route,"viewer.stop",json!({"session":session}));}
             let _guard=CONFIG.lock().map_err(|_|"配对配置忙")?;let mut config=read()?;config.phones.retain(|p|p.id!=id);
             crate::local_preferences::write(&root()?,FILE,&config).map_err(|_|"无法取消配对")?;*s=Live::default();return Ok(json!({"removed":true}));
         }
         match method {
-            "phone_connect"=>{choose(&p,&mut s)?;start_viewer(&p,&mut s)?;Ok(summary(&p,&s))},
-            "phone_disconnect"=>{let result=if let (Some(route),Some(session))=(s.route,s.session.as_ref()){rpc(&p,route,"viewer.stop",json!({"session":session}))}else{Ok(Value::Null)};s.session=None;s.route=None;result?;Ok(summary(&p,&s))},
+            "phone_connect"=>{
+                s.resume_after_pattern=None;
+                choose(&p,&mut s)?;
+                let display=start_viewer(&p,&mut s)?;
+                if pattern::should_offer(&s.health["model"], &display, params["nativePattern"]==true)
+                    && !s.pattern.as_mut().is_some_and(pattern::Window::active) {
+                    s.pattern=pattern::Window::open(&p).ok().flatten();
+                }
+                Ok(summary(&p,&s))
+            },
+            "phone_disconnect"=>{s.pattern=None;s.resume_after_pattern=None;let result=if let (Some(route),Some(session))=(s.route,s.session.as_ref()){rpc(&p,route,"viewer.stop",json!({"session":session}))}else{Ok(Value::Null)};s.session=None;s.route=None;result?;Ok(summary(&p,&s))},
             "phone_wake"=>{if s.route.is_none(){choose(&p,&mut s)?;}rpc(&p,s.route.unwrap(),"wake",json!({}))},
             "phone_frame"=>{
+                if s.pattern.as_mut().is_some_and(pattern::Window::unlock_confirmed) {
+                    s.pattern=None;
+                    // Android's hierarchy dump can rebind the accessibility service.
+                    s.session=None;
+                    s.resume_after_pattern=Some(Instant::now()+Duration::from_secs(20));
+                }
+                if let Some(deadline)=s.resume_after_pattern {
+                    if Instant::now()>=deadline {
+                        s.resume_after_pattern=None;
+                        return Err("K80 已解锁，投屏暂未恢复，请重新连接。".into());
+                    }
+                    choose(&p,&mut s)?;
+                    start_viewer(&p,&mut s)?;
+                    s.resume_after_pattern=None;
+                }
                 if s.session.is_none(){return Err("请先连接手机".into());}
                 match rpc(&p,s.route.ok_or("线路已断开")?,"viewer.frame",json!({"session":s.session})) {
-                    Ok(mut frame)=>{frame["route"]=json!(s.route.map(|i|if i<p.routes.len(){p.routes[i].label.as_str()}else{"腾讯上海中转"}));Ok(frame)},
+                    Ok(mut frame)=>{s.pattern=None;s.error=None;frame["route"]=json!(s.route.map(|i|if i<p.routes.len(){p.routes[i].label.as_str()}else{"腾讯上海中转"}));Ok(frame)},
                     Err(e) if e=="线路不可达或响应超时" || e=="手机未连接中转" || e=="回执读取失败" => {
                         // Only read operations reconnect. A control command is never replayed.
                         choose(&p,&mut s)?;
                         start_viewer(&p,&mut s)?;
                         let mut frame=rpc(&p,s.route.unwrap(),"viewer.frame",json!({"session":s.session}))?;
+                        s.pattern=None;
+                        s.error=None;
                         frame["route"]=json!(s.route.map(|i|if i<p.routes.len(){p.routes[i].label.as_str()}else{"腾讯上海中转"}));Ok(frame)
                     },
-                    Err(e)=>{s.error=Some(e.clone());Err(e)}
+                    Err(e)=>{
+                        if s.pattern.as_mut().is_some_and(pattern::Window::active)
+                            && (e.contains("锁定") || e=="投屏会话已结束，请重新连接") {
+                            return Err("请在 Mac 的图案解锁窗口继续。".into());
+                        }
+                        s.error=Some(e.clone());Err(e)
+                    }
                 }
             },
             "phone_action"=>{

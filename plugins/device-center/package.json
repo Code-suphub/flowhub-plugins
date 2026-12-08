@@ -1,10 +1,10 @@
 {
   "name": "flowhub-device-center-plugin",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "cargo test --manifest-path backend/Cargo.toml && pnpm run typecheck && node --test tests/*.test.mjs",
+    "test": "cargo test --manifest-path backend/Cargo.toml && pnpm run typecheck && node --test tests/*.test.mjs && python3 -B tests/pattern-gesture.test.py",
     "typecheck": "tsc --noEmit",
     "test:browser": "node scripts/browser-acceptance.mjs",
     "build:ui": "vite build --config vite.config.mjs",

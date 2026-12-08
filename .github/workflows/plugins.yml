@@ -74,6 +74,9 @@ jobs:
           cache: ${{ steps.package-manager.outputs.name }}
           cache-dependency-path: plugins/${{ matrix.plugin }}/${{ steps.package-manager.outputs.lock }}
       - uses: dtolnay/rust-toolchain@stable
+      - name: Prepare Android SDK for the Device Center input helper
+        if: matrix.plugin == 'device-center'
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - uses: astral-sh/setup-uv@v6
         if: matrix.plugin == 'machines'
       - run: |

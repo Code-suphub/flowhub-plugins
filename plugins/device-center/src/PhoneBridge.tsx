@@ -29,7 +29,7 @@ function Viewer({api,phone,onClose}:{api:Api;phone:Phone;onClose:()=>void}) {
    })();framePending.current=request;await request;framePending.current=null;
    if(alive.current)timer.current=setTimeout(()=>void poll(),latest.current?400:2500);
   }
-  const connected=api.request<Phone>('phone_connect',{id:phone.id}).then(()=>{if(alive.current){setConnecting(false);void poll();}}).catch(e=>{if(alive.current){setConnecting(false);setError(e instanceof Error?e.message:'无法连接手机');}});
+  const connected=api.request<Phone>('phone_connect',{id:phone.id,nativePattern:true}).then(()=>{if(alive.current){setConnecting(false);void poll();}}).catch(e=>{if(alive.current){setConnecting(false);setError(e instanceof Error?e.message:'无法连接手机');}});
   return ()=>{alive.current=false;clearTimeout(timer.current);latest.current=null;void (async()=>{await connected;await framePending.current;try{await operation.current;}catch{}await api.request('phone_disconnect',{id:phone.id});})().catch(()=>{});};
  },[api,phone.id]);
  async function action(body:Record<string,unknown>,observed=latest.current) {
