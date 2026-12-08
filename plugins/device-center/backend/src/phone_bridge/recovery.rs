@@ -222,7 +222,7 @@ fn run_helper(program:&str,args:&[&str])->Result<Vec<u8>,String>{
     if bytes.len()>16384{return Err("恢复助手回执超过限制".into());}
     Ok(bytes)
 }
-fn helper(p:&Phone)->Result<(String,String),String>{
+pub(super) fn helper(p:&Phone)->Result<(String,String),String>{
     use std::os::unix::fs::{MetadataExt,PermissionsExt};
     let b=binding(p)?;
     let path=std::env::var_os("FLOWHUB_TOOLKIT_ADB_CONFIG").map(PathBuf::from).or_else(||std::env::var_os("HOME").map(PathBuf::from).map(|h|h.join(".config/toolkit/adb-devices.json"))).ok_or("ADB 配置不可用")?;

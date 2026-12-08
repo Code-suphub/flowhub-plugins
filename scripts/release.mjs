@@ -43,12 +43,22 @@ function bundle(id,target){
   if(built.id!==m.id||built.version!==m.version)throw Error('Build manifest does not match source manifest; run pnpm run build first');
   if(target!==`macos-${process.arch==='arm64'?'aarch64':process.arch==='x64'?'x86_64':'unsupported'}`||process.platform!=='darwin')throw Error('Runner architecture mismatch');
   const files={};
-  const add=relative=>{const full=path.join(buildDir,relative),stat=fs.lstatSync(full);if(stat.isSymbolicLink())throw Error('Symlinks not allowed');if(stat.isDirectory()){for(const name of fs.readdirSync(full).sort())add(`${relative}/${name}`);}else if(stat.isFile())files[relative]=fs.readFileSync(full).toString('base64');else throw Error('Unsupported file');};
-  add('flowhub-plugin.json');add('ui');add(m.executable);
+  const executables=[];
+  const add=relative=>{
+    const full=path.join(buildDir,relative),stat=fs.lstatSync(full);
+    if(stat.isSymbolicLink())throw Error('Symlinks not allowed');
+    if(stat.isDirectory()){for(const name of fs.readdirSync(full).sort())add(`${relative}/${name}`);return;}
+    if(!stat.isFile())throw Error('Unsupported file');
+    files[relative]=fs.readFileSync(full).toString('base64');
+    if(path.posix.dirname(relative)==='bin' && (stat.mode & 0o111))executables.push(relative);
+  };
+  add('flowhub-plugin.json');add('ui');
+  if(fs.existsSync(path.join(buildDir,'bin')))add('bin');
+  if(!files[m.executable])add(m.executable);
   if(!files[m.ui])throw Error('Missing entry page');
   fs.mkdirSync('release-output',{recursive:true});
   const name=`${id}-${m.version}-${target}.fhplugin`,output=path.join('release-output',name);
-  const bytes=Buffer.from(JSON.stringify({schema:2,files}));if(bytes.length>192*1024*1024)throw Error('Bundle too large');fs.writeFileSync(output,bytes);
+  const bytes=Buffer.from(JSON.stringify({schema:2,files,executables}));if(bytes.length>192*1024*1024)throw Error('Bundle too large');fs.writeFileSync(output,bytes);
   execFileSync('minisign',['-S','-s',process.env.PLUGIN_SIGNING_KEY_FILE,'-m',output,'-x',`${output}.minisig`]);
   execFileSync('minisign',['-V','-p','release-key.pub','-m',output,'-x',`${output}.minisig`]);
   const sha256=createHash('sha256').update(bytes).digest('hex');
