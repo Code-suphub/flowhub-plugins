@@ -113,6 +113,8 @@ struct CatalogDevice<'a> {
     device: &'a Device,
     #[serde(skip_serializing_if = "Option::is_none")]
     catalog_key: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    paired_phone_id: Option<&'a str>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     keyboard_mode_candidate: bool,
 }
@@ -511,12 +513,14 @@ impl State {
             for (key, value) in sample { power[key] = value.clone(); }
         }
         let mut catalog = BTreeMap::new();
+        let phone_links = phone_bridge::adb_links(&self.adb.devices);
         let devices: Vec<_> = self.scan.devices.iter().chain(self.adb.devices.iter()).map(|device| {
             let catalog_key = device_catalog::identify(device).map(|entry| {
                 catalog.entry(entry.key).or_insert_with(|| self.catalog.profile(entry));
                 entry.key
             });
-            CatalogDevice { device, catalog_key, keyboard_mode_candidate: keyboard_mode::location(device).is_some() }
+            CatalogDevice { device, catalog_key, paired_phone_id: phone_links.get(&device.id).map(String::as_str),
+                keyboard_mode_candidate: keyboard_mode::location(device).is_some() }
         }).collect();
         json!({"at":self.at, "stale":self.stale(), "devices":devices,"catalog":catalog,"adb":self.adb.value(),"widgetOrder":self.widget_order.value(),"adbPreferences":self.adb_preferences.value(),
             "power":power, "events":self.events, "error":self.error,
