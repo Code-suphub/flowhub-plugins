@@ -74,9 +74,17 @@ jobs:
           cache: ${{ steps.package-manager.outputs.name }}
           cache-dependency-path: plugins/${{ matrix.plugin }}/${{ steps.package-manager.outputs.lock }}
       - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-java@v4
+        if: matrix.plugin == 'device-center'
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Prepare Android SDK for the Device Center input helper
         if: matrix.plugin == 'device-center'
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: false
       - uses: astral-sh/setup-uv@v6
         if: matrix.plugin == 'machines'
       - run: |
