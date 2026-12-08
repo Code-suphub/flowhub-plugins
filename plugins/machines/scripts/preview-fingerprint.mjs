@@ -234,7 +234,11 @@ const INTERACTIONS = `(async () => {
       [{error:'zgoCloud 认证已过期，请重新从浏览器复制 Cookie 和 XSRF Token'},'流量需认证']
     ]) {
       init({config:{row:'a',metrics:['traffic']},snapshot:{rows:[{id:'a',name:'zogcloud',status:'healthy',traffic:{...traffic,at:new Date().toISOString()}}]}});
-      await waitFor(() => document.querySelector('.traffic-metric b')?.textContent === label, '流量类型与数值必须在卡片上明确显示：'+label);
+      await waitFor(() => document.querySelector('.traffic-metric')?.textContent.trim() === label, '流量类型与数值必须在卡片上明确显示：'+label);
+      if (label === '流量需认证') {
+        check(document.querySelector('button.traffic-auth')?.getAttribute('aria-label')?.includes('打开 ZgoCloud 控制面板'),
+          '认证提示应能打开 ZgoCloud 控制面板');
+      }
     }
     init({config:{row:'removed'},snapshot}); await tick();
     check(document.body.textContent.includes('目标已移除'), '已删除目标不能回退显示另一机器');
