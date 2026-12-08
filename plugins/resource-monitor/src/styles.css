@@ -126,7 +126,7 @@
   .resource-help-list>span {display:block}
   .resource-help-list strong {color:var(--fh-text);font-weight:600;margin-inline-end:4px}
   .system-strip {
-    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 12px;
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 12px;
     padding:10px 0;margin-bottom:12px;border-block:1px solid var(--fh-border)
   }
   .system-strip>div {display:grid;align-content:start;gap:3px;font-size:12px}
@@ -325,7 +325,7 @@
   .widget-summary-columns dd {margin:3px 0;font-size:18px;font-weight:600;overflow-wrap:anywhere}
   .widget-summary-capacity {font-size:11px;font-weight:400}
   .widget-summary-compact {display:grid;font-size:12px}
-  .widget-summary-memory>span+span {font-size:11px;color:var(--fh-muted)}
+  .widget-summary-memory>span+span,.widget-summary-disk {font-size:11px;color:var(--fh-muted)}
   .widget-system-summary[data-layout=columns] .widget-summary-columns {display:grid}
   .widget-system-summary[data-layout=columns] .widget-summary-compact {display:none}
   @container(min-width:400px) {
@@ -333,7 +333,8 @@
     .widget-system-summary[data-layout=auto] .widget-summary-compact {display:none}
   }
   .widget--card> :not(.widget-list) {flex-shrink:0}
-  .widget-list {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border-radius:6px}
+  /* Keep absolutely positioned screen-reader labels inside the scrollport. */
+  .widget-list {position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:none;scrollbar-gutter:stable;border-radius:6px}
   :is(.row-detail-scroll,.widget-list,.widget-sort):focus-visible {outline:none;box-shadow:inset 0 0 0 2px var(--focus-ring)}
   @media (forced-colors: active) {
     :is(.row-detail-scroll,.widget-list,.widget-sort):focus-visible {outline:2px solid Highlight;outline-offset:-2px}

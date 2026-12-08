@@ -5,10 +5,10 @@ import {SearchInput} from './SearchInput';
 import {RequestDetails} from './RequestDetails';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
-import type {Api,BackgroundService,ServicePlan,ServiceSnapshot} from './types';
+import type {Api,BackgroundService,Process,ServicePlan,ServiceSnapshot} from './types';
 import {ResourceDrawer} from './ResourceDrawer';
 import {confirmationLayout} from './confirmationLayout';
-import {filterServices,serviceInScope,serviceStatus,type ServiceFilter} from './service-model';
+import {canBatchPause,filterServices,pauseReviewedServices,readLocalServiceProjects,serviceInScope,serviceStatus,type BatchPauseResult,type ServiceFilter} from './service-model';
 
 const serviceFilters=[
   {value:'all',label:'全部'},
@@ -51,13 +51,25 @@ export function useBackgroundServices(api:Api,active:boolean){
 /** 展示登记服务及其暂停、恢复确认流程。 */
 export function BackgroundServices({api,data,error,scope,onClose,onRefresh,onChanged,onAuthorize,withOperation}:{api:Api;data?:ServiceSnapshot;error:DisplayError;scope?:{appPath?:string;ids?:string[];name?:string};onClose:()=>void;onRefresh:()=>Promise<void>;onChanged:()=>void;onAuthorize:()=>void;withOperation:<T>(action:()=>Promise<T>)=>Promise<T>}){
   const [query,setQuery]=useState(''),[plan,setPlan]=useState<ServicePlan>(),[busy,setBusy]=useState(false),[failure,setFailure]=useState<DisplayError>(''),[notice,setNotice]=useState('');
+  const [batch,setBatch]=useState<BackgroundService[]>(),[batchResult,setBatchResult]=useState<BatchPauseResult>();
+  const [projects,setProjects]=useState<ReadonlyMap<number,Process>>(()=>new Map());
   const [status,setStatus]=useState<ServiceFilter>('all');
   const [expires,setExpires]=useState(0),[remaining,setRemaining]=useState(0);
   const alive=useRef(true),operating=useRef(false);
+  const refreshButton=useRef<HTMLButtonElement>(null);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+  useEffect(()=>{
+    if(!data||api.preview)return;
+    let current=true;
+    void readLocalServiceProjects(api,data.services).then(
+      value=>{if(current)setProjects(value);},
+      ()=>{if(current)setProjects(new Map());},
+    );
+    return()=>{current=false;};
+  },[api,data]);
   useEffect(()=>{if(!plan)return;const tick=()=>setRemaining(Math.max(0,Math.ceil((expires-Date.now())/1000)));tick();const timer=setInterval(tick,500);return()=>clearInterval(timer);},[plan,expires]);
   async function prepare(service:BackgroundService,action:'stop'|'resume'){
-    if(api.preview||operating.current)return;operating.current=true;setBusy(true);setFailure('');setNotice('');
+    if(api.preview||operating.current)return;operating.current=true;setBusy(true);setFailure('');setNotice('');setBatchResult(undefined);
     try{const value=await withOperation(()=>api.invoke<ServicePlan>('service_preview',{id:service.id,action}));if(alive.current){setPlan(value);setExpires(Date.now()+value.expiresIn*1000);}}
     catch(reason){if(alive.current)setFailure(displayError(reason));}
     finally{operating.current=false;if(alive.current)setBusy(false);}
@@ -68,29 +80,45 @@ export function BackgroundServices({api,data,error,scope,onClose,onRefresh,onCha
     catch(reason){if(alive.current){setFailure(displayError(reason));setPlan(undefined);}}
     finally{operating.current=false;if(alive.current)setBusy(false);}
   }
+  async function executeBatch(){
+    if(!batch||api.preview||operating.current)return;
+    operating.current=true;setBusy(true);
+    try{
+      const result=await withOperation(()=>pauseReviewedServices(api,batch));
+      if(alive.current){setBatchResult(result);onChanged();await onRefresh();}
+      if(alive.current)setBatch(undefined);
+    } finally {operating.current=false;if(alive.current)setBusy(false);}
+  }
   const scoped=data?.services.filter(service=>serviceInScope(service,scope))??[];
   const rows=filterServices(scoped,query,status);
+  const batchCandidates=rows.filter(service=>canBatchPause(service,service.identity?projects.get(service.identity.pid):undefined));
   const shownError=failure||error;
-  return <ResourceDrawer open title={scope?.name?`${scope.name} · 后台服务`:'后台服务'} zIndex={1400} onClose={()=>{if(!busy&&!plan)onClose();}} closable={!busy&&!plan} mask={{closable:!busy&&!plan}} keyboard={!busy&&!plan} className="background-service-drawer">
+  const locked=busy||!!plan||!!batch;
+  return <ResourceDrawer open title={scope?.name?`${scope.name} · 后台服务`:'后台服务'} zIndex={1400} onClose={()=>{if(!locked)onClose();}} closable={!locked} mask={{closable:!locked}} keyboard={!locked} className="background-service-drawer">
     <div className="resource-drawer-toolbar">
       <SearchInput className="drawer-search" value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}
         placeholder="搜索服务名称、PID 或路径" aria-label="搜索后台服务"/>
       <Select className="drawer-filter" aria-label="后台服务状态" options={serviceFilters}
         value={status} onChange={value=>setStatus(value as ServiceFilter)}/>
-      <Button size="sm" className="compact-button" disabled={busy||!!plan} onClick={()=>{setFailure('');void onRefresh();}}>刷新</Button>
+      <Button ref={refreshButton} size="sm" className="compact-button" disabled={locked} onClick={()=>{setFailure('');void onRefresh();}}>刷新</Button>
+      {batchCandidates.length?<Button size="sm" className="compact-button" variant="danger" disabled={api.preview||locked||!!error} onClick={()=>{setFailure('');setNotice('');setBatchResult(undefined);setBatch(batchCandidates);}}>一键暂停 ({batchCandidates.length})</Button>:null}
     </div>
+    <p className="muted text-xs mt-2">{data?.supported&&!error&&!api.preview&&!batchCandidates.length?'当前列表没有可一键暂停的普通后台服务。':''}暂停仅在本次开机或登录会话内生效。重新登录或重启后，服务可能按原配置再次启动。</p>
     {api.preview?<Alert type="info" title="只读预览，不执行服务操作。" className="mt-2"/>:null}
     {shownError?<Alert type="warning" showIcon title={errorText(shownError)} description={shownError instanceof RequestError?<RequestDetails error={shownError}/>:undefined} className="mt-2" action={/授权|升级|未连接|连接系统/.test(errorText(shownError))?<Button size="sm" onClick={onAuthorize}>检查授权</Button>:<Button size="sm" onClick={()=>{setFailure('');void onRefresh();}}>刷新列表</Button>}/>:null}
     {notice?<Alert type="success" showIcon title={notice} className="mt-2"/>:null}
+    {batchResult?<Alert type={batchResult.failures.length?'warning':'success'} showIcon className="mt-2"
+      title={`已暂停 ${batchResult.paused} 项${batchResult.failures.length?`，${batchResult.failures.length} 项未能确认`:''}${batchResult.unchecked?`，${batchResult.unchecked} 项未尝试`:''}`}
+      description={batchResult.failures.length?<ul>{batchResult.failures.map((message,index)=><li key={index}>{message}</li>)}</ul>:undefined}/>:null}
     <div className="resource-drawer-list">
       <div className="grid gap-3">{rows.map(service=>{
         const state=serviceStatus(service);
         return <article className="background-service-record" key={service.id}>
         <div className="flex flex-wrap items-center gap-2"><strong className="min-w-0 flex-1">{service.name}</strong><Tag color={statusColors[state]}>{statusLabels[state]}</Tag></div>
         <div className="muted text-xs mt-1">{service.label} · {service.domain}{service.identity?` · PID ${service.identity.pid}`:''}{!service.paused&&service.restartHint?` · ${service.restartHint}`:''}</div>
-        <details className="text-xs mt-2"><summary>配置与范围</summary><div className="path muted mt-1">程序：{service.program}<br/>配置：{service.plistPath}</div></details>
+        <details className="text-xs mt-2"><summary>配置与范围</summary><div className="path muted mt-1">程序：{service.program}<br/>配置：{service.plistPath}{service.identity?.started?<><br/>进程启动时间：{new Date(service.identity.started/1000).toLocaleString()}</>:null}</div></details>
         {service.blockedReason?<p className="warning text-xs mt-2">{service.blockedReason}</p>:null}
-        <div className="flex justify-end mt-2">{service.paused?<Button size="sm" disabled={api.preview||busy||!!plan||!service.canResume} onClick={()=>void prepare(service,'resume')}>恢复</Button>:<Button size="sm" variant="danger" disabled={api.preview||busy||!!plan||!service.canStop} onClick={()=>void prepare(service,'stop')}>暂停服务</Button>}</div>
+        <div className="flex justify-end mt-2">{service.paused?<Button size="sm" disabled={api.preview||locked||!service.canResume} onClick={()=>void prepare(service,'resume')}>恢复</Button>:<Button size="sm" variant="danger" disabled={api.preview||locked||!service.canStop} onClick={()=>void prepare(service,'stop')}>暂停服务</Button>}</div>
       </article>;})}</div>
       {!rows.length?<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={data?(scoped.length?'没有符合筛选条件的后台服务':'当前范围没有可管理的后台服务'):error?'服务列表暂不可读取':'正在读取后台服务…'}/>:null}
     </div>
@@ -99,6 +127,16 @@ export function BackgroundServices({api,data,error,scope,onClose,onRefresh,onCha
       {plan?.action==='stop'?<p className="muted text-xs mb-3">{plan.service.domain==='system'?'本次开机内暂停，影响所有用户。自启动设置保留。':'暂停仅限当前会话，自启动设置保留。'}</p>:null}
       {plan?<Descriptions column={1} size="small" items={[{key:'label',label:'服务',children:plan.service.label},{key:'domain',label:'范围',children:plan.service.domain},{key:'pid',label:'当前 PID',children:plan.service.identity?.pid??'未运行'},{key:'program',label:'程序',children:<span className="path">{plan.service.program}</span>},{key:'path',label:'配置文件',children:<span className="path">{plan.service.plistPath}</span>}]}/>:null}
       {failure?<Alert type="error" title={errorText(failure)} description={failure instanceof RequestError?<RequestDetails error={failure}/>:undefined}/>:null}
+    </Modal>
+    <Modal {...confirmationLayout} title={`暂停 ${batch?.length??0} 项后台服务？`} open={!!batch} zIndex={1600}
+      confirmLoading={busy} closable={!busy} mask={{closable:false}} keyboard={!busy}
+      afterClose={()=>{if(batchResult&&document.activeElement===document.body)refreshButton.current?.focus({preventScroll:true});}}
+      onCancel={()=>{if(!busy)setBatch(undefined);}} onOk={()=>void executeBatch()}
+      okText={busy?'正在暂停…':'确认暂停'} cancelText="取消" okButtonProps={{danger:true,disabled:api.preview}} cancelButtonProps={{disabled:busy}}>
+      <Alert type="warning" showIcon title="暂停下列服务可能中断连接、同步或任务。自启动设置会保留。" className="mb-3"/>
+      <ul className="grid gap-2 text-sm" aria-label="本次暂停范围">
+        {batch?.map(service=><li key={service.id}><strong>{service.name}</strong><div className="muted text-xs">{service.label}{service.identity?` · PID ${service.identity.pid}`:' · 已登记，等待触发'}</div></li>)}
+      </ul>
     </Modal>
   </ResourceDrawer>;
 }

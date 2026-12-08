@@ -4,7 +4,7 @@
   const wait=async(predicate,message,limit=300)=>{for(let i=0;i<limit;i++){if(predicate())return;await new Promise(done=>setTimeout(done,10));}throw Error(message);};
   const frames=[];
   const token='card-test-token';
-  const snapshot={at:Date.now(),system:{totalMemory:34359738368,usedMemory:15247133900,cpuUsage:12.8,swapUsed:24105457336,pressure:'normal'},rows:Array.from({length:28},(_,index)=>({
+  const snapshot={at:Date.now(),system:{totalMemory:34359738368,usedMemory:15247133900,cpuUsage:12.8,swapUsed:24105457336,pressure:'normal',startupDisk:{totalBytes:500e9,availableBytes:137.4e9}},rows:Array.from({length:28},(_,index)=>({
     id:`app:${index}`,name:`Application ${index}`,appPath:index===27?'/Applications/Test.app':index===25?'/Applications/Unavailable.app':null,iconKey:index===26?'python':null,
     at:Date.now(),count:index+1,instanceCount:2,incomplete:false,systemAccounting:index===25?{footprint:84*1073741824,coalitionCount:1,shared:false}:null,values:{memory:index*1048576,rss:index*1048576,footprint:index*2097152,cpu:index}
   }))};
@@ -22,6 +22,23 @@
   const fixtureGroup={id:'app:codex',name:'Codex',source:'fixture',memory:3145728,footprint:6291456,cpu:0,appPath:'/Applications/Codex.app',processes:fixtureProcesses,instances:fixtureProcesses.map(p=>({id:p.instanceId,root:p,count:1,memory:p.memory,footprint:p.footprint,cpu:0,canTerminate:!p.protected})),system:false,canTerminate:false,incomplete:false};
   const {processes:unusedProcesses,instances:unusedInstances,...fixtureSummary}=fixtureGroup;
   const fixtureService={id:'a'.repeat(64),label:'test.fixture-service',name:'Fixture service',domain:'gui/501',plistPath:'/Users/example/Library/LaunchAgents/test.fixture-service.plist',program:'/Applications/Fixture Sync.app/Contents/Library/LoginItems/Fixture Sync Helper.app/Contents/MacOS/Fixture Sync Helper',appPath:'/Applications/Codex.app',restart:'always',restartHint:'服务会自动重新启动',loaded:true,paused:false,identity:fixtureProcesses[0],canStop:true,canResume:false,blockedReason:''};
+  const fixtureBrewServices=[['redis','redis-server','b'],['nginx','nginx','c']].map(([formula,binary,key])=>{
+    const label=`homebrew.mxcl.${formula}`,program=`/opt/homebrew/Cellar/${formula}/1.0/bin/${binary}`;
+    return {...fixtureService,id:key.repeat(64),name:formula,label,program,appPath:null,userOwned:true,identity:null,
+      plistPath:`/Users/example/Library/LaunchAgents/${label}.plist`};
+  });
+  const fixtureMailService={...fixtureService,id:'d'.repeat(64),label:'com.mailspring.mailspring',name:'Mailspring',
+    appPath:'/Applications/Mailspring.app',program:'/Applications/Mailspring.app/Contents/MacOS/Mailspring',
+    plistPath:'/Users/example/Library/LaunchAgents/com.mailspring.plist',userOwned:true,identity:null};
+  const projectProgram='/opt/homebrew/Cellar/node/26.0.0/bin/node',projectRoot='/Users/example/Projects/sketch-preview';
+  const fixtureLocalProcess={...fixtureProcesses[0],pid:204,executable:projectProgram,
+    runtimeProject:{name:'sketch-preview',root:projectRoot,entry:`${projectRoot}/server.js`,evidence:'entry and manifest'}};
+  const fixtureLocalService={...fixtureService,id:'e'.repeat(64),label:'com.local.sketch-preview',name:'node',
+    appPath:null,program:projectProgram,plistPath:'/Users/example/Library/LaunchAgents/com.local.sketch-preview.plist',
+    userOwned:true,identity:fixtureLocalProcess};
+  const fixtureSecurityService={...fixtureLocalService,id:'f'.repeat(64),label:'com.local.endpoint-protection',
+    plistPath:'/Users/example/Library/LaunchAgents/com.local.endpoint-protection.plist',identity:{...fixtureLocalProcess,pid:205}};
+  const fixtureOrdinaryServices=[...fixtureBrewServices,fixtureMailService,fixtureLocalService];
   fixtureGroup.instances[0].presentation={name:fixtureService.name,
     sources:[{name:'Fixture Launcher',appPath:'/Applications/Fixture Launcher.app',evidence:'verified launch chain'}],
     services:[{name:fixtureService.name,label:fixtureService.label,evidence:'registered launch agent'}]};
@@ -90,16 +107,28 @@
         }
         event.source.postMessage({type:'flowhub:response',id:data.id,result},'*');return;
       }
+      if(data.method==='group_detail'&&data.params.groupId==='background-service-projects'){
+        assert(data.params.includeGroup===false&&data.params.contextPids.join(',')===String(fixtureLocalProcess.pid),'project lookup exceeded ordinary service scope');
+        event.source.postMessage({type:'flowhub:response',id:data.id,result:{contextProcesses:[fixtureLocalProcess]}},'*');return;
+      }
       if(['services_snapshot','service_preview','service_confirm'].includes(data.method)){
+        const services=host.includeOrdinaryServices?[fixtureService,...fixtureOrdinaryServices,fixtureSecurityService]:[fixtureService];
         if(data.method==='services_snapshot'){
           assert(!host.serviceReading,'duplicate background-service reads');host.serviceReading=true;
-          setTimeout(()=>{host.serviceReading=false;event.source.postMessage({type:'flowhub:response',id:data.id,result:{at:Date.now(),supported:true,services:[fixtureService]}},'*');},75);return;
+          setTimeout(()=>{host.serviceReading=false;event.source.postMessage({type:'flowhub:response',id:data.id,result:{at:Date.now(),supported:true,services}},'*');},75);return;
         }
         assert(!host.serviceReading,'service operation raced an unfinished list read');
         let payload;
-        if(data.method==='services_snapshot')payload={at:Date.now(),supported:true,services:[fixtureService]};
-        if(data.method==='service_preview'){assert(data.params.id===fixtureService.id,'service scope changed');servicePlan={token:'12345678-1234-4234-8234-123456789abc',expiresIn:60,action:data.params.action,service:{...fixtureService}};payload=servicePlan;}
-        if(data.method==='service_confirm'){assert(data.params.token===servicePlan?.token&&data.params.confirmed===true,'service confirmation lost exact token');const paused=servicePlan.action==='stop';Object.assign(fixtureService,{loaded:!paused,paused,identity:paused?null:fixtureProcesses[0],canStop:!paused,canResume:paused});payload={ok:true,message:paused?'后台服务已暂停':'后台服务已恢复'};}
+        if(data.method==='service_preview'){
+          const service=services.find(row=>row.id===data.params.id);assert(service,'service scope changed');
+          servicePlan={token:`plan-${service.id}`,expiresIn:60,action:data.params.action,service:{...service}};payload=servicePlan;
+        }
+        if(data.method==='service_confirm'){
+          assert(data.params.token===servicePlan?.token&&data.params.confirmed===true,'service confirmation lost exact token');
+          const service=services.find(row=>row.id===servicePlan.service.id),paused=servicePlan.action==='stop';
+          Object.assign(service,{loaded:!paused,paused,identity:paused?null:fixtureProcesses[0],canStop:!paused,canResume:paused});
+          payload={ok:true,message:paused?'后台服务已暂停':'后台服务已恢复'};
+        }
         event.source.postMessage({type:'flowhub:response',id:data.id,result:payload},'*');return;
       }
       const at=Date.now(),owner={pid:100,started:(at-100000)*1000,uid:501,name:'FlowHub',executable:'/Applications/FlowHub.app/Contents/MacOS/flowhub-tauri',appPath:'/Applications/FlowHub.app'},script={pid:101,started:(at-50000)*1000,uid:501,name:'osascript',executable:'/usr/bin/osascript',appPath:null};
@@ -346,9 +375,16 @@
     assert(rows(host)[1].querySelector('img')?.src.startsWith('data:image/svg+xml'),'bundled runtime icon missing');
     assert(rows(host).at(-1).querySelector('.app-mark').textContent==='A','initial fallback missing');
     const list=doc(host).querySelector('.widget-list');
+    const viewport=doc(host).scrollingElement;
+    const header=doc(host).querySelector('.widget-header');
+    const footer=doc(host).querySelector('.widget--card > footer');
+    const initialHeaderTop=header.getBoundingClientRect().top;
+    const initialFooterBottom=footer.getBoundingClientRect().bottom;
     assert(list.scrollHeight>list.clientHeight&&list.clientHeight>0,'full list no longer scrolls');
     list.scrollTop=list.scrollHeight;
-    assert(list.scrollTop>0&&doc(host).querySelector('footer').getBoundingClientRect().bottom<=320,'scroll pushed footer outside card');
+    viewport.scrollTop=viewport.scrollHeight;
+    assert(list.scrollTop>0&&viewport.scrollTop===0&&viewport.scrollHeight===viewport.clientHeight,'card viewport scrolled with the application list');
+    assert(header.getBoundingClientRect().top===initialHeaderTop&&footer.getBoundingClientRect().bottom===initialFooterBottom&&initialFooterBottom<=320,'scroll displaced the card header or footer');
     const fullRanking=doc(host).querySelector('footer .text-link');
     assert(fullRanking?.textContent==='完整排行','card navigation copy changed');
     rows(host)[0].click();fullRanking.click();
@@ -372,6 +408,8 @@
     const shown=element=>host.element.contentWindow.getComputedStyle(element).display!=='none';
     assert(summary().dataset.layout==='auto'&&shown(compact())&&!shown(columns()),'default narrow summary must use two lines');
     assert(compact().textContent.includes('12.8%')&&compact().textContent.includes('14.20 GiB')&&compact().textContent.includes('22.45 GiB'),'system summary lost machine CPU, physical used or swap');
+    assert(compact().querySelector('.widget-summary-disk').textContent==='磁盘 362.6 / 500.0 GB','compact card did not show disk capacity');
+    assert(columns().textContent.includes('启动盘362.6 / 500.0 GB'),'column card did not show disk capacity');
     assert(!summary().textContent.includes('内存压力'),'system summary retained memory pressure');
     for(const theme of ['light','dark'])for(const width of [260,315,480,640]){
       host.send({type:'flowhub:theme',theme});
@@ -383,7 +421,7 @@
       if(shown(compact())){
         const [physical,swap]=[...compact().querySelectorAll('.widget-summary-memory>span')].map(element=>element.getBoundingClientRect());
         assert(Math.abs(physical.right-swap.right)<1&&swap.top>=physical.bottom,'physical memory and swap must be stacked and right aligned at '+width);
-        assert(compact().querySelector('strong').getBoundingClientRect().right<=physical.left,'CPU overlaps the memory column at '+width);
+        assert([...compact().querySelectorAll('strong,.widget-summary-disk')].every(label=>label.getBoundingClientRect().right<=physical.left),'CPU or disk overlaps the memory column at '+width);
       }
       assert(list.clientHeight>0&&doc(host).querySelector('footer').getBoundingClientRect().bottom<=320,'summary hid scrollable list or footer');
     }
@@ -542,7 +580,7 @@
     rankingHelp.click();
     await wait(()=>rankingHelp.getAttribute('aria-expanded')==='false','ranking sampling help did not close on second click');
     const hostMetrics=[...doc(main).querySelectorAll('.system-strip strong')].map(metric=>metric.textContent);
-    assert(hostMetrics.join('|')==='—|— / —|—|—','ranking metrics must remain safe with missing host data');
+    assert(hostMetrics.join('|')==='—|— / —|—|—|—','ranking metrics must remain safe with missing host data');
     const systemSwitch=doc(main).querySelector('[role=switch]');
     const showsSystem=(surface,selector)=>[...doc(surface).querySelectorAll(selector)].some(row=>row.textContent.includes('WindowServer'));
     reopened.send({type:'flowhub:widget-init',context:{config:{display:'all'},snapshot:current}});
@@ -1067,6 +1105,7 @@
     await wait(()=>!serviceAction('暂停服务'),'service search kept a mismatched row');
     searchDrawer(serviceDrawer(),'搜索后台服务',' 101 ');
     await wait(()=>serviceAction('暂停服务'),'service PID search did not find its running entry');
+    assert(serviceDrawer().querySelector('details').textContent.includes('进程启动时间'),'running service did not disclose its start time');
     await chooseDrawerStatus(serviceDrawer(),'后台服务状态','运行中');
     serviceAction('刷新').click();await wait(()=>main.serviceReading,'background refresh did not start');
     serviceAction('暂停服务').click();await wait(()=>doc(main).body.textContent.includes('停止这个后台服务？'),()=>`service stop review missing: drawer=${serviceDrawer()?.innerHTML.slice(0,400)} modals=${[...doc(main).querySelectorAll('.ant-modal-title')].map(el=>el.textContent).join('|')}`);
@@ -1094,8 +1133,34 @@
     await wait(()=>serviceAction('暂停服务'),'restored service did not return to running state');
     assert(main.messages.filter(message=>message.method==='service_confirm').length===2,'service actions were duplicated');
     assert(!main.messages.some(message=>message.method==='terminate_confirm'),'service control used process termination');
+    assert(serviceDrawer().textContent.includes('重新登录或重启后'),'pause scope was missing from the service drawer');
+    main.includeOrdinaryServices=true;
+    await chooseDrawerStatus(serviceDrawer(),'后台服务状态','全部');
+    searchDrawer(serviceDrawer(),'搜索后台服务','homebrew.mxcl.');
+    serviceAction('刷新').click();
+    await wait(()=>serviceAction('一键暂停 (2)'),'Homebrew batch action missing');
+    searchDrawer(serviceDrawer(),'搜索后台服务','redis');
+    await wait(()=>serviceAction('一键暂停 (1)'),'batch action did not follow the filtered scope');
+    searchDrawer(serviceDrawer(),'搜索后台服务','endpoint-protection');
+    await wait(()=>serviceDrawer().textContent.includes('当前列表没有可一键暂停的普通后台服务。'),'ineligible service did not explain the missing batch action');
+    searchDrawer(serviceDrawer(),'搜索后台服务','');
+    await wait(()=>serviceAction('一键暂停 (4)'),'clearing the filter did not restore the eligible scope');
+    const batchStart=main.messages.length;
+    serviceAction('一键暂停 (4)').focus();
+    serviceAction('一键暂停 (4)').click();
+    const batchReview=()=>[...doc(main).querySelectorAll('[role="dialog"]')].find(dialog=>dialog.textContent.includes('暂停 4 项后台服务？'));
+    await wait(batchReview,'batch review missing');
+    assert(fixtureOrdinaryServices.every(service=>batchReview().textContent.includes(service.label))&&!batchReview().textContent.includes(fixtureService.label)&&!batchReview().textContent.includes(fixtureSecurityService.label),'batch review expanded beyond the recognized service scope');
+    assert(!main.messages.slice(batchStart).some(message=>message.method.startsWith('service_')),'opening the batch review called a write path');
+    const batchConfirm=[...batchReview().querySelectorAll('button')].find(button=>button.textContent.replace(/\s/g,'')==='确认暂停');
+    await checkReviewLayout(main,batchConfirm);
+    batchConfirm.click();
+    await wait(()=>serviceDrawer()?.textContent.includes('已暂停 4 项'),'batch result missing');
+    const batchCalls=main.messages.slice(batchStart).filter(message=>message.method==='service_preview');
+    assert(batchCalls.map(message=>message.params.id).join(',')===fixtureOrdinaryServices.map(service=>service.id).join(','),'batch paused another service');
+    await wait(()=>fixtureOrdinaryServices.every(service=>service.paused)&&fixtureService.loaded&&fixtureSecurityService.loaded&&!serviceAction('一键暂停 (4)')&&serviceDrawer().querySelector('.ant-drawer-close:enabled'),'batch did not refresh the reviewed rows');
     serviceDrawer().querySelector('.ant-drawer-close').click();await wait(()=>!serviceDrawer(),'service drawer did not close after resume');
-    checks.push('service restart hints; explicit stop/resume reviews; paused rows survive closing; exact service tokens; no PID termination');
+    checks.push('service restart hints; explicit stop/resume reviews; paused rows survive closing; exact service tokens; reviewed batch of local servers and ordinary app helpers; no PID termination');
     const startupStart=main.messages.length;
     await chooseManagementItem('自启动');
     const startupDrawer=()=>doc(main).querySelector('.startup-drawer');
