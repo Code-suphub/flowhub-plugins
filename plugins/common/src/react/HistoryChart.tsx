@@ -18,18 +18,6 @@ export function HistoryChart({points,from,to,label,max=100,unit='%',height=132,f
  const plotWidth=Math.max(80,viewWidth-leftPad-rightPad);
  const plotHeight=Math.max(36,viewHeight-topPad-bottomPad);
  const plotBottom=topPad+plotHeight;
- useEffect(()=>{
-  const element=root.current;
-  if(!element||typeof ResizeObserver==='undefined')return;
-  const sync=()=>{
-   const width=Math.round(element.getBoundingClientRect().width);
-   if(width>=180)setViewWidth(current=>Math.abs(current-width)>=2?width:current);
-  };
-  sync();
-  const observer=new ResizeObserver(sync);
-  observer.observe(element);
-  return()=>observer.disconnect();
- },[]);
  const model=useMemo(()=>{
   const rows=points.filter(p=>Number.isFinite(p.at)&&p.at>=from&&p.at<=to).sort((a,b)=>a.at-b.at);
   const first=rows.find(p=>p.value!==null)?.at;
@@ -44,6 +32,19 @@ export function HistoryChart({points,from,to,label,max=100,unit='%',height=132,f
   }
   return {rows,start,x,y,path,count:rows.filter(p=>p.value!==null&&Number.isFinite(p.value)&&p.value>=0&&p.value<=max).length};
  },[points,from,to,max,gapMs,plotWidth,plotHeight]);
+ const hasData=model.count>0;
+ useEffect(()=>{
+  const element=root.current;
+  if(!element||typeof ResizeObserver==='undefined')return;
+  const sync=(measuredWidth:number)=>{
+   const width=Math.round(measuredWidth);
+   if(width>=180)setViewWidth(current=>Math.abs(current-width)>=2?width:current);
+  };
+  sync(element.clientWidth);
+  const observer=new ResizeObserver(([entry])=>sync(entry.contentRect.width));
+  observer.observe(element);
+  return()=>observer.disconnect();
+ },[hasData]);
  const index=active===null?null:Math.min(active,model.rows.length-1);
  const selected=index===null?null:model.rows[index];
  const validSelected=selected?.value!=null&&Number.isFinite(selected.value)&&selected.value>=0&&selected.value<=max;
@@ -55,9 +56,9 @@ export function HistoryChart({points,from,to,label,max=100,unit='%',height=132,f
   if(low>0&&at-model.rows[low-1].at<model.rows[low].at-at)low--;
   setActive(low);
  }
- if(!model.count)return <div className="fh-history-chart__empty" role="status">此指标暂无历史读数</div>;
+ if(!hasData)return <div className="fh-history-chart__empty" role="status">此指标暂无历史读数</div>;
  return <div className="fh-history-chart" ref={root}>
-  <svg viewBox={`0 0 ${viewWidth} ${viewHeight}`} role="img" aria-label={label} aria-describedby={description} tabIndex={0}
+  <svg viewBox={`0 0 ${viewWidth} ${viewHeight}`} style={{height:viewHeight}} role="img" aria-label={label} aria-describedby={description} tabIndex={0}
    onFocus={()=>{setFocused(true);setActive(model.rows.length-1);}} onBlur={()=>{setFocused(false);setActive(null);}}
    onPointerMove={event=>{if(model.rows.length)pointer(event.clientX,event.currentTarget.getBoundingClientRect());}}
    onPointerLeave={()=>{if(!focused)setActive(null);}}

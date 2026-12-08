@@ -18,6 +18,7 @@ export async function checkCardBrowser(packageRoot) {
   const profile=await mkdtemp(join(tmpdir(),'flowhub-card-browser-'));
   const fixtures=fileURLToPath(new URL('../tests/fixtures/',import.meta.url));
   const root=resolve(packageRoot);
+  const {promise: completed, resolve: complete}=Promise.withResolvers();
   const server=createServer(async(request,response)=>{
     try {
       const url=new URL(request.url,'http://localhost');
@@ -28,7 +29,29 @@ export async function checkCardBrowser(packageRoot) {
       response.setHeader('Content-Type',(type||'text/plain')+'; charset=utf-8');
       response.setHeader('Content-Security-Policy',`default-src 'none'; script-src ${origin}; style-src ${origin} 'unsafe-inline'; img-src ${origin} data:; frame-src ${origin}; connect-src ${origin}; base-uri 'none'; form-action 'none'`);
       let content;
-      if(url.pathname==='/__test.html')content='<!doctype html><body><pre id="result">pending</pre><script src="/__test.js"></script>';
+      if(url.pathname==='/__result'&&request.method==='POST'){
+        const chunks=[];
+        let size=0;
+        for await(const chunk of request){
+          size+=chunk.length;
+          if(size>65536){response.writeHead(413).end();return;}
+          chunks.push(chunk);
+        }
+        const result=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        response.writeHead(204).end();
+        complete(result);
+        return;
+      }
+      if(url.pathname==='/__test.html')content='<!doctype html><body><pre id="result">pending</pre><script src="/__report.js"></script><script src="/__test.js"></script>';
+      else if(url.pathname==='/__report.js')content=`
+        const result=document.querySelector('#result');
+        const observer=new MutationObserver(()=>{
+          const body=result.textContent;
+          if(body==='pending')return;
+          observer.disconnect();
+          void fetch('/__result',{method:'POST',body});
+        });
+        observer.observe(result,{childList:true,characterData:true,subtree:true});`;
       else if(url.pathname==='/__test.js')content=await readFile(join(fixtures,'card-browser.js'),'utf8');
       else if(url.pathname==='/__probe.js')content=await readFile(join(fixtures,'card-probe.js'),'utf8');
       else content=await readFile(path,'utf8');
@@ -52,22 +75,18 @@ export async function checkCardBrowser(packageRoot) {
       '--no-first-run',
       '--disable-gpu',
       '--disable-background-networking',
-      '--dump-dom',
-      '--virtual-time-budget=40000',
     ];
     // A temporary Chrome profile still uses the macOS login keychain by default.
     if(process.platform==='darwin')args.push('--use-mock-keychain');
-    child=spawn(chrome,[...args,url],{stdio:['ignore','pipe','pipe']});
-    let stdout='',stderr='';
-    child.stdout.on('data',chunk=>{stdout+=chunk;});child.stderr.on('data',chunk=>{stderr+=chunk;});
-    const code=await new Promise((done,reject)=>{
-      const timeout=setTimeout(()=>{child.kill('SIGTERM');reject(Error('Card browser regression timed out'));},45000);
+    child=spawn(chrome,[...args,url],{stdio:['ignore','ignore','pipe']});
+    let stderr='';
+    child.stderr.on('data',chunk=>{stderr=(stderr+chunk).slice(-1000);});
+    return await new Promise((done,reject)=>{
+      const timeout=setTimeout(()=>reject(Error(`Card browser regression timed out\n${stderr}`)),90000);
+      completed.then(result=>{clearTimeout(timeout);done(result);});
       child.once('error',error=>{clearTimeout(timeout);reject(error);});
-      child.once('exit',code=>{clearTimeout(timeout);done(code);});
+      child.once('exit',code=>{clearTimeout(timeout);reject(Error(`Chrome exited before the card assertions completed (${code})\n${stderr}`));});
     });
-    const raw=/<pre id="result">([\s\S]*?)<\/pre>/.exec(stdout)?.[1];
-    if(code!==0||!raw||raw==='pending')throw Error(`Chrome did not finish card assertions (${code}): ${raw}\n${stderr.slice(-1000)}`);
-    return JSON.parse(raw.replaceAll('&quot;','"').replaceAll('&gt;','>').replaceAll('&lt;','<').replaceAll('&amp;','&'));
   } finally {
     if(child&&child.exitCode===null)child.kill('SIGTERM');
     if(server.listening)await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));

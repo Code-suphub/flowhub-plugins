@@ -733,7 +733,7 @@
       historyTab(label).click();await wait(()=>historySvg()?.getAttribute('aria-label')===label+'历史曲线','history metric did not switch');
       historySvg().dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}));
       await wait(()=>history().querySelector('output')?.textContent.includes(value),'keyboard cursor lost selected metric');
-      assert(Math.abs(history().offsetHeight-firstHeight)<2,'history metric changed outer size');
+      assert(Math.abs(history().offsetHeight-firstHeight)<2,`history metric ${label} changed outer size from ${firstHeight}px to ${history().offsetHeight}px`);
     }
     await wait(()=>doc(main).getElementById('process-detail-tabs-tab-pages'),'Codex context tab missing');
     const managementModal=()=>doc(main).querySelector('.process-detail-modal');
@@ -821,8 +821,10 @@
       await new Promise(done=>setTimeout(done,20));
       finishMotion(managementModal());
       assert(history().querySelector('.resource-history-plot').scrollHeight<240,'history plot is unbounded');
-      const chartSvg=historySvg(),chartRect=chartSvg.getBoundingClientRect(),vb=chartSvg.viewBox.baseVal;
-      assert(Math.abs(chartRect.width/chartRect.height-vb.width/vb.height)<0.05,'history chart SVG text is stretched');
+      await wait(()=>{
+        const chartSvg=historySvg(),chartRect=chartSvg.getBoundingClientRect(),vb=chartSvg.viewBox.baseVal;
+        return Math.abs(chartRect.width/chartRect.height-vb.width/vb.height)<0.05;
+      },`history chart SVG proportions did not settle at ${width}px ${theme}`);
       assert(doc(main).querySelectorAll('.resource-history').length===1,'duplicate history block');
       const viewport=`${width}px ${theme}`;
       const toolbar=history().querySelector('.resource-history-toolbar');
@@ -912,9 +914,9 @@
     main.element.style.width='380px';
     detailTab('processes').click();
     await wait(()=>activeTableBody()?.querySelector('.name-link'),'process table missing');
-    const header=managementModal().querySelector('.detail-tab-panel[aria-hidden=false] .ant-table-header');
+    const processTableHeader=managementModal().querySelector('.detail-tab-panel[aria-hidden=false] .ant-table-header');
     const filter=managementModal().querySelector('[aria-label="进程快捷筛选"]');
-    const sortHeader=[...header.querySelectorAll('th')].find(th=>th.textContent.includes('内存足迹'));
+    const sortHeader=[...processTableHeader.querySelectorAll('th')].find(th=>th.textContent.includes('内存足迹'));
     assert(sortHeader.getAttribute('aria-sort')==='descending','process default footprint sort missing');
     sortHeader.click();
     await wait(()=>sortHeader.getAttribute('aria-sort')==='ascending','process sorter did not respond');
@@ -925,7 +927,7 @@
     assert(processNameButton.title.includes('查看详情')&&processRow(102).lastElementChild.textContent==='结束','process row lost its name hint or has extra actions');
     finishMotion(managementModal());
     processNameButton.focus({preventScroll:true});
-    const tableGeometry=()=>[header.offsetTop,filter.offsetTop,activeTableBody().querySelector('tbody').offsetHeight];
+    const tableGeometry=()=>[processTableHeader.offsetTop,filter.offsetTop,activeTableBody().querySelector('tbody').offsetHeight];
     const beforeDrawer=tableGeometry();
     processNameButton.click();
     await wait(()=>rowDrawerTitle()?.endsWith('PID 102')&&rowDrawer().textContent.includes('当前父进程'),'process name did not open the drawer');
@@ -1231,7 +1233,7 @@
     await wait(()=>history().querySelector('output')?.textContent.includes('85.0%'),'application history was reused from the previous selection');
     const pollHistory=()=>{const probe=main.element.contentWindow.__probe,entry=[...probe.timeouts].find(([,timer])=>timer.delay===15000);assert(entry,'history timer missing');main.element.contentWindow.clearTimeout(entry[0]);entry[1].fn();};
     main.emptyHistory=true;pollHistory();await wait(()=>history().textContent.includes('暂无此应用的历史记录'),'empty history displayed a fake chart');
-    main.emptyHistory=false;main.wrongHistory=true;pollHistory();await wait(()=>history().textContent.includes('历史记录与当前应用不匹配'),'mismatched application identity was accepted');
+    main.emptyHistory=false;main.wrongHistory=true;pollHistory();await wait(()=>history().querySelector('[role=alert]')?.textContent.includes('历史记录与当前选择不匹配'),'mismatched application identity was accepted');
     assert(!historySvg(),'mismatched history retained the previous plot');
     main.wrongHistory=false;pollHistory();await wait(()=>historySvg(),'history did not recover after identity mismatch');
     checks.push('reopen retains global retention; separate application histories; genuine empty state; reject mismatched response; recover');
