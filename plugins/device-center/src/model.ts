@@ -42,7 +42,7 @@ export function demoBatteryHistory(id:string,now=Date.now()):BatteryReport {
   {at:now-12*60_000,percent:100,source:'pmset'},
  ]:[]};
 }
-export interface Snapshot {at:number;stale:boolean;devices:Device[];power:Power;events:DeviceEvent[];error?:string|null;intervalSeconds?:number;powerIntervalSeconds?:number;adb?:AdbReport;adbPreferences?:AdbPreferences;catalog?:DeviceCatalog}
+export interface Snapshot {at:number;stale:boolean;devices:Device[];power:Power;events:DeviceEvent[];eventHistoryError?:string|null;error?:string|null;intervalSeconds?:number;powerIntervalSeconds?:number;adb?:AdbReport;adbPreferences?:AdbPreferences;catalog?:DeviceCatalog}
 export interface Artwork {available:boolean;icons:Record<string,{dataUrl:string;typeIdentifier:string;source:string}>}
 interface Selection {deviceId?:string;view?:string}
 export interface Context {config?:{powerIntervalSeconds?:number;selection?:Selection};selection?:Selection}
@@ -79,6 +79,13 @@ export function batteryLevel(value:unknown):number|null {if(typeof value!=='stri
 export function finite(value:unknown):number|null {return typeof value==='number'&&Number.isFinite(value)?value:null;}
 export function watts(value:unknown):string {const n=finite(value);return n===null?'未提供':Math.abs(n).toFixed(1);}
 export function time(value:unknown):string {const n=finite(value);return n!==null&&n>0?new Date(n).toLocaleTimeString('zh-CN',{hour12:false}):'尚未采集';}
+const eventTimeFormat=new Intl.DateTimeFormat('zh-CN',{
+ year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',
+});
+export function eventTime(at:number):string {
+ const date=new Date(at);
+ return Number.isNaN(date.getTime())?'时间未知':eventTimeFormat.format(date);
+}
 export function isStale(snapshot:Snapshot,now=Date.now()):boolean {return !snapshot.at||snapshot.stale||Boolean(snapshot.error)||now-snapshot.at>120_000;}
 export const family=globalThis.FlowHubDeviceArt.family;
 export const resolveDeviceArt=globalThis.FlowHubDeviceArt.resolve;
