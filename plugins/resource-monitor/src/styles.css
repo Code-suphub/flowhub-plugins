@@ -326,6 +326,9 @@
   .widget-summary-capacity {font-size:11px;font-weight:400}
   .widget-summary-compact {display:grid;font-size:12px}
   .widget-summary-memory>span+span,.widget-summary-disk {font-size:11px;color:var(--fh-muted)}
+  button.widget-history-trigger {border:0;padding:0;background:transparent;color:var(--fh-accent);text-align:start;overflow-wrap:anywhere}
+  button.widget-history-trigger:hover {text-decoration:underline}
+  button.widget-history-trigger:focus-visible {outline:2px solid var(--focus-ring);outline-offset:2px;border-radius:2px}
   .widget-system-summary[data-layout=columns] .widget-summary-columns {display:grid}
   .widget-system-summary[data-layout=columns] .widget-summary-compact {display:none}
   @container(min-width:400px) {

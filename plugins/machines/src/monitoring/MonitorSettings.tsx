@@ -112,7 +112,7 @@ function SettingsSession({ api, onSaved }: { api: MachinesApi; onSaved: () => vo
 
 export function MonitorSettings({ api, onSaved }: { api: MachinesApi | null; onSaved: () => void }) {
   const [open, setOpen] = useState(false);
-  return <><Button disabled={!api} onClick={() => setOpen(true)}>监控设置</Button>
+  return <><Button size="xs" disabled={!api} onClick={() => setOpen(true)}>监控设置</Button>
     <DialogShell open={open} onOpenChange={setOpen} title="监控设置" className="monitor-settings" contentClassName="monitor-settings__shell">
       {open && api ? <SettingsSession api={api} onSaved={onSaved} /> : null}
     </DialogShell></>;

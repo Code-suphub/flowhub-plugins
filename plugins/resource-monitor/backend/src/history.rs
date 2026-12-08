@@ -17,6 +17,8 @@ use std::{
 };
 
 pub const INTERVAL: u64 = 60_000;
+const STARTUP_DISK: &str = "system:startup-disk";
+const SYSTEM_METRICS: [&str; 3] = ["system:cpu", "system:memory", "system:swap"];
 const MAX_POINTS: usize = 12_000;
 const DATABASE: &str = "resource-history.sqlite3";
 
@@ -40,6 +42,23 @@ struct Sample {
 struct Batch {
     at: u64,
     rows: Vec<Sample>,
+    startup_disk: Option<(u64, u64)>,
+    system_metrics: Option<SystemMetrics>,
+}
+struct SystemMetrics {
+    cpu: Option<f64>,
+    memory_used: Option<i64>,
+    swap_used: Option<i64>,
+}
+impl SystemMetrics {
+    fn from_snapshot(system: &Value) -> Option<Self> {
+        let bytes = |key: &str| system[key].as_u64()
+            .filter(|&value| value <= 9_007_199_254_740_991).map(|value| value as i64);
+        let cpu = system["cpuUsage"].as_f64().filter(|value| (0.0..=100.0).contains(value));
+        let memory_used = bytes("usedMemory").filter(|&used| bytes("totalMemory").is_none_or(|total| used <= total));
+        let swap_used = bytes("swapUsed");
+        (cpu.is_some() || memory_used.is_some() || swap_used.is_some()).then_some(Self { cpu, memory_used, swap_used })
+    }
 }
 enum Command {
     Sample(Batch),
@@ -153,6 +172,8 @@ fn initialize(root: &Path) -> Result<(Connection, PathBuf, u64, i64), String> {
         CREATE TABLE IF NOT EXISTS runs(id INTEGER PRIMARY KEY,started INTEGER NOT NULL,pid INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS samples(series INTEGER NOT NULL,at INTEGER NOT NULL,cpu REAL,footprint INTEGER,rss INTEGER,run INTEGER NOT NULL,segment INTEGER NOT NULL,PRIMARY KEY(series,at)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS samples_at ON samples(at);
+        CREATE TABLE IF NOT EXISTS startup_disk_samples(at INTEGER PRIMARY KEY,total INTEGER NOT NULL,available INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS system_metric_samples(at INTEGER PRIMARY KEY,cpu REAL,memory_used INTEGER,swap_used INTEGER);
         PRAGMA user_version=1;").map_err(|_|"无法初始化资源历史数据库")?;
     let hours = retention_hours(&db)?;
     db.execute(
@@ -164,10 +185,10 @@ fn initialize(root: &Path) -> Result<(Connection, PathBuf, u64, i64), String> {
     Ok((db, path, hours, run))
 }
 fn prune(db: &Connection, hours: u64, at: u64) -> rusqlite::Result<()> {
-    db.execute(
-        "DELETE FROM samples WHERE at < ?1",
-        [at.saturating_sub(hours * 3_600_000) as i64],
-    )?;
+    let cutoff = at.saturating_sub(hours * 3_600_000) as i64;
+    db.execute("DELETE FROM samples WHERE at < ?1", [cutoff])?;
+    db.execute("DELETE FROM startup_disk_samples WHERE at < ?1", [cutoff])?;
+    db.execute("DELETE FROM system_metric_samples WHERE at < ?1", [cutoff])?;
     Ok(())
 }
 fn write(db: &mut Connection, batch: Batch, run: i64, hours: u64) -> rusqlite::Result<()> {
@@ -187,6 +208,20 @@ fn write(db: &mut Connection, batch: Batch, run: i64, hours: u64) -> rusqlite::R
                 row.segment as i64
             ])?;
         }
+    }
+    let minute = (batch.at / INTERVAL * INTERVAL) as i64;
+    if let Some((total, available)) = batch.startup_disk {
+        tx.execute(
+            "INSERT OR IGNORE INTO startup_disk_samples(at,total,available) VALUES(?1,?2,?3)",
+            params![minute, total as i64, available as i64],
+        )?;
+    }
+    if let Some(metrics) = batch.system_metrics {
+        tx.execute(
+            "INSERT INTO system_metric_samples(at,cpu,memory_used,swap_used) VALUES(?1,?2,?3,?4)
+             ON CONFLICT(at) DO UPDATE SET cpu=COALESCE(cpu,excluded.cpu),memory_used=COALESCE(memory_used,excluded.memory_used),swap_used=COALESCE(swap_used,excluded.swap_used)",
+            params![minute, metrics.cpu, metrics.memory_used, metrics.swap_used],
+        )?;
     }
     prune(&tx, hours, batch.at)?;
     tx.commit()
@@ -312,10 +347,15 @@ impl History {
         {
             return;
         }
+        let disk = &snapshot.system["startupDisk"];
+        let startup_disk = disk["totalBytes"].as_u64().zip(disk["availableBytes"].as_u64())
+            .filter(|&(total, available)| (1..=9_007_199_254_740_991).contains(&total) && available <= total);
         if send
             .try_send(Command::Sample(Batch {
                 at: snapshot.at,
                 rows,
+                startup_disk,
+                system_metrics: SystemMetrics::from_snapshot(&snapshot.system),
             }))
             .is_err()
         {
@@ -348,6 +388,12 @@ impl History {
         let Some(path) = &self.path else {
             return Err(state.error.unwrap_or("资源历史不可用".into()));
         };
+        if id == STARTUP_DISK {
+            return read_startup_disk(path, state.hours, at, state.error);
+        }
+        if SYSTEM_METRICS.contains(&id) {
+            return read_system_metrics(path, id, state.hours, at, state.error);
+        }
         read_report(path, &key(id), id, state.hours, at, state.error)
     }
     pub fn status(&self) -> Result<Value, String> {
@@ -359,6 +405,31 @@ impl History {
 
 #[cfg(test)]
 mod tests;
+fn read_startup_disk(path: &Path, hours: u64, at: u64, error: Option<String>) -> Result<Value, String> {
+    let db = reader(path)?;
+    let from = at.saturating_sub(hours * 3_600_000);
+    let mut query = db.prepare("SELECT at,total-available,available FROM startup_disk_samples WHERE at>=?1 AND at<=?2 ORDER BY at LIMIT ?3")
+        .map_err(|_| "无法查询启动盘历史")?;
+    let points = query.query_map(params![from as i64, at as i64, MAX_POINTS as i64], |row| {
+        Ok(json!({"at":unsigned(row,0)?,"diskUsed":unsigned(row,1)?,"diskAvailable":unsigned(row,2)?,"run":0,"segment":0}))
+    }).map_err(|_| "无法查询启动盘历史")?
+        .collect::<Result<Vec<_>, _>>().map_err(|_| "启动盘历史格式无效")?;
+    Ok(json!({"groupId":STARTUP_DISK,"hours":hours,"intervalSeconds":60,"from":from,"to":at,"points":points,"truncated":false,"error":error}))
+}
+
+fn read_system_metrics(path: &Path, id: &str, hours: u64, at: u64, error: Option<String>) -> Result<Value, String> {
+    let db = reader(path)?;
+    let from = at.saturating_sub(hours * 3_600_000);
+    let mut query = db.prepare("SELECT at,cpu,memory_used,swap_used FROM system_metric_samples WHERE at>=?1 AND at<=?2 ORDER BY at LIMIT ?3")
+        .map_err(|_| "无法查询整机资源历史")?;
+    let points = query.query_map(params![from as i64, at as i64, MAX_POINTS as i64], |row| {
+        Ok(json!({"at":unsigned(row,0)?,"cpu":row.get::<_,Option<f64>>(1)?,
+            "memoryUsed":optional_unsigned(row,2)?,"swapUsed":optional_unsigned(row,3)?,"run":0,"segment":0}))
+    }).map_err(|_| "无法查询整机资源历史")?
+        .collect::<Result<Vec<_>, _>>().map_err(|_| "整机资源历史格式无效")?;
+    Ok(json!({"groupId":id,"hours":hours,"intervalSeconds":60,"from":from,"to":at,"points":points,"truncated":false,"error":error}))
+}
+
 fn read_report(
     path: &Path,
     key: &str,

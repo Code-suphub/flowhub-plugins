@@ -371,9 +371,12 @@ test('instance drawer switches rows, follows samples and terminates only the rev
  assert.equal(preview.method,'terminate_preview');
  assert.deepEqual(preview.params,{groupId:group.id,instanceId:'instance-0',force:false});
  const token='fixture-instance-stop';
- preview.resolve({token,expiresIn:30,targets:[root],scope:{kind:'instance',root}});await view.settle();
+ preview.resolve({token,expiresIn:30,targets:[root],scope:{kind:'instance',root,webkitMainOnly:true}});await view.settle();
  assert.ok(!view.calls.some(call=>call.method==='terminate_confirm'));
- view.nodes('Modal').find(node=>node.props.className==='terminate-review').props.onOk();
+ const review=view.nodes('Modal').find(node=>node.props.className==='terminate-review');
+ assert.ok(view.nodes('p',review).some(node=>node.props.children==='含受保护 WebKit 辅助进程的实例只结束应用主进程。'));
+ assert.equal(view.nodes('div',review).filter(node=>node.props.className==='confirm-target').length,1);
+ review.props.onOk();
  const confirm=view.calls.at(-1);
  assert.equal(confirm.method,'terminate_confirm');
  assert.deepEqual(confirm.params,{token,confirmed:true,force:false});

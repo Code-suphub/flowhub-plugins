@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, DataTable, EmptyState, Input, Pagination, Combobox, Select, Toolbar } from '@flowhub/plugin-common/react';
+import { Button, DataTable, EmptyState, Pagination, Combobox, SearchInput, Select, Toolbar } from '@flowhub/plugin-common/react';
 import type { DataTableColumn } from '@flowhub/plugin-common/react';
 import type { HistoryHost, HistoryJob, HistoryResponse, HistoryStatus, HistoryWorkspaceProps } from './types';
 import { HistoryInspector, historyIdentity } from './HistoryInspector';
@@ -66,7 +66,7 @@ export function HistoryWorkspace({ api, active = true, onOpenMachine, onRefillCo
   function inspect(job: HistoryJob, button: HTMLButtonElement) { returnTarget.current = button; listScroll.current = window.scrollY; setSelectedId(job.id); }
   function close() {
     setSelectedId(null);
-    requestAnimationFrame(() => { if (returnTarget.current?.isConnected) returnTarget.current.focus({ preventScroll: true }); else root.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true }); window.scrollTo({ top: listScroll.current }); });
+    requestAnimationFrame(() => { if (returnTarget.current?.isConnected) returnTarget.current.focus({ preventScroll: true }); else root.current?.querySelector<HTMLInputElement>('#history-filter')?.focus({ preventScroll: true }); window.scrollTo({ top: listScroll.current }); });
   }
   const cancel = useCallback(async (job: HistoryJob) => {
     if (!api || busy) return;
@@ -80,7 +80,7 @@ export function HistoryWorkspace({ api, active = true, onOpenMachine, onRefillCo
     { key: 'target', header: '目标', render: job => <span className="history-react__target"><strong>{hosts.find(host => host.id === job.hostId)?.name ?? job.alias}</strong><small>{job.alias}</small></span> },
     { key: 'status', header: '结果', render: job => <span className={`history-react__status history-react__status--${job.status}`}>{STATUS_LABELS[job.status] ?? job.status}</span> },
     { key: 'started', header: '开始时间', render: job => <time>{new Date(job.startedAt).toLocaleString()}</time> },
-    { key: 'duration', header: '耗时', render: job => job.finishedAt ? `${Math.max(0, (job.finishedAt - job.startedAt) / 1000).toFixed(1)} 秒` : '等待结束' },
+    { key: 'duration', header: '耗时', className: 'history-react__duration', render: job => job.finishedAt ? `${Math.max(0, (job.finishedAt - job.startedAt) / 1000).toFixed(1)} 秒` : '等待结束' },
     { key: 'action', header: '', className: 'history-react__table-actions', render: job => !job.finishedAt ? <Button size="sm" variant="danger" disabled={busy} onClick={() => void cancel(job)}>取消</Button> : null },
   ], [selectedId, busy, hosts, cancel]);
   const hostOptions = [{ value: '', label: '全部实例' }, ...hosts.map(host => ({ value: host.id, label: `${host.name} (${host.alias})` }))];
@@ -92,7 +92,7 @@ export function HistoryWorkspace({ api, active = true, onOpenMachine, onRefillCo
           <div className="history-react__filters">
             <Combobox placeholder="搜索机器" className="history-react__host-filter" aria-label="实例" value={hostId} options={hostOptions} onChange={value => { setHostId(value); setPage(1); setSelectedId(null); }} />
             <Select className="history-react__status-filter" aria-label="执行状态" value={status} options={STATUS_OPTIONS} onChange={value => { setStatus(value); setPage(1); setSelectedId(null); }} />
-            <Input aria-label="搜索命令或别名" placeholder="搜索命令或别名…" value={query} onChange={event => {
+            <SearchInput id="history-filter" aria-label="搜索命令或别名" placeholder="搜索命令或别名…" value={query} onChange={event => {
               const value = event.currentTarget.value;
               setQuery(value);
               if (value.trim() !== keyword) { setPage(1); setSelectedId(null); }

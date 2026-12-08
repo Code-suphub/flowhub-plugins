@@ -72,25 +72,25 @@ test('project drill-down preserves filters, restores list/detail positions and f
   const detail=s.doc.querySelector('.docker-detail');detail.scrollTop=167;
   s.click(s.select('container','a'.repeat(64),'.docker-detail'));await wait(()=>s.heading()==='web-app-api-1');
   assert.equal(s.doc.querySelector('[aria-label="搜索资源"]').value,'web-app');
-  s.click(s.button('← 返回上一步'));await wait(()=>s.heading()==='web-app');
+  s.click(s.doc.querySelector('.docker-source-link'));await wait(()=>s.heading()==='web-app' && detail.scrollTop===167);
   assert.equal(detail.scrollTop,167);assert.equal(s.doc.activeElement,s.select('container','a'.repeat(64),'.docker-detail'));
-  s.click(s.button('← 返回上一步'));await wait(()=>!s.heading());
+  s.click(s.button('资源列表'));await wait(()=>!s.heading());
   assert.equal(sidebar.scrollTop,93);assert.equal(s.doc.activeElement,s.select('project','web-app'));
-  s.click(s.select('project','web-app'));await wait(()=>s.heading()==='web-app');s.click(s.button('资源列表'));await wait(()=>!s.heading());assert.equal(s.doc.activeElement,s.doc.querySelector('[aria-label="搜索资源"]'));
+  s.click(s.select('project','web-app'));await wait(()=>s.heading()==='web-app');s.click(s.button('资源列表'));await wait(()=>!s.heading());assert.equal(s.doc.activeElement,s.select('project','web-app'));
   assert.equal(s.calls.some(call=>/operate|confirm|terminal_open/.test(call.method)),false);
 });
 
 test('narrow navigation restores the scrolling list and image-to-container return restores image scope and filter',async t=>{
   const s=setup(t,{narrow:true});await s.ready();const list=s.doc.querySelector('.docker-resource-list');list.scrollTop=48;s.w.scrollTo({top:90});
-  s.click(s.select('project','web-app'));await wait(()=>s.heading()==='web-app');s.w.scrollTo({top:500});s.click(s.button('← 返回上一步'));await wait(()=>!s.heading());assert.equal(list.scrollTop,48);assert.equal(s.w.scrollY,90);
+  s.click(s.select('project','web-app'));await wait(()=>s.heading()==='web-app');s.w.scrollTo({top:500});s.click(s.button('资源列表'));await wait(()=>!s.heading());assert.equal(list.scrollTop,48);assert.equal(s.w.scrollY,90);
   s.click([...s.doc.querySelectorAll('.docker-scope-nav button')].find(node=>node.textContent.includes('镜像')));await wait(()=>s.doc.querySelector('[aria-label="镜像列表"]'));
   s.fill('搜索资源','postgres');await wait(()=>s.doc.querySelectorAll('.docker-resource-row').length===1);
   const image=s.doc.querySelector('.docker-resource-row');s.click(image);await wait(()=>s.doc.querySelector('.docker-member-row'));
   s.click(s.doc.querySelector('.docker-member-row'));await wait(()=>s.heading()==='web-app-postgres-1');
   assert.match(s.doc.querySelector('.docker-selection-note').textContent,/保持原对象/);
-  s.click(s.button('← 返回上一步'));await wait(()=>s.heading()==='postgres:16');
+  s.click(s.button('postgres:16'));await wait(()=>s.heading()==='postgres:16');
   assert.equal(s.doc.querySelector('[aria-label="搜索资源"]').value,'postgres');assert.equal(s.doc.activeElement,s.doc.querySelector('.docker-member-row'));
-  s.click(s.button('← 返回上一步'));await wait(()=>!s.heading());assert.equal(s.doc.activeElement,image);
+  s.click(s.button('资源列表'));await wait(()=>!s.heading());assert.equal(s.doc.activeElement,image);
 });
 
 test('same-container selection keeps its tab; log refresh and errors retain content, filter, scroll and retry',async t=>{
@@ -111,11 +111,11 @@ test('logs remember per-container view state and ignore late results after navig
   let finish;s.state.logs=p=>p.id[0]==='a'?new Promise(done=>{finish=done;}):Promise.resolve({text:'b info ready'});
   s.click(s.button('刷新日志'));await wait(()=>finish);s.click(s.select('container','b'.repeat(64)));await wait(()=>s.heading()==='web-app-postgres-1');s.click(s.button('运行日志'));await wait(()=>s.doc.querySelector('textarea')?.value==='b info ready');
   finish({text:'stale a data'});await delay(30);assert.equal(s.doc.querySelector('textarea').value,'b info ready');assert.equal(s.doc.querySelector('[aria-label="过滤日志"]').value,'');
-  s.click(s.button('← 返回上一步'));await wait(()=>s.heading()==='web-app-api-1' && s.doc.querySelector('textarea'));
+  s.click(s.button('web-app-api-1'));await wait(()=>s.heading()==='web-app-api-1' && s.doc.querySelector('textarea'));
   assert.equal(s.doc.querySelector('[aria-label="过滤日志"]').value,'error');assert.equal(s.doc.querySelector('textarea').value,'a error retry');
   s.state.context='other';s.click(s.button('↻ 刷新'));await wait(()=>!s.heading() && s.doc.querySelector('.docker-environment').textContent.includes('other'));
   s.state.logs=async()=>({text:'new context info ready'});s.click(s.select('container','a'.repeat(64)));await wait(()=>s.heading()==='web-app-api-1');s.click(s.button('运行日志'));await wait(()=>s.doc.querySelector('textarea')?.value==='new context info ready');assert.equal(s.doc.querySelector('[aria-label="过滤日志"]').value,'');
-  assert.equal(s.button('← 返回上一步').disabled,false);s.click(s.button('← 返回上一步'));await wait(()=>!s.heading());assert.equal(s.button('← 返回上一步').disabled,true);
+  assert.equal(s.button('← 返回上一步'),undefined);assert.equal(s.doc.querySelector('.docker-source-link[title="web-app-api-1"]'),null);s.click(s.button('资源列表'));await wait(()=>!s.heading());assert.equal(s.doc.querySelector('.docker-detail').hidden,true);
 });
 
 test('failed list refresh disables cached-resource mutations and a changed context closes pending confirmation',async t=>{
@@ -146,6 +146,10 @@ test('automatic log polling skips hidden pages and outstanding requests, and the
 test('copying a log command quotes the context and target without running it',async t=>{
   const s=setup(t);s.state.context="team's local";await s.logs();s.click(s.button('复制日志命令'));await wait(()=>s.copies.length);
   assert.equal(s.copies[0],"docker --context 'team'\\''s local' logs --tail 300 --timestamps '"+'a'.repeat(64)+"'");
+  await wait(()=>s.button('已复制'));
+  assert.equal(s.doc.querySelector('.docker-notice'),null);
+  await delay(1550);
+  assert.ok(s.button('复制日志命令'));
   assert.equal(s.calls.some(call=>/operate|terminal_open/.test(call.method)),false);
 });
 
@@ -153,8 +157,8 @@ test('resource navigation exposes images, volumes and networks; linked-container
   const s=setup(t);await s.ready();for(const label of ['容器','Compose 项目','独立容器','镜像','卷','网络','通用设置'])assert.ok(s.nav(label));
   s.click(s.nav('卷'));await wait(()=>s.select('volume','web-app_postgres-data'));s.fill('搜索资源','postgres');s.click(s.select('volume','web-app_postgres-data'));await wait(()=>s.heading()==='web-app_postgres-data' && s.doc.querySelector('.docker-member-row'));
   assert.match(s.doc.querySelector('.docker-detail').textContent,/引擎内路径/);assert.equal(s.button('删除卷').disabled,true);
-  const member=s.select('container','b'.repeat(64),'.docker-detail');s.click(member);await wait(()=>s.heading()==='web-app-postgres-1');s.click(s.button('← 返回上一步'));await wait(()=>s.heading()==='web-app_postgres-data' && s.doc.activeElement===s.select('container','b'.repeat(64),'.docker-detail'));
-  s.click(s.button('← 返回上一步'));await wait(()=>!s.heading());assert.equal(s.doc.querySelector('[aria-label="搜索资源"]').value,'postgres');assert.equal(s.doc.activeElement,s.select('volume','web-app_postgres-data'));
+  const member=s.select('container','b'.repeat(64),'.docker-detail');s.click(member);await wait(()=>s.heading()==='web-app-postgres-1');s.click(s.button('web-app_postgres-data'));await wait(()=>s.heading()==='web-app_postgres-data' && s.doc.activeElement===s.select('container','b'.repeat(64),'.docker-detail'));
+  s.click(s.button('资源列表'));await wait(()=>!s.heading());assert.equal(s.doc.querySelector('[aria-label="搜索资源"]').value,'postgres');assert.equal(s.doc.activeElement,s.select('volume','web-app_postgres-data'));
   s.fill('搜索资源','');s.click(s.nav('网络'));await wait(()=>s.select('network','0'.repeat(64)));s.click(s.select('network','0'.repeat(64)));await wait(()=>s.button('删除网络'));assert.equal(s.button('删除网络').disabled,true);assert.match(s.doc.querySelector('.docker-detail').textContent,/默认网络/);
 });
 
@@ -170,6 +174,9 @@ test('volume deletion refreshes references, requires the exact name, and sends t
 test('new references found by the deletion preflight prevent confirmation and execution',async t=>{
   const s=setup(t);await s.ready();s.click(s.nav('卷'));await wait(()=>s.select('volume','cache-data'));s.click(s.select('volume','cache-data'));await wait(()=>s.button('删除卷') && !s.button('删除卷').disabled);
   s.state.handlers.volume_detail=async p=>({...await s.sample.invoke('volume_detail',p),containers:[{id:'b'.repeat(64),name:'stopped-db',state:'exited'}]});s.click(s.button('删除卷'));await wait(()=>s.doc.querySelector('.docker-notice')?.textContent.includes('引用关系'));
+  assert.equal(s.doc.querySelector('.docker-notice').dataset.tone,'warning');
+  s.click(s.doc.querySelector('[aria-label="关闭通知"]'));
+  await wait(()=>!s.doc.querySelector('.docker-notice'));
   assert.equal(s.doc.querySelector('dialog[open]'),null);assert.equal(s.button('删除卷').disabled,true);assert.equal(s.calls.some(call=>call.method==='volume_remove'),false);
 });
 
@@ -198,10 +205,50 @@ test('resource list failures show unavailable instead of a false unused state, r
 
 test('table pagination and the source row survive detail navigation without executing any operation',async t=>{
   const s=setup(t);await s.ready();const original=(await s.sample.invoke('list')).containers[1];s.state.handlers.list=async()=>({context:'local',containers:Array.from({length:60},(_,i)=>({...original,id:i.toString(16).padStart(64,'0'),name:'resource-'+String(i).padStart(2,'0')}))});await wait(()=>s.button('↻ 刷新') && !s.button('↻ 刷新').disabled);s.click(s.button('↻ 刷新'));await wait(()=>s.button('下一页'));
-  s.click(s.button('下一页'));await wait(()=>s.select('container',(25).toString(16).padStart(64,'0')));const source=s.select('container',(25).toString(16).padStart(64,'0'));s.click(source);await wait(()=>s.heading()==='resource-25');s.click(s.button('← 返回上一步'));await wait(()=>!s.heading());assert.equal(s.doc.activeElement,source);assert.match(s.doc.querySelector('.fh-pagination').textContent,/2 \/ 3/);assert.equal(s.calls.some(call=>/operate|_remove|_create|terminal_open/.test(call.method)),false);
+  s.click(s.button('下一页'));await wait(()=>s.select('container',(25).toString(16).padStart(64,'0')));const source=s.select('container',(25).toString(16).padStart(64,'0'));s.click(source);await wait(()=>s.heading()==='resource-25');s.click(s.button('资源列表'));await wait(()=>!s.heading());assert.equal(s.doc.activeElement,source);assert.match(s.doc.querySelector('.fh-pagination').textContent,/2 \/ 3/);assert.equal(s.calls.some(call=>/operate|_remove|_create|terminal_open/.test(call.method)),false);
 });
 
 test('read-only previews cannot create resources, and changing resource type while a read is pending loads the latest type',async t=>{
   const s=setup(t,{preview:true});await s.ready();s.click(s.nav('卷'));await wait(()=>s.button('＋ 新建卷'));assert.equal(s.button('＋ 新建卷').disabled,true);s.click(s.select('volume','cache-data'));await wait(()=>s.button('删除卷'));assert.equal(s.button('删除卷').disabled,true);
   s.click(s.nav('容器'));await wait(()=>!s.heading());let finish;s.state.handlers.images=()=>new Promise(done=>{finish=done;});s.click(s.nav('镜像'));await wait(()=>finish);s.click(s.nav('网络'));finish({images:[]});await wait(()=>s.select('network','f'.repeat(64)));assert.equal(s.doc.querySelector('.docker-header h1').textContent,'网络');assert.equal(s.calls.some(call=>/_create|_remove/.test(call.method)),false);
+});
+
+test('resource and log search clear their filters and return focus to the input',async t=>{
+  const s=setup(t);await s.ready();
+  const clear=()=>s.doc.querySelector('[aria-label="清除搜索"]');
+  s.fill('搜索资源','impossible match');await wait(()=>clear()&&!s.select('project','web-app'));
+  s.click(clear());await wait(()=>!clear()&&s.select('project','web-app'));
+  assert.equal(s.doc.activeElement.getAttribute('aria-label'),'搜索资源');
+  await s.logs();
+  s.fill('过滤日志','error');await wait(()=>clear()&&s.doc.querySelector('textarea').value==='a error retry');
+  s.click(clear());await wait(()=>!clear()&&s.doc.querySelector('textarea').value.includes('info ready'));
+  assert.equal(s.doc.activeElement.getAttribute('aria-label'),'过滤日志');
+});
+
+test('successful settings feedback uses the success tone and expires',async t=>{
+  const s=setup(t);await s.ready();s.click(s.nav('通用设置'));await wait(()=>s.button('恢复默认'));
+  const timers=[];
+  const setTimeout=s.w.setTimeout.bind(s.w);
+  s.w.setTimeout=(fn,ms,...args)=>setTimeout(fn,ms===5000?(timers.push(ms),50):ms,...args);
+  s.click(s.button('恢复默认'));
+  await wait(()=>s.doc.querySelector('.docker-notice[data-tone="success"]'));
+  assert.match(s.doc.querySelector('.docker-notice [role="status"]').textContent,/已恢复默认设置/);
+  await wait(()=>!s.doc.querySelector('.docker-notice'));
+  assert.deepEqual(timers,[5000]);
+});
+
+test('terminal shell can be selected by keyboard in read-only preview',async t=>{
+  const s=setup(t,{preview:true});await s.ready();s.click(s.select('container','a'.repeat(64)));await wait(()=>s.button('终端'));
+  s.click(s.button('终端'));await wait(()=>s.doc.querySelector('#docker-terminal-shell'));
+  const trigger=s.doc.querySelector('#docker-terminal-shell');
+  assert.equal(trigger.tagName,'BUTTON');assert.match(trigger.textContent,/\/bin\/sh/);trigger.focus();
+  const key=(node,key)=>node.dispatchEvent(new s.w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+  key(trigger,'ArrowDown');await wait(()=>s.doc.querySelector('[role="listbox"]'));
+  const list=s.doc.querySelector('[role="listbox"]');
+  await wait(()=>s.doc.activeElement===list);
+  key(list,'ArrowDown');await wait(()=>list.querySelector('[data-highlighted]')?.textContent==='/bin/bash');
+  key(list,'Enter');
+  await wait(()=>trigger.textContent.includes('/bin/bash')&&trigger.getAttribute('aria-expanded')==='false'&&s.doc.activeElement===trigger);
+  assert.equal(s.button('连接终端').disabled,true);
+  assert.ok(!s.calls.some(call=>call.method==='terminal_open'));
 });

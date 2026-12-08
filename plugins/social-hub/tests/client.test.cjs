@@ -105,8 +105,13 @@ test('production style guard rejects missing links and missing layout rules', as
   const html = fs.readFileSync(path.join(__dirname, '../ui/index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../src/styles.css'), 'utf8');
   assert.doesNotThrow(() => checkStyle(html, css));
-  assert.match(css, /\.social-hub__dialog\s*\{[^}]*height:min\(/);
+  assert.match(css, /\.social-hub__dialog\s*\{[^}]*max-height:/);
+  assert.doesNotMatch(css, /\.social-hub__dialog\s*\{[^}]*[;{]\s*height:/);
   assert.match(css, /\.social-hub__dialog-shell\s*\{[^}]*grid-template-rows:auto minmax\(0,1fr\) auto/);
+  assert.match(css, /\.social-hub__conversation:focus-visible\s*\{[^}]*outline:2px solid var\(--fh-accent\)/);
+  for (const selector of ['count', 'unread']) {
+    assert.match(css, new RegExp(`\\.social-hub__${selector}\\s*\\{[^}]*font-variant-numeric:tabular-nums`));
+  }
   assert.throws(() => checkStyle(html.replace(/<link[^>]+>/g, ''), css), /production stylesheet/);
   assert.throws(() => checkStyle(html, ''), /workspace layout/);
 });

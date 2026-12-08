@@ -1,5 +1,8 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {JSDOM}=require('jsdom');
 const {view,reconcileStopResult}=require('../ui/widget/widget-model.js');
 const snapshot={rows:[{project:'app',state:'running',status:'error'},{project:'app',state:'running',status:'healthy'},{project:'',state:'exited',status:'unknown'}]};
 test('project filtering, unhealthy running count and stopped state remain distinct',()=>{
@@ -30,4 +33,34 @@ test('old, unreadable or unrelated snapshots cannot claim a stop succeeded',()=>
     {at:101,rows:[{id:'redis',state:'running'}]},
   ])assert.equal(reconcileStopResult(operation,{context:'colima',...update}).results[0].stopped,false);
   assert.equal(reconcileStopResult(operation,{context:'other',at:101,rows:[]}),null);
+});
+
+test('card navigates only from explicit controls and keeps stopped containers visible without a stop button',t=>{
+  const read=file=>fs.readFileSync(path.join(__dirname,'../ui',file),'utf8');
+  const dom=new JSDOM(read('widget-card.html'),{runScripts:'outside-only'}),w=dom.window,doc=w.document;
+  t.after(()=>w.close());
+  const requests=[];
+  const runtime={context:'local',at:Date.now(),rows:[
+    {id:'active',name:'api',project:'app',state:'running',status:'healthy',summary:'正在运行'},
+    {id:'stopped',name:'db',project:'',state:'exited',status:'unknown',summary:'已停止'}
+  ]};
+  w.FlowHubWidget={onInit:init=>init({config:{project:'*'},snapshot:runtime,preview:true}),navigate:(...args)=>requests.push(args)};
+  w.eval(read('widget/widget-model.js'));
+  w.eval(read('widget/widget.js'));
+  assert.equal(doc.querySelectorAll('header button').length,2);
+  doc.body.click();doc.querySelector('#content').click();doc.querySelector('.overview').click();doc.querySelector('.row').click();
+  assert.deepEqual(requests,[]);
+  assert.ok(doc.querySelector('[data-stop="active"]'));
+  assert.equal(doc.querySelector('[data-stop="stopped"]'),null);
+  assert.match(doc.querySelector('[data-open-container="stopped"]').textContent,/已停止/);
+  doc.querySelector('#title').click();
+  doc.querySelector('[data-page="editor"]').click();
+  doc.querySelector('[data-page="images"]').click();
+  doc.querySelector('[data-open-project="app"]').click();
+  doc.querySelector('[data-open-container="stopped"]').click();
+  assert.deepEqual(JSON.parse(JSON.stringify(requests)),[
+    ['detail'],['editor'],['detail',{kind:'images',context:'local'}],
+    ['detail',{kind:'project',project:'app',context:'local'}],
+    ['detail',{kind:'container',id:'stopped',context:'local'}]
+  ]);
 });

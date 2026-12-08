@@ -66,7 +66,7 @@ export function MachineInspector({ host, metric, interval, now, api, active, job
   const stored = saved?.hostId === hostId ? saved : undefined;
   const records: CollectionSample[] = stored?.items ?? jobs.filter(job => job.hostId === hostId && job.kind === 'collect').slice(0, 10).map(job => ({ id: job.id, status: job.status, at: job.finishedAt ?? job.startedAt }));
   return <aside className="machine-inspector" aria-label="机器详情">
-    <header className="machine-inspector__header"><Button size="sm" variant="ghost" onClick={onClose} aria-label="返回机器列表">← 返回机器</Button><span>{host?.group || '未分组'}</span><Button size="sm" variant="ghost" onClick={onClose} aria-label="收起详情">收起</Button></header>
+    <header className="machine-inspector__header"><span>{host?.group || '未分组'}</span><Button size="xs" variant="ghost" onClick={onClose} aria-label="返回机器列表">返回列表</Button></header>
     {!host ? <EmptyState title="目标机器已移除" description="返回列表重新选择；不会将操作转移到另一台机器。" /> : <>
       <div className="machine-inspector__identity"><h2>{host.name}</h2><code>{host.alias}</code>{host.readOnly ? <span>仅查询</span> : null}</div>
       <Tabs value={tab} onValueChange={setTab}>

@@ -11,7 +11,7 @@ export function ThemeSwitch() {
   const theme = useSyncExternalStore(subscribe, snapshot, () => 'dark');
   if (window.FlowHubTheme?.hosted) return null;
   const label = theme === 'dark' ? '切换浅色主题' : '切换深色主题';
-  return <Button id="themeSwitch" size="sm" variant="ghost" aria-label={label} title={label} aria-pressed={theme === 'light'} onClick={() => window.FlowHubTheme?.set(theme === 'dark' ? 'light' : 'dark')}>
+  return <Button id="themeSwitch" size="xs" variant="ghost" aria-label={label} title={label} aria-pressed={theme === 'light'} onClick={() => window.FlowHubTheme?.set(theme === 'dark' ? 'light' : 'dark')}>
     {theme === 'dark' ? '☀ 浅色' : '☾ 深色'}
   </Button>;
 }

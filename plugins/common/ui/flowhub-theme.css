@@ -13,6 +13,7 @@
   --fh-warning: #efc578;
   --fh-warning-soft: #382e1d;
   --fh-positive: #6ad8b4;
+  --fh-popover-shadow: 0 8px 24px rgb(0 0 0 / 28%);
   color-scheme: dark;
 }
 :root[data-theme="light"] {
@@ -29,6 +30,7 @@
   --fh-warning: #95620b;
   --fh-warning-soft: #fff7e5;
   --fh-positive: #087f65;
+  --fh-popover-shadow: 0 8px 24px rgb(36 51 72 / 16%);
   color-scheme: light;
 }
 :root[data-theme] {

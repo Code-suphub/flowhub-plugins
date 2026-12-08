@@ -19,17 +19,20 @@
 .verification-tabs {margin-bottom:16px}
 .mail-list {margin:0;padding:0;list-style:none;border:1px solid var(--fh-border);border-radius:12px;background:var(--fh-canvas)}
 .mail-list+.mail-list {margin-top:12px}
-.mail-row {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px}
+.mail-row {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px}
 .mail-row+.mail-row {border-top:1px solid var(--fh-border)}
-.mail-label {min-width:0;overflow-wrap:anywhere}
+.mail-label {flex:1 1 14rem;min-width:0;overflow-wrap:anywhere}
 .mail-label strong,.mail-label span {display:block}
 .mail-label span {font-size:12px;margin-top:3px}
+.mail-actions {display:flex;flex-wrap:wrap;gap:4px;margin-inline-start:auto}
+.mail-copy {min-width:6rem;margin-inline-start:auto}
+.copy-failure {grid-column:1/-1;flex-basis:100%;overflow-wrap:anywhere}
 .mail-address-field {position:relative}
 .mail-address-field .mail-address-with-suffix {padding-inline-end:7rem}
 .mail-address-suffix {position:absolute;inset-inline-end:14px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--fh-muted);font-size:14px}
 .twofa-toolbar-actions {display:flex;gap:8px;margin-left:auto}
 .twofa-search {display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
-.search-input {max-width:400px}
+.twofa-search>.fh-search-input {max-width:400px}
 .twofa-preview {margin-bottom:16px;color:var(--fh-muted);font-size:12px}
 .account-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
 .account-row {display:grid;grid-template-columns:minmax(0,1fr) 34px 44px;gap:12px 8px;align-items:center;padding:18px;border:1px solid var(--fh-border);border-radius:15px;background:var(--fh-canvas);box-shadow:0 2px 6px color-mix(in srgb,var(--fh-text) 3%,transparent)}
@@ -37,12 +40,14 @@
 .account-identity strong {display:block;overflow-wrap:anywhere;font-size:14px;font-weight:650}
 .account-identity .muted {display:block;margin-top:4px;overflow-wrap:anywhere;font-size:12px}
 .service-avatar {display:grid;place-items:center;width:36px;height:36px;border-radius:10px;flex-shrink:0;background:color-mix(in srgb,var(--fh-accent) 12%,var(--fh-canvas));color:var(--fh-accent);font-size:12px;font-weight:700}
-.account-timer {display:grid;place-items:center;width:32px;height:32px;padding:3px;border-radius:50%;background:conic-gradient(var(--fh-accent) var(--otp-progress),var(--fh-border) 0);color:var(--fh-muted);font:11px ui-monospace,Menlo,monospace}
+.account-timer {display:grid;place-items:center;width:32px;height:32px;padding:3px;border-radius:50%;background:conic-gradient(var(--fh-accent) var(--otp-progress),var(--fh-border) 0);color:var(--fh-muted);font-family:ui-monospace,Menlo,monospace;font-size:11px;font-variant-numeric:tabular-nums}
 .account-timer>span {display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--fh-canvas)}
+.account-menu {min-height:32px}
 .token-copy {grid-column:1/-1;justify-content:space-between;gap:12px;min-width:0;padding:8px 0;border:0;border-radius:6px;letter-spacing:0}
-.token-code {font:600 clamp(25px,3vw,32px) ui-monospace,Menlo,monospace;letter-spacing:1px;color:var(--fh-text);white-space:nowrap;user-select:text}
+.token-code {font-family:ui-monospace,Menlo,monospace;font-size:clamp(24px,3vw,32px);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:1px;color:var(--fh-text);white-space:nowrap}
 .token-copy-hint {color:var(--fh-muted);font-size:12px;font-weight:400}
 .token-copy:hover .token-copy-hint {color:var(--fh-accent)}
+.token-fallback {margin-top:6px;user-select:text}
 .account-footnote,.account-error {grid-column:1/-1;font-size:11px;line-height:1.6}
 .account-error {overflow-wrap:anywhere}
 .twofa-dialog {width:min(440px,calc(100vw - 32px))}
@@ -59,6 +64,6 @@
   .twofa-toolbar-actions {width:100%;margin-left:0}
   .twofa-toolbar-actions>button {flex:1}
   .twofa-search {flex-wrap:wrap;gap:9px}
-  .search-input {max-width:none}
+  .twofa-search>.fh-search-input {max-width:none}
   .account-row {padding:16px}
 }

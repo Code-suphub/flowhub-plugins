@@ -59,7 +59,16 @@ async function chrome() {
   const executable = candidates.find(candidate => existsSync(candidate));
   if (!executable) return null;
   const profile = await mkdtemp(join(tmpdir(), 'flowhub-fingerprint-'));
-  const child = spawn(executable, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
+  const browserArgs = [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${profile}`,
+    '--no-first-run',
+    '--disable-gpu',
+  ];
+  // This isolated fixture browser does not use stored credentials.
+  if (process.platform === 'darwin') browserArgs.push('--use-mock-keychain');
+  const child = spawn(executable, [...browserArgs, 'about:blank'], { stdio: 'ignore' });
   for (let attempt = 0; attempt < 300 && !existsSync(join(profile, 'DevToolsActivePort')); attempt += 1) await new Promise(resolve => setTimeout(resolve, 100));
   if (!existsSync(join(profile, 'DevToolsActivePort'))) { child.kill('SIGKILL'); throw new Error('Chrome 未能启动'); }
   const [port] = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n');
@@ -235,16 +244,22 @@ const INTERACTIONS = `(async () => {
     window.FlowHubWidget.invoke = params => new Promise((resolve,reject) => calls.push({params,resolve,reject}));
     // React schedules render/effects asynchronously; a fixed 30 ms is not a completion signal on CI.
     init({config:{row:'first'},preview:false});
-    await waitFor(() => calls.length === 6, '应查询六项历史指标');
+    await waitFor(() => calls.length === 7, '应读取机器信息和六项历史指标');
     init({config:{row:'second'},preview:false});
-    await waitFor(() => calls.length === 12, '目标更新应重新读取历史');
-    calls.slice(6).forEach((call,index) => index === 0 ? call.reject(Error('mock failed')) : call.resolve({data:[[1,22],[2,23]],unit:'%'}));
-    await waitFor(() => document.querySelector('[role="alert"]')?.textContent.includes('mock failed'), '错误必须可见，不能丢弃其它成功曲线');
+    await waitFor(() => calls.length === 14, '目标更新应重新读取机器信息和历史');
+    calls.slice(7).filter(call=>call.params.action==='history').forEach((call,index) => index === 0 ? call.reject(Error('mock failed')) : call.resolve({data:[[1,22],[2,23]],unit:'%'}));
+    calls.slice(7).find(call=>call.params.action==='detail').resolve({machineId:'actual-host',address:'2001:db8::1234',port:2222,row:{id:'second',name:'Second',source:'SSH',status:'error',statusLabel:'采集失败',error:'<script>untrusted error</script>',at:1700000000000}});
+    await waitFor(() => [...document.querySelectorAll('[role="alert"]')].some(item=>item.textContent.includes('mock failed')), '错误必须可见，不能丢弃其它成功曲线');
+    check(document.querySelector('header code')?.textContent==='2001:db8::1234', '详情应显示连接 IP');
+    check(document.querySelector('header [role="alert"]')?.textContent.includes('<script>untrusted error</script>')&&!document.querySelector('header script'), '采集错误应作为文本展示');
+    const editLink=document.querySelector('header a');
+    check(editLink?.textContent==='编辑机器'&&editLink.getAttribute('href').includes('row=actual-host&machineTab=connection'), '编辑入口必须使用真实机器 ID 和连接页签');
     const tab = value => document.querySelector('[data-tabs-value="' + value + '"]');
     const panel = () => document.querySelector('[role="tabpanel"]');
     const charts = () => panel()?.querySelectorAll('.chart-card .fh-time-series svg').length;
     check(charts() === 3, '其他系统指标仍应显示');
-    calls.slice(0,6).forEach(call=>call.resolve({data:[[1,99]],unit:'%'})); await tick();
+    calls.slice(0,7).forEach(call=>call.resolve(call.params.action==='detail'?{machineId:'wrong-host',address:'wrong-address',row:{id:'first'}}:{data:[[1,99]],unit:'%'})); await tick();
+    check(document.querySelector('header code')?.textContent==='2001:db8::1234'&&!editLink.href.includes('wrong-host'), '过期机器信息不得替换当前地址或编辑目标');
     check(!panel()?.textContent.includes('99.00'), '过期请求不得覆盖当前系统指标');
     tab('system').focus();
     tab('system').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true, cancelable:true}));
@@ -254,18 +269,28 @@ const INTERACTIONS = `(async () => {
     check(document.documentElement.scrollWidth <= innerWidth + 1, '网络页签不能横向溢出');
     tab('system').click();
     await waitFor(() => charts() === 3, '切回系统页签应保留已读取的曲线');
-    check(calls.length === 12, '切换页签无需重新查询历史');
+    check(calls.length === 14, '切换页签无需重新查询历史');
     const chart = document.querySelectorAll('.chart-card .fh-time-series svg')[0];
     const bounds = chart.getBoundingClientRect();
     chart.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: bounds.left + bounds.width * .5, clientY: bounds.top + bounds.height * .5 })); await tick();
     check(!!document.querySelector('.chart-card .fh-time-series__tooltip time') && !!document.querySelector('.chart-card .fh-time-series__cursor line'), '桌面组件曲线应显示十字线与时间数值');
-    document.querySelectorAll('.chart-card')[1].querySelector('button')?.click(); await tick();
+    chart.dispatchEvent(new MouseEvent('click', { bubbles: true })); await tick();
     const dialog = document.querySelector('dialog[open]');
     check(dialog && dialog.getBoundingClientRect().width > 0, '放大弹窗应显示');
     check(getComputedStyle(dialog).position === 'fixed', '公共弹窗必须有构建后的定位样式');
     check(dialog.getBoundingClientRect().right <= innerWidth + 1, '放大弹窗不能越界');
+    check(!dialog.querySelector('[data-zoomable]'), '放大的曲线不能重复放大');
     dialog.querySelector('button[aria-label="关闭"]')?.click(); await tick();
     check(!document.querySelector('dialog[open]'), '关闭弹窗');
+    check(document.activeElement === chart.closest('.chart-card').querySelector('button'), '关闭后应恢复放大按钮焦点');
+    init({config:{row:'failed-only'},preview:false});
+    await waitFor(()=>calls.length===21,'新目标应读取详情和历史');
+    for(const call of calls.slice(14))call.resolve(call.params.action==='detail'
+      ? {machineId:'actual-host',address:'203.0.113.10',row:{id:'failed-only',status:'error'},collection:{lastAttemptAt:1700000000000,lastSuccessAt:1699900000000}}
+      : {data:[[1,null],[2,null]],attempts:94,successfulAttempts:0,validSamples:0});
+    await waitFor(()=>document.querySelector('.chart-empty')?.textContent.includes('94 次采集均失败'),'失败采集不能显示为没有采集记录');
+    check([...document.querySelectorAll('header dt')].some(node=>node.textContent==='最近尝试'),'采集时间必须标为尝试');
+    check([...document.querySelectorAll('header dt')].some(node=>node.textContent==='最近成功'),'详情必须区分成功时间');
   }
   return true;
 })()`;

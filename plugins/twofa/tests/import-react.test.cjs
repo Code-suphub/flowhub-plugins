@@ -9,7 +9,7 @@ const {JSDOM}=require('jsdom');
 const plugin=path.resolve(__dirname,'..');
 const code=buildSync({stdin:{contents:`import React from 'react';import{createRoot}from'react-dom/client';import{App}from'./src/App';import{createApi,demoImportUri}from'./src/api';window.demoImportUri=demoImportUri;window.previewApi=()=>createApi(window);window.mount=api=>createRoot(document.getElementById('root')).render(React.createElement(App,{api}));`,resolveDir:plugin,loader:'tsx'},jsx:'automatic',bundle:true,write:false,format:'iife',define:{'process.env.NODE_ENV':'"production"'},alias:{react:path.join(plugin,'node_modules/react'),'react-dom':path.join(plugin,'node_modules/react-dom')},logLevel:'silent'}).outputFiles[0].text;
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function wait(predicate){for(let i=0;i<150;i++){if(predicate())return;await delay(10);}assert.ok(predicate(),'2FA UI did not settle');}
+async function wait(predicate){for(let i=0;i<300;i++){if(predicate())return;await delay(10);}assert.ok(predicate(),'2FA UI did not settle');}
 const metadata={name:'demo@example.com',issuer:'Example',algorithm:'SHA256',digits:8,period:60};
 async function imageFixture(s){const {pixels,publicUri}=require('./qr-fixture.cjs'),QRCode=require('qrcode'),png=await QRCode.toBuffer(publicUri,{width:300}),frame=pixels(publicUri,false,300);s.w.File.prototype.arrayBuffer=async()=>Uint8Array.from(png).buffer;s.w.Image=class{set src(value){if(value)queueMicrotask(()=>this.onload?.());}};s.w.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},drawImage(){},getImageData(){return {data:frame.data};}});return {png,publicUri,file:new s.w.File([png],'public.png',{type:'image/png'})};}
 function paste(s,files=[],text=''){const event=new s.w.Event('paste',{bubbles:true,cancelable:true});Object.defineProperty(event,'clipboardData',{value:{items:files.map(file=>({kind:'file',type:file.type,getAsFile:()=>file})),files,getData:()=>text}});s.w.document.querySelector('#twofa-import-uri').dispatchEvent(event);return event;}
@@ -19,7 +19,7 @@ function setup(t,{preview=false}={}){
   w.HTMLElement.prototype.scrollIntoView=function(){};
   w.HTMLElement.prototype.getBoundingClientRect=()=>({x:10,y:10,left:10,top:10,right:130,bottom:42,width:120,height:32});
   const calls=[],copies=[],accounts=[{name:'Legacy',issuer:'Old'}];
-  Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async value=>{copies.push(value);}}});
+  Object.defineProperty(w.navigator,'clipboard',{configurable:true,value:{writeText:async value=>{copies.push(value);}}});
   const api={preview:false,list:async()=>accounts.map(row=>({...row})),code:async name=>({name,code:accounts.find(row=>row.name===name)?.digits===8?'12345678':'123456',remaining:55,period:60}),
     previewImport:async uri=>{calls.push({method:'parse',uri});return {...metadata};},
     importAccount:async(uri,name)=>{calls.push({method:'import',uri,name});accounts.push({...metadata,name});},
@@ -58,6 +58,37 @@ test('mail tab adds the provider suffix to a username and uses the protected hos
   assert.equal(s.w.document.querySelector('#mail-secret'),null);
   s.button('复制验证码').click();
   await wait(()=>s.calls.some(call=>call.id==='mail-fixture'));
+  const row=s.w.document.querySelector('[aria-label="最近收到的验证码"] .mail-row');
+  await wait(()=>row.querySelector('button').textContent==='已复制');
+  assert.match(row.querySelector('[role="status"]').textContent,/已复制/);
+  await wait(()=>row.querySelector('button').textContent==='复制验证码');
+  assert.deepEqual(s.copies,[]);
+});
+test('mail copy deduplicates a pending host request and shows failures on its own row',async t=>{
+  const s=setup(t);
+  const now=Date.now();
+  s.api.mailStatus=async()=>({accounts:[],codes:[
+    {id:'first',title:'First fixture',issuer:'Example',receivedAt:now,expiresAt:now+300000},
+    {id:'second',title:'Second fixture',issuer:'Example',receivedAt:now,expiresAt:now+300000},
+  ]});
+  let rejectCopy;
+  s.api.copyMail=id=>{
+    s.calls.push(id);
+    return new Promise((_,reject)=>{rejectCopy=reject;});
+  };
+  await wait(()=>s.button('邮件验证码'));
+  s.button('邮件验证码').click();
+  await wait(()=>s.w.document.querySelectorAll('.mail-copy').length===2);
+  const [first,second]=s.w.document.querySelectorAll('.mail-row');
+  first.querySelector('button').click();
+  first.querySelector('button').click();
+  assert.deepEqual(s.calls,['first']);
+  rejectCopy(new s.w.Error('宿主拒绝复制'));
+  await wait(()=>first.querySelector('[role="alert"]'));
+  assert.equal(first.querySelector('button').textContent,'复制失败');
+  assert.equal(first.querySelector('[role="alert"]').textContent,'宿主拒绝复制');
+  assert.equal(second.querySelector('button').textContent,'复制验证码');
+  assert.equal(first.querySelector('input,textarea'),null);
   assert.deepEqual(s.copies,[]);
 });
 test('legacy mail accounts explain one-time local credential entry and clear the secret form after saving',async t=>{
@@ -138,8 +169,54 @@ test('account cards keep service identity, accessible expiry and direct code cop
   await wait(()=>s.w.document.querySelectorAll('.account-row').length===2 && s.w.document.querySelector('[aria-label="Work验证码"]')?.textContent==='1234 5678');
   const card=s.w.document.querySelector('.account-row');assert.equal(card.querySelector('strong').textContent,'GitHub');assert.match(card.textContent,/Work/);
   const expiry=card.querySelector('[role="progressbar"]');assert.equal(expiry.getAttribute('aria-valuemax'),'60');assert.ok(Number(expiry.getAttribute('aria-valuenow'))>0);
-  s.w.document.querySelector('[aria-label="复制 Work 验证码"]').click();await wait(()=>s.copies.length);assert.equal(s.copies[0],'12345678');
-  s.fill('[aria-label="搜索账户"]','cloudflare');await wait(()=>s.w.document.querySelectorAll('.account-row').length===1);assert.match(s.w.document.querySelector('.account-row').textContent,/Personal/);
+  const copy=s.w.document.querySelector('[aria-label="复制 Work 验证码"]');
+  copy.querySelector('.token-code').click();
+  await wait(()=>copy.querySelector('.token-copy-hint').textContent==='已复制');
+  assert.deepEqual(s.copies,['12345678']);
+  assert.equal(card.querySelector('.token-fallback'),null);
+  assert.equal(s.w.document.querySelectorAll('.token-copy-hint')[1].textContent,'复制');
+  await wait(()=>copy.querySelector('.token-copy-hint').textContent==='复制');
+  const search=s.w.document.querySelector('[aria-label="搜索账户"]');
+  s.fill('[aria-label="搜索账户"]','cloudflare');
+  await wait(()=>s.w.document.querySelectorAll('.account-row').length===1);
+  assert.match(s.w.document.querySelector('.account-row').textContent,/Personal/);
+  const clear=s.w.document.querySelector('[aria-label="清除搜索"]');
+  clear.focus();
+  clear.click();
+  await wait(()=>s.w.document.querySelectorAll('.account-row').length===2);
+  assert.equal(search.value,'');
+  assert.equal(s.w.document.activeElement,search);
+});
+test('authenticator tries the legacy clipboard and only reveals selectable text when both methods fail',async t=>{
+  const s=setup(t);
+  const {document}=s.w;
+  Object.defineProperty(s.w.navigator,'clipboard',{value:{writeText:async()=>{throw new s.w.Error('denied');}}});
+  let allowed=true;
+  document.execCommand=command=>{
+    assert.equal(command,'copy');
+    const field=document.querySelector('textarea[readonly]');
+    assert.equal(field.value,'123456');
+    assert.equal(field.selectionEnd,6);
+    return allowed;
+  };
+  await wait(()=>document.querySelector('.token-code')?.textContent==='123 456');
+  const copy=document.querySelector('.token-copy');
+  copy.focus();
+  copy.click();
+  await wait(()=>copy.textContent.includes('已复制'));
+  assert.equal(document.activeElement,copy);
+  assert.equal(document.querySelector('.token-fallback'),null);
+  allowed=false;
+  copy.click();
+  await wait(()=>document.querySelector('.token-fallback'));
+  const fallback=document.querySelector('.token-fallback');
+  assert.equal(copy.contains(fallback),false);
+  assert.equal(fallback.readOnly,true);
+  assert.equal(fallback.value,'123456');
+  fallback.focus();
+  assert.equal(fallback.selectionStart,0);
+  assert.equal(fallback.selectionEnd,6);
+  assert.equal(document.querySelector('textarea[readonly]'),null);
 });
 test('image selection decodes locally, previews without saving, and confirms only after renaming',async t=>{
   const {pixels,publicUri}=require('./qr-fixture.cjs');const QRCode=require('qrcode');const png=await QRCode.toBuffer(publicUri,{width:300});

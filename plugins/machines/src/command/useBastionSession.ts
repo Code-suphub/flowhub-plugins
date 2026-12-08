@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MachinesApi } from '../api/machines';
 import type { BastionState, CommandHost } from './types';
 
+const RECONNECT_DELAYS = [5000, 15000, 30000, 60000];
+
 export function useBastionSession(api: MachinesApi | null, host: CommandHost | null, active: boolean, onError: (error: string) => void) {
   const key = host ? JSON.stringify([host.id, host.bastion]) : '';
-  const scope = useMemo(() => ({ busy: false, version: 0, closed: false }), [api, key, active]);
+  const scope = useMemo(() => ({ busy: false, version: 0, closed: false, retries: 0, retryAt: 0 }), [api, key, active]);
   const current = useRef(scope);
   current.current = scope;
   const [result, setResult] = useState<{ scope: typeof scope; value: BastionState } | null>(null);
@@ -23,7 +25,20 @@ export function useBastionSession(api: MachinesApi | null, host: CommandHost | n
         const version = scope.version;
         try {
           const value = await api!('bastionState', { hostId: host!.id }) as BastionState;
-          if (!scope.closed && current.current === scope && version === scope.version) setResult({ scope, value });
+          if (!scope.closed && current.current === scope && version === scope.version) {
+            setResult({ scope, value });
+            if (value.paused || value.phase === 'ready') {
+              scope.retries = 0;
+              scope.retryAt = 0;
+            } else if (value.phase === 'failed' && value.reconnectable && !document.hidden) {
+              if (!scope.retryAt) scope.retryAt = Date.now() + RECONNECT_DELAYS[Math.min(scope.retries, RECONNECT_DELAYS.length - 1)];
+              if (Date.now() >= scope.retryAt) {
+                scope.retries++;
+                scope.retryAt = Date.now() + RECONNECT_DELAYS[Math.min(scope.retries, RECONNECT_DELAYS.length - 1)];
+                await sessionAction('bastionReconnect');
+              }
+            }
+          }
         } catch (error) {
           if (!scope.closed && current.current === scope && version === scope.version) onError(error instanceof Error ? error.message : String(error));
         }
@@ -38,6 +53,10 @@ export function useBastionSession(api: MachinesApi | null, host: CommandHost | n
     if (!api || !host || !active || scope.busy || scope.closed) return;
     scope.busy = true;
     scope.version++;
+    if (action === 'bastionStart' || action === 'bastionStop') {
+      scope.retries = 0;
+      scope.retryAt = 0;
+    }
     setBusyScope(scope);
     onError('');
     try {
@@ -47,6 +66,7 @@ export function useBastionSession(api: MachinesApi | null, host: CommandHost | n
       if (!scope.closed && current.current === scope) onError(error instanceof Error ? error.message : String(error));
     } finally {
       scope.busy = false;
+      if (action === 'bastionReconnect') scope.retryAt = Date.now() + RECONNECT_DELAYS[Math.min(scope.retries, RECONNECT_DELAYS.length - 1)];
       if (!scope.closed && current.current === scope) setBusyScope(null);
     }
   }

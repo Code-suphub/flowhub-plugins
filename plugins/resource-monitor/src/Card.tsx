@@ -2,6 +2,7 @@ import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {Button,Checkbox,DialogShell} from '@flowhub/plugin-common/react';
 import {RequestDetails} from './RequestDetails';
 import {SummaryLayoutPicker,SystemSummary} from './SystemSummary';
+import {systemHistoryViews} from './history-model';
 import {displayError,errorText} from './errors';
 import type {DisplayError} from './errors';
 import {accountingDisplay,bytes,cpu,defaultRankingOrder,newerSnapshot,widgetRows} from './model';
@@ -88,7 +89,8 @@ export function Card({api,context}:{api:Api;context:Context}) {
     {saveState==='failed'?<div className="flex items-center gap-2 text-xs warning" role="alert">卡片设置未保存<Button size="sm" disabled={!canSave} onClick={()=>change(pending.current)}>重试</Button></div>:null}
     {sortingError?<div className="warning text-xs"><p role="alert">{errorText(sortingError)}</p><RequestDetails error={sortingError}/></div>:null}
     {error||snapshot?.error||stale?<div className="warning text-xs"><p role="alert">{errorText(error||snapshot?.error||'数据已过期')}</p><RequestDetails error={error}/></div>:null}
-    <SystemSummary system={snapshot?.system} layout={preferences.summaryLayout}/>
+    <SystemSummary system={snapshot?.system} layout={preferences.summaryLayout}
+      onOpenHistory={api.preview?undefined:view=>api.navigate(systemHistoryViews[view].id)}/>
     <div className="widget-list" role="region" aria-label="应用资源列表，可滚动查看" tabIndex={0}>
       <div className="widget-grid widget-columns muted text-xs">
         <span className="widget-identity">应用</span>

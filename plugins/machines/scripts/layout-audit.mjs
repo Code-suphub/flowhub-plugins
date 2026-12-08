@@ -277,16 +277,17 @@ const VIEWS = [
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       if (document.querySelector('#nd-history-chart')?.hidden) throw Error('Netdata history did not reopen');
       if (footerActions.includes('还原')) throw Error('Netdata still shows a redundant reset action');
-      if (document.querySelector('#nd-network').getBoundingClientRect().width > 422) throw Error('Netdata network field is too wide');
+      const networkControl = document.querySelector('#nd-network').closest('.fh-combobox__control');
+      if (networkControl.getBoundingClientRect().width > 422) throw Error('Netdata network field is too wide');
       const agentLabel = document.querySelector('label[for="nd-name"]').getBoundingClientRect();
       const agentInput = document.querySelector('#nd-name').getBoundingClientRect();
       if (innerWidth > 440 ? Math.abs(agentLabel.top + agentLabel.height / 2 - agentInput.top - agentInput.height / 2) > 3 || agentLabel.right >= agentInput.left : agentInput.top < agentLabel.bottom) throw Error('Agent 名称标签与输入框的响应式排列异常');
       if (!['nd-name','nd-url'].every(id => document.querySelector('label[for="' + id + '"] .fh-field__required') && document.querySelector('#' + id).required)) throw Error('Agent 必填字段缺少标记');
       const networkLabel = document.querySelector('label[for="nd-network"]').getBoundingClientRect();
-      const networkInput = document.querySelector('#nd-network').getBoundingClientRect();
+      const networkInput = networkControl.getBoundingClientRect();
       if (innerWidth > 440 ? Math.abs(networkLabel.top + networkLabel.height / 2 - networkInput.top - networkInput.height / 2) > 3 || networkLabel.right >= networkInput.left : networkInput.top < networkLabel.bottom) throw Error('网速指标标签与下拉框的响应式排列异常');
       if (Math.abs(networkInput.left - agentInput.left) > 2) throw Error('网速指标下拉框未与 Agent 名称输入框对齐');
-      if ([...document.querySelectorAll('dialog.host-editor .fh-combobox__control > svg:first-child')].some(icon => getComputedStyle(icon).display !== 'none')) throw Error('机器编辑器的下拉框仍显示放大镜');
+      if (!networkControl.querySelector('svg')?.getBoundingClientRect().width) throw Error('网速指标下拉框缺少搜索图标');
       const install = document.querySelector('details.nd-install');
       const installHelp = document.querySelector('.nd-install__help button[aria-label="安装说明"]');
       if (!installHelp || !installHelp.getBoundingClientRect().width || document.querySelector('.nd-install__body .nd-note')) throw Error('安装区说明未移到可见的帮助入口');
@@ -434,10 +435,13 @@ async function cdp(url, onEvent) {
 
 async function launch(chrome) {
   const profile = await mkdtemp(join(tmpdir(), 'flowhub-layout-audit-'));
-  const child = spawn(chrome, [
+  const browserArgs = [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', 'about:blank'
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars',
+  ];
+  // This isolated fixture browser does not use stored credentials.
+  if (process.platform === 'darwin') browserArgs.push('--use-mock-keychain');
+  const child = spawn(chrome, [...browserArgs, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
   child.stderr.on('data', chunk => { stderr += chunk; });
   const portFile = join(profile, 'DevToolsActivePort');
@@ -510,6 +514,9 @@ async function main() {
         if (!panel?.getBoundingClientRect().width || !panel.querySelector('h2')?.textContent.includes('数据库')) throw Error('Inspector did not follow the selected machine');
         if (root.querySelectorAll('[data-select]:checked').length !== selected) throw Error('Inspecting changed batch targets');
         if (innerWidth <= 1100 && root.querySelector('.fleet__panel').getBoundingClientRect().width) throw Error('Narrow inspector must replace the list view');
+        if (panel.querySelectorAll('.machine-inspector__header button').length !== 1) throw Error('Inspector must have one return control');
+        const back = panel.querySelector('[aria-label="返回机器列表"]');
+        if (innerWidth <= 1100 && document.activeElement !== back) throw Error('Narrow inspector must focus the return control');
         [...panel.querySelectorAll('[role="tab"]')].find(tab => tab.textContent === '连接').click(); await frame();
         const manage = [...panel.querySelectorAll('button')].find(button => button.textContent === '管理连接配置');
         manage.focus(); manage.click();
@@ -522,7 +529,6 @@ async function main() {
         if (!editor || editor.querySelector('[role="tab"][aria-selected="true"]')?.textContent !== '连接配置' || document.querySelector('#host-editor-hostname')?.value !== 'demo-db.example.test') throw Error('Inspector opened the wrong machine or connection section: ' + JSON.stringify({ editor: !!editor, tab: editor?.querySelector('[role="tab"][aria-selected="true"]')?.textContent, hostname: document.querySelector('#host-editor-hostname')?.value, detail: panel.querySelector('h2')?.textContent }));
         editor.querySelector('button[aria-label="关闭"]').click(); await frame();
         if (document.activeElement !== manage) throw Error('Connection editor did not restore inspector focus');
-        const back = panel.querySelector(innerWidth <= 1100 ? '[aria-label="返回机器列表"]' : '[aria-label="收起详情"]');
         back.click(); await frame();
         if (root.querySelector('#hostRows') !== list || !list.getBoundingClientRect().width) throw Error('Inspector return discarded the list');
         if (document.activeElement !== inspect) throw Error('Inspector return lost focus');
@@ -541,6 +547,11 @@ async function main() {
         const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const roots = ['fleet', 'command', 'history'].map(name => document.getElementById(name + 'ReactRoot'));
         const tabs = [...document.querySelectorAll('.machine-tabs [role="tab"]')];
+        const masthead = document.querySelector('.masthead');
+        const topControls = [...masthead.querySelectorAll('h1, [role="tab"], .actions button:not(dialog button)')].map(node => node.getBoundingClientRect());
+        if (topControls.some(rect => rect.left < 0 || rect.right > innerWidth ||
+          topControls.some(other => other !== rect && rect.left < other.right && rect.right > other.left &&
+            rect.top < other.bottom && rect.bottom > other.top))) throw Error('顶部控件重叠或超出视口');
         if (tabs.some(tab => !tab.title)) throw Error('Page tabs must expose help on hover');
         if (document.querySelector('.command-react__head, .history-react__head')) throw Error('Redundant page headings remain');
         const verify = index => {
@@ -550,6 +561,15 @@ async function main() {
           if (roots.some((root, i) => document.getElementById(['fleet', 'command', 'history'][i] + 'ReactRoot') !== root)) throw Error('Navigation remounted an island');
         };
         const showTab = (name, focus = false) => { const tab = document.querySelector('.machine-tabs [data-tabs-value="' + name + '"]'); tab.click(); if (focus) tab.focus(); };
+        const checkSearch = async (id, rows) => {
+          const input = document.getElementById(id);
+          const before = rows();
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'unmatched-browser-audit');
+          input.dispatchEvent(new Event('input', { bubbles: true })); await frame();
+          if (!before || rows()) throw Error('搜索未筛选列表：' + id);
+          input.closest('.fh-search-input').querySelector('[aria-label="清除搜索"]').click(); await frame();
+          if (rows() !== before || input.value || document.activeElement !== input) throw Error('清除搜索未恢复列表和输入焦点：' + id);
+        };
         showTab('fleet', true); await frame(); verify(0);
         const fleetChoice = document.querySelector('#fleetReactRoot input[data-select="demo-app"]');
         if (!fleetChoice) throw Error('Fleet selection missing');
@@ -596,6 +616,7 @@ async function main() {
         // Inspect history, revisit the exact machine, and refill without executing anything.
         showTab('history'); await frame();
         for (let attempt = 0; attempt < 100 && !document.querySelector('[data-history-job]'); attempt++) await frame();
+        await checkSearch('history-filter', () => roots[2].querySelectorAll('[data-history-job]').length);
         const record = document.querySelector('[data-history-job]');
         if (!record) throw Error('History preview records did not load');
         record.focus(); record.click(); await frame();
@@ -607,7 +628,8 @@ async function main() {
         for (let attempt = 0; attempt < 100 && document.querySelector('.machine-inspector__identity code')?.textContent !== targetAlias; attempt++) await frame();
         const machine = document.querySelector('.machine-inspector');
         if (!machine || machine.querySelector('code')?.textContent !== targetAlias) throw Error('History returned to another machine');
-        machine.querySelector(innerWidth <= 1100 ? '[aria-label="返回机器列表"]' : '[aria-label="收起详情"]').click(); await frame();
+        machine.querySelector('[aria-label="返回机器列表"]').click(); await frame();
+        await checkSearch('filter', () => roots[0].querySelectorAll('[data-inspect-host]').length);
         showTab('history'); await frame();
         const beforeJobs = document.querySelectorAll('.command-react__job').length;
         [...document.querySelectorAll('.history-inspector button')].find(button => button.textContent === '重新填入命令').click(); await frame();
@@ -760,7 +782,7 @@ async function main() {
         if ([...editor.querySelectorAll('[role="tab"]')].some(tab => parseFloat(getComputedStyle(tab).fontSize) < 13 || tab.getBoundingClientRect().height < 44)) throw Error('Host editor tabs are too small');
         const country = document.querySelector('#host-editor-country');
         if (country?.getAttribute('role') !== 'combobox') throw Error('Country must be searchable');
-        if (getComputedStyle(country.closest('.fh-combobox').querySelector('.fh-combobox__control > svg')).display !== 'none') throw Error('机器编辑器的下拉框仍显示放大镜');
+        if (!country.closest('.fh-combobox').querySelector('.fh-combobox__control > svg')?.getBoundingClientRect().width) throw Error('机器编辑器缺少搜索图标');
         const filterCountry = async (text) => {
           country.focus();
           Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(country, text);

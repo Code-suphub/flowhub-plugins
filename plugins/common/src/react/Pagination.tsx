@@ -9,6 +9,7 @@ export interface PaginationProps {
   className?: string;
 }
 
+/** 限制页码范围，让页码数字在翻页时保持等宽。 */
 export function Pagination({
   page,
   pages,
@@ -37,7 +38,7 @@ export function Pagination({
         上一页
       </Button>
       <output
-        className="min-w-20 text-center font-mono text-xs tracking-[0.08em] text-[var(--fh-muted,#8fa698)]"
+        className="min-w-20 text-center text-xs tabular-nums text-[var(--fh-muted,#8fa698)]"
         aria-live="polite"
         aria-atomic="true"
       >

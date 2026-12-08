@@ -60,6 +60,13 @@ fn protected_job(job: &Job) -> Job {
 
 pub(super) struct Store(Mutex<Connection>);
 impl Store {
+    pub(super) fn collection_summary(&self, host: &str) -> Result<Value, String> {
+        let db = self.0.lock().unwrap();
+        let (attempt, success): (Option<i64>, Option<i64>) = db.query_row(
+            "SELECT max(at),max(CASE WHEN status='success' THEN at END) FROM metric_samples WHERE host=?1",
+            [host], |row| Ok((row.get(0)?,row.get(1)?))).map_err(|error|error.to_string())?;
+        Ok(json!({"lastAttemptAt":attempt,"lastSuccessAt":success}))
+    }
     pub(super) fn sample(&self,id:&str,host:&str,at:i64,status:&str,source:&str,value:&Value)->Result<(),String>{self.0.lock().unwrap().execute("INSERT OR REPLACE INTO metric_samples VALUES(?1,?2,?3,?4,?5,?6)",params![id,host,at,status,source,value.to_string()]).map_err(|e|e.to_string())?;Ok(())}
     pub(super) fn collection_samples(&self, host: &str, limit: u32) -> Result<Vec<Value>, String> {
         let db = self.0.lock().unwrap();
@@ -93,7 +100,12 @@ impl Store {
     pub(super) fn metric_page(&self,host:&str,metric:&str,seconds:u64,interval:u64)->Result<Value,String>{
         if !["cpu","memory","disk","load","uptime","rx","tx"].contains(&metric)||![3600,86400,604800,2592000,7776000].contains(&seconds){return Err("指标或时间范围无效".into());}
         let end=chrono::Utc::now().timestamp_millis();let start=end-seconds as i64*1000;let width=((seconds/180).max(interval).max(30)*1000) as i64;let bins=((end-start)/width+1) as usize;let mut data:Vec<Value>=(0..bins).map(|i|json!([(start+i as i64*width)/1000,Value::Null])).collect();let db=self.0.lock().unwrap();
-        let mut stmt=db.prepare("SELECT (at-?1)/?2,avg(CASE WHEN status='success' THEN json_extract(data,?3) END) FROM metric_samples WHERE host=?4 AND at>=?1 AND at<=?5 GROUP BY (at-?1)/?2 ORDER BY 1").map_err(|e|e.to_string())?;let rows=stmt.query_map(params![start,width,format!("$.{metric}"),host,end],|r|Ok((r.get::<_,i64>(0)? as usize,r.get::<_,Option<f64>>(1)?))).map_err(|e|e.to_string())?;for row in rows{let(i,v)=row.map_err(|e|e.to_string())?;if i<data.len(){data[i][1]=json!(v);}}Ok(json!({"labels":["time",metric],"data":data,"unit":match metric{"cpu"|"memory"|"disk"=>"%","rx"|"tx"=>"KB/s","uptime"=>"秒",_=>""}}))
+        let path=format!("$.{metric}");
+        let mut stmt=db.prepare("SELECT (at-?1)/?2,avg(CASE WHEN status='success' AND json_type(data,?3) IN ('integer','real') THEN json_extract(data,?3) END) FROM metric_samples WHERE host=?4 AND at>=?1 AND at<=?5 GROUP BY (at-?1)/?2 ORDER BY 1").map_err(|e|e.to_string())?;let rows=stmt.query_map(params![start,width,path,host,end],|r|Ok((r.get::<_,i64>(0)? as usize,r.get::<_,Option<f64>>(1)?))).map_err(|e|e.to_string())?;for row in rows{let(i,v)=row.map_err(|e|e.to_string())?;if i<data.len(){data[i][1]=json!(v);}}
+        let (attempts,successes,valid): (i64,i64,i64)=db.query_row(
+            "SELECT count(*),count(CASE WHEN status='success' THEN 1 END),count(CASE WHEN status='success' AND json_type(data,?3) IN ('integer','real') THEN 1 END) FROM metric_samples WHERE host=?1 AND at>=?2 AND at<=?4",
+            params![host,start,path,end],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?))).map_err(|error|error.to_string())?;
+        Ok(json!({"labels":["time",metric],"data":data,"attempts":attempts,"successfulAttempts":successes,"validSamples":valid,"unit":match metric{"cpu"|"memory"|"disk"=>"%","rx"|"tx"=>"KB/s","uptime"=>"秒",_=>""}}))
     }
     pub(super) fn open(path: &Path) -> Result<Self, String> {
         use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
@@ -226,6 +238,13 @@ mod tests {
         assert_eq!(samples[0]["error"],"连接失败 token=[已隐藏]");
         assert_eq!(samples[1]["values"]["cpu"],25);
         let page=store.metric_page("host","cpu",3600,60).unwrap();let rows=page["data"].as_array().unwrap();assert!(rows.iter().any(|r|r[1]==25.0));assert!(rows.iter().any(|r|r[1].is_null()));
+        assert_eq!(page["attempts"],2);assert_eq!(page["successfulAttempts"],1);assert_eq!(page["validSamples"],1);
+        assert_eq!(store.collection_summary("host").unwrap(),json!({"lastAttemptAt":now,"lastSuccessAt":now-1000}));
+        let missing=store.metric_page("host","load",3600,60).unwrap();assert_eq!(missing["validSamples"],0);
+        let empty=store.metric_page("missing","cpu",3600,60).unwrap();assert_eq!(empty["attempts"],0);
+        store.sample("failed-only","failed-host",now,"failed","ssh",&json!({"error":"unresolved command"})).unwrap();
+        let failed=store.metric_page("failed-host","cpu",86400,60).unwrap();assert_eq!(failed["attempts"],1);assert_eq!(failed["successfulAttempts"],0);assert_eq!(failed["validSamples"],0);
+        assert!(failed["data"].as_array().unwrap().iter().all(|row|row[1].is_null()));
         assert!(store.metric_page("host","invalid",3600,60).is_err());
         drop(store);std::fs::remove_dir_all(root).unwrap();
     }

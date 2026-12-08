@@ -25,6 +25,13 @@ export function FleetController({ api, run, backupApi = null }: { api: MachinesA
   const [state, setState] = useState(emptyState);
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [notice, setNotice] = useState({ text: '', error: false });
+  useEffect(() => {
+    if (!notice.text || notice.error) return;
+    const timeout = setTimeout(() => {
+      setNotice(current => current === notice ? { text: '', error: false } : current);
+    }, 6000);
+    return () => clearTimeout(timeout);
+  }, [notice]);
   const [collectionHostId, setCollectionHostId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<MachineTab>('fleet');
   const [focusTab, setFocusTab] = useState<MachineTab | null>(null);
@@ -82,9 +89,10 @@ export function FleetController({ api, run, backupApi = null }: { api: MachinesA
         await request();
         if (disposed) return;
         if (window.machineSettingsReady) {
-          const id = window.machineSettingsContext?.config?.row || new URLSearchParams(location.search).get('row') || (window.parent === window ? current.current.config.hosts[0]?.id : '');
+          const query = new URLSearchParams(location.search);
+          const id = query.get('row') || window.machineSettingsContext?.config?.row || (window.parent === window ? current.current.config.hosts[0]?.id : '');
           if (!id || !current.current.config.hosts.some(host => host.id === id)) throw new Error('目标机器已移除');
-          await editor.current?.open(id);
+          await editor.current?.open(id, query.get('machineTab') === 'connection' ? { tab: 'connection' } : undefined);
         }
         if (!api) message('只读浏览器预览 · 安装、机器配置和 SSH 执行请使用 FlowHub 桌面版。此页面没有连接任何机器。');
       } catch (error) { report(error); }
@@ -159,7 +167,7 @@ export function FleetController({ api, run, backupApi = null }: { api: MachinesA
     }}
     onEditConnection={hostId => { const host = current.current.config.hosts.find(host => host.id === hostId); if (host) actions.onHostAction('connection', host); }}
     onMonitorSaved={() => { setWorkspaceRevision(value => value + 1); void refresh.current().catch(error => message(String(error), true)); }}
-    editor={<HostEditorController ref={editor} api={api} onSaved={() => { setWorkspaceRevision(value => value + 1); void refresh.current().catch(error => message(String(error), true)); }} />}
+    editor={<HostEditorController ref={editor} api={api} onClosed={window.FlowHubMachineSettings?.close} onSaved={() => { setWorkspaceRevision(value => value + 1); void refresh.current().catch(error => message(String(error), true)); }} />}
     backupApi={backupApi}
     collections={<CollectionWorkspace host={state.config.hosts.find(host => host.id === collectionHostId) ?? null} jobs={[...state.active, ...state.history]} api={api} onClose={() => setCollectionHostId(null)} />}
     selectedHostIds={selected}
@@ -172,6 +180,7 @@ export function FleetController({ api, run, backupApi = null }: { api: MachinesA
     available={!!state.config.installed && state.config.enabled}
     version={state.config.installed ? `v${PLUGIN_VERSION}${state.config.enabled ? '' : ' · 已停用'}` : '未安装'}
     notice={notice}
+    onDismissNotice={() => setNotice({ text: '', error: false })}
     fleet={<FleetPage api={api} active={activeTab === 'fleet'} inspectRequest={inspectRequest} jobs={[...state.active, ...state.history]} snapshot={{ hosts: state.config.hosts, metrics: state.metrics, activeJobs: state.active }} config={{ enabled, monitoring: !!state.config.monitoring, intervalSeconds: state.config.interval || 60 }} selectedHostIds={selected} actions={actions} now={Date.now()} />}
   />;
 }
@@ -179,5 +188,6 @@ export function FleetController({ api, run, backupApi = null }: { api: MachinesA
 declare global {
   interface Window {
     machineSettingsContext?: { config?: { row?: string } };
+    FlowHubMachineSettings?: { close: () => void };
   }
 }

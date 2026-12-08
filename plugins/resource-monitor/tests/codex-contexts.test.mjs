@@ -10,6 +10,7 @@ const hookKey=Symbol.for('flowhub.codex-contexts.test-hooks');
 const {outputFiles:[bundle]}=await build({
   stdin:{
     contents:`export {CodexContexts} from './CodexContexts';
+    export {SearchInput} from './SearchInput';
     export {contextRows,filterProcesses,processKey,sampleContexts,sampleSnapshot} from './model';
     export {codexOwnerFootprintLabel,codexOwnerThreadCounts,splitCodexUnassignedProcesses} from './codex-context-model';`,
     resolveDir:new URL('../src/',import.meta.url).pathname,
@@ -30,7 +31,7 @@ const {outputFiles:[bundle]}=await build({
 });
 const module={exports:{}};
 runInThisContext(Module.wrap(bundle.text))(module.exports,createRequire(import.meta.url),module);
-const {CodexContexts,contextRows,filterProcesses,processKey,sampleContexts,sampleSnapshot,
+const {CodexContexts,SearchInput,contextRows,filterProcesses,processKey,sampleContexts,sampleSnapshot,
   codexOwnerFootprintLabel,codexOwnerThreadCounts,splitCodexUnassignedProcesses}=module.exports;
 
 function codexFixture(scope='desktop'){
@@ -128,7 +129,7 @@ test('clearing Codex SearchInput immediately resets the query and the local page
   const render=mountContexts(t,props);
   const search=find=>find(node=>node.props?.['aria-label']==='搜索 Codex 对话');
   const pagination=find=>find(node=>node.props?.ariaLabel==='对话分页');
-  assert.equal(search(render()).type.name,'SearchInput');
+  assert.ok(search(render()).type===SearchInput);
   pagination(render()).props.onChange(2);
   assert.equal(pagination(render()).props.page,2);
   search(render()).props.onClear();

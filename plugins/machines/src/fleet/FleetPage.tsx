@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { Button, Checkbox, DataTable, DialogShell, DropdownMenu, Combobox, cx } from '@flowhub/plugin-common/react';
+import { Button, Checkbox, DataTable, DialogShell, DropdownMenu, Combobox, SearchInput, cx } from '@flowhub/plugin-common/react';
 import { MachineInspector } from './MachineInspector';
 import './inspector.css';
 
@@ -146,7 +146,7 @@ function HostActions({ host, disabled, onCollect, onAction }: HostActionsProps) 
   const cancelRef = useRef<HTMLButtonElement>(null);
   return (
     <div className="fleet__row-actions">
-      <DropdownMenu label="更多" ariaLabel={`打开 ${host.name} 的更多操作`} items={[
+      <DropdownMenu className="fleet__row-menu" label="更多" ariaLabel={`打开 ${host.name} 的更多操作`} items={[
         { id: 'collect', label: '采集', disabled, onSelect: () => onCollect(host.id) },
         { id: 'edit', label: '编辑', disabled, onSelect: () => onAction('edit', host) },
         { id: 'collections', label: '采集记录', onSelect: () => onAction('collections', host) },
@@ -458,30 +458,30 @@ export function FleetPage({
         <header className="fleet__section-head">
           <h2 id="fleet-list-title">已纳管机器</h2>
           <div className="fleet__head-actions">
-            <Button size="sm" variant="ghost" aria-label={detailOpen ? '收起机器详情' : '展开机器详情'} aria-expanded={detailOpen} disabled={!snapshot.hosts.length} onClick={() => { if (detailOpen) closeDetail(); else { setDetailOpen(true); setDetailRequested(true); } }}>详情</Button>
+            <Button size="xs" variant="ghost" aria-label={detailOpen ? '收起机器详情' : '展开机器详情'} aria-expanded={detailOpen} disabled={!snapshot.hosts.length} onClick={() => { if (detailOpen) closeDetail(); else { setDetailOpen(true); setDetailRequested(true); } }}>详情</Button>
             <dl className="fleet__summary" aria-label="机器概况">
               <div><dt>总量</dt><dd>{total}</dd></div>
               <div className="fleet__summary--healthy"><dt>正常</dt><dd>{healthy}</dd></div>
               <div className="fleet__summary--problem"><dt>异常</dt><dd>{problem}</dd></div>
               <div className="fleet__summary--active"><dt>排队</dt><dd>{snapshot.activeJobs.length}</dd></div>
             </dl>
-            <Button id="addHost" variant="primary" disabled={!interactive} onClick={actions.onAddHost}>
+            <Button id="addHost" size="xs" variant="primary" disabled={!interactive} onClick={actions.onAddHost}>
               <span aria-hidden="true">＋</span> 添加机器
             </Button>
           </div>
         </header>
 
         <div className="fleet__toolbar" aria-label="机器筛选与操作">
-          <label className="fleet__search">
-            <span className="fleet__sr-only">搜索机器</span>
-            <input
+          <div className="fleet__search">
+            <SearchInput
               id="filter"
               type="search"
+              aria-label="搜索机器"
               value={query}
               placeholder="搜索名称、别名或分组…"
               onChange={(event) => setQuery(event.currentTarget.value)}
             />
-          </label>
+          </div>
           <div className="fleet__filter">
             <Combobox
               placeholder="搜索分组"

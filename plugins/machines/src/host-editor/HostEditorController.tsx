@@ -51,6 +51,7 @@ interface HostEditorControllerProps {
   api: HostEditorMachineApi | null;
   countryOptions?: readonly HostEditorOption[];
   onSaved?: (host: HostRecord) => void;
+  onClosed?: () => void;
 }
 
 interface MachineRegion {
@@ -95,7 +96,7 @@ function validate(value: HostEditorValue, requireProfile: boolean): Partial<Reco
   return errors;
 }
 
-export const HostEditorController = forwardRef<HostEditorControllerHandle, HostEditorControllerProps>(function HostEditorController({ api, countryOptions, onSaved }, ref) {
+export const HostEditorController = forwardRef<HostEditorControllerHandle, HostEditorControllerProps>(function HostEditorController({ api, countryOptions, onSaved, onClosed }, ref) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState<HostEditorValue>(EMPTY_VALUE);
   const [tab, setTab] = useState<HostEditorTab>('basic');
@@ -170,7 +171,7 @@ export const HostEditorController = forwardRef<HostEditorControllerHandle, HostE
     }
   }
 
-  function close(): void { ++loadVersion.current; setOpen(false); setValue((current) => ({ ...current, sshPassword: '' })); }
+  function close(): void { ++loadVersion.current; setOpen(false); setValue((current) => ({ ...current, sshPassword: '' })); onClosed?.(); }
   useImperativeHandle(ref, () => ({ open: openEditor, close }));
 
   const change: HostEditorActions['onChange'] = (field, next) => {

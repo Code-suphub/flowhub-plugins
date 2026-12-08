@@ -66,7 +66,7 @@ export function BackupWorkspace({ api }: { api: BackupApi | null }) {
 
   const disabled = busy || restartRequired;
   return <>
-    <Button id="openBackup" variant="secondary" disabled={!api} onClick={() => changeOpen(true)}>备份与恢复</Button>
+    <Button id="openBackup" size="xs" variant="secondary" disabled={!api} onClick={() => changeOpen(true)}>备份与恢复</Button>
     <DialogShell open={open} onOpenChange={changeOpen} title="备份与恢复" initialFocusRef={passwordRef}
       className="backup-workspace" contentClassName="backup-workspace__shell"
       onCancel={(event) => { if (pending.current) event.preventDefault(); }}

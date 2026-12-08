@@ -38,6 +38,10 @@ async fn dispatch(ctx: Context, request: &Value) -> Result<Value, String> {
     let text = |key: &str| p[key].as_str().unwrap_or("").to_owned();
     match request["method"].as_str().unwrap_or("") {
         "widget_api" => match p["action"].as_str() {
+            Some("detail") => {
+                let row = p["row"].as_str().ok_or("请选择机器")?.to_owned();
+                tokio::task::spawn_blocking(move || ctx.runtime.widget_detail(&row)).await.map_err(|error|error.to_string())?
+            },
             Some("machineSettings") => {
                 let action=p["request"]["action"].as_str().unwrap_or("");
                 if !["state","hosts","sshRead","sshSave","sshProbe","networkRead","networkSave","chooseIdentity","trafficRead","trafficSave","trafficQuery","openZgoCloudPanel"].contains(&action){Err("此页面只支持机器配置操作".into())}

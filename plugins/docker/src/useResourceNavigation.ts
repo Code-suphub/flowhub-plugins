@@ -3,7 +3,7 @@ import type {Scope,Selection} from './api';
 
 export type DetailTab='overview'|'logs'|'terminal';
 export interface BrowseView {scope:Scope;selection:Selection|null;query:string;tab:DetailTab}
-interface Snapshot {context:string;view:BrowseView;listTop:number;detailTop:number;pageTop:number;focus:{key:string;zone:'list'|'detail'}|null}
+interface Snapshot {context:string;view:BrowseView;title:string;listTop:number;detailTop:number;pageTop:number;focus:{key:string;zone:'list'|'detail'}|null}
 export function resourceKey(selection:Selection|null):string {
   if(!selection)return 'none';
   if(selection.kind==='container')return 'container:'+selection.id;
@@ -15,7 +15,7 @@ export function resourceKey(selection:Selection|null):string {
 }
 const viewKey=(view:BrowseView)=>JSON.stringify([view.scope,resourceKey(view.selection),view.query,view.tab]);
 
-export function useResourceNavigation({context,view,apply,disabled,ready,list,detail}: {context:string;view:BrowseView;apply(view:BrowseView):void;disabled:boolean;ready:boolean;list:RefObject<HTMLElement|null>;detail:RefObject<HTMLElement|null>}) {
+export function useResourceNavigation({context,view,title,apply,disabled,ready,list,detail}: {context:string;view:BrowseView;title:string;apply(view:BrowseView):void;disabled:boolean;ready:boolean;list:RefObject<HTMLElement|null>;detail:RefObject<HTMLElement|null>}) {
   const [history,setHistory]=useState<Snapshot[]>([]);
   const pending=useRef<{kind:'open'|'back';context:string;view:string;snapshot?:Snapshot;active:Element|null}|null>(null);
   const entries=history.filter(entry=>entry.context===context);
@@ -47,14 +47,38 @@ export function useResourceNavigation({context,view,apply,disabled,ready,list,de
   function change(next:BrowseView,origin?:HTMLElement){
     if(disabled || viewKey(next)===viewKey(view))return;
     const active=document.activeElement;
-    const snapshot:Snapshot={context,view:{...view},listTop:listNode()?.scrollTop || 0,detailTop:detail.current?.scrollTop || 0,pageTop:window.scrollY,focus:origin?{key:origin.dataset.dockerSelect || resourceKey(next.selection),zone:detail.current?.contains(origin)?'detail':'list'}:null};
+    const snapshot:Snapshot={context,view:{...view},title,listTop:listNode()?.scrollTop || 0,detailTop:detail.current?.scrollTop || 0,pageTop:window.scrollY,focus:origin?{key:origin.dataset.dockerSelect || resourceKey(next.selection),zone:detail.current?.contains(origin)?'detail':'list'}:null};
     setHistory([...entries.slice(-19),snapshot]);
     pending.current={kind:'open',context,view:viewKey(next),active:origin || active};
     apply(next);
   }
-  return {canBack:entries.length>0,change,
+  function restore(index:number){
+    if(disabled)return;
+    const snapshot=entries[index];
+    if(!snapshot)return;
+    setHistory(entries.slice(0,index));
+    pending.current={kind:'back',context,view:viewKey(snapshot.view),snapshot,active:document.activeElement};
+    apply(snapshot.view);
+  }
+  const previous=entries.at(-1);
+  const source=previous?.view.selection?previous:null;
+  return {
+    source:source?.title,
+    sourceKey:resourceKey(source?.view.selection ?? null),
+    change,
     select:(selection:Selection|null,origin?:HTMLElement)=>{if(resourceKey(selection)!==resourceKey(view.selection))change({...view,selection,tab:'overview'},origin);},
     clear:()=>{setHistory([]);pending.current=null;},
-    back:()=>{const snapshot=entries.at(-1);if(disabled || !snapshot)return;setHistory(entries.slice(0,-1));pending.current={kind:'back',context,view:viewKey(snapshot.view),snapshot,active:document.activeElement};apply(snapshot.view);},
+    returnToSource:()=>restore(entries.length-1),
+    returnToList:()=>{
+      if(disabled || !view.selection)return;
+      for(let index=entries.length-1;index>=0;index--){
+        const entry=entries[index];
+        if(entry.view.scope===view.scope && !entry.view.selection){restore(index);return;}
+      }
+      const next:BrowseView={...view,selection:null,tab:'overview'};
+      setHistory([]);
+      pending.current={kind:'open',context,view:viewKey(next),active:document.activeElement};
+      apply(next);
+    },
   };
 }

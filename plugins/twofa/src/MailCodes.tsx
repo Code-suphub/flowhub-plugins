@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {Button,DialogShell,EmptyState,Field,HelpPopover,Input,Select} from '@flowhub/plugin-common/react';
 import type {MailAccount,MailProvider,MailStatus,TwofaApi} from './api';
+import {CodeCopyButton} from './CodeCopyButton';
 
 const providers=[{value:'netease',label:'163 邮箱'},{value:'qq',label:'QQ 邮箱'}] satisfies Array<{value:MailProvider;label:string}>;
 const providerSuffix:Record<MailProvider,string>={netease:'@163.com',qq:'@qq.com'};
@@ -69,7 +70,7 @@ export function MailCodes({api}:{api:TwofaApi}) {
   const [data,setData]=useState<MailStatus>();
   const [editor,setEditor]=useState<{account?:MailAccount}>();
   const [remove,setRemove]=useState<MailAccount>();
-  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
+  const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const [loadError,setLoadError]=useState('');
   const [revision,refresh]=useState(0);
   useEffect(()=>{
@@ -87,11 +88,6 @@ export function MailCodes({api}:{api:TwofaApi}) {
     return()=>{alive=false;clearInterval(timer);document.removeEventListener('visibilitychange',tick);};
   },[api,revision]);
 
-  async function copy(id:string) {
-    setError('');setNotice('');
-    try{await api.copyMail(id);setNotice('验证码已复制');}
-    catch(error){setError(message(error));refresh(value=>value+1);}
-  }
   async function disconnect() {
     if(!remove||busy)return;
     setBusy(true);setError('');
@@ -104,29 +100,29 @@ export function MailCodes({api}:{api:TwofaApi}) {
     <div className="twofa-toolbar">
       <span className="muted text-xs">{data?.accounts.length??0} 个邮箱</span>
       <HelpPopover label="邮件验证码说明">后台检查已连接的收件箱。近期验证码可在 FlowHub 启动器的验证码分类中按回车粘贴。{data?.credentialStorage==='local-file'?'授权码保存在仅当前系统用户可读写的独立凭据文件，更新或重启无需系统授权；其他拥有当前用户权限的软件仍可能读取。':''}</HelpPopover>
-      <div className="twofa-toolbar-actions"><Button variant="primary" disabled={api.preview} onClick={()=>setEditor({})}>＋ 连接邮箱</Button></div>
+      <div className="twofa-toolbar-actions"><Button size="xs" variant="primary" disabled={api.preview} onClick={()=>setEditor({})}>＋ 连接邮箱</Button></div>
     </div>
     {api.preview?<p className="twofa-preview" role="status">只读预览 · 请在 FlowHub 中连接邮箱</p>:null}
-    {error?<p className="error mb-3 text-sm" role="alert">{error}</p>:null}
-    {notice?<p className="muted mb-3 text-sm" role="status">{notice}</p>:null}
     {data?.accounts.some(account=>account.credentialsMissing)?<p className="mb-3 text-sm" role="status">邮箱地址已保留。请点“更新授权”，补填一次客户端授权码；之后会自动收件。</p>:null}
     {loadError?<p className="error mb-3 text-sm" role="alert">{loadError}</p>:!data?<p className="muted text-sm">正在读取邮箱连接…</p>:null}
     {data?.accounts.length?<ul className="mail-list" aria-label="已连接邮箱">
       {data.accounts.map(account=><li className="mail-row" key={account.address}>
         <div className="mail-label"><strong>{account.address}</strong><span className="muted">{account.credentialsMissing?'请补填客户端授权码':statusLabels[account.status]}</span></div>
-        <div className="flex flex-wrap gap-1"><Button size="sm" onClick={()=>setEditor({account})}>更新授权</Button><Button size="sm" onClick={()=>setRemove(account)}>断开</Button></div>
+        <div className="mail-actions"><Button size="xs" onClick={()=>setEditor({account})}>更新授权</Button><Button size="xs" onClick={()=>{setRemove(account);setError('');}}>断开</Button></div>
       </li>)}
     </ul>:null}
     {data?.codes.length?<ul className="mail-list mt-4" aria-label="最近收到的验证码">
       {data.codes.map(code=><li className="mail-row" key={code.id}>
         <div className="mail-label"><strong>{code.title}</strong><span className="muted">{code.issuer} · {new Date(code.receivedAt).toLocaleTimeString()}</span></div>
-        <Button size="sm" aria-label={`复制 ${code.title} 的验证码`} onClick={()=>void copy(code.id)}>复制验证码</Button>
+        <CodeCopyButton label={`复制 ${code.title} 的验证码`} caption="复制验证码"
+          copy={()=>api.copyMail(code.id)} onFailure={()=>refresh(value=>value+1)}/>
       </li>)}
     </ul>:data?<EmptyState size="compact" className="twofa-empty" title={data.accounts.length?'暂无近期验证码':'连接邮箱后接收验证码'}/>:null}
     {editor?<MailEditor api={api} account={editor.account} onClose={()=>setEditor(undefined)} onSaved={()=>{setEditor(undefined);refresh(value=>value+1);}}/>:null}
     <DialogShell open={!!remove} onOpenChange={open=>{if(!open&&!busy)setRemove(undefined);}} title="断开邮箱"
       className="twofa-dialog" footer={<><Button disabled={busy} onClick={()=>setRemove(undefined)}>取消</Button><Button disabled={busy} variant="danger" onClick={()=>void disconnect()}>{busy?'断开中…':'断开邮箱'}</Button></>}>
       <p className="break-words text-sm">停止接收「{remove?.address}」的验证码，并删除本机保存的授权码。</p>
+      {error?<p className="error mt-3 text-sm" role="alert">{error}</p>:null}
     </DialogShell>
   </>;
 }

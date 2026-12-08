@@ -12,13 +12,6 @@
 .command-react h3,
 .command-react p { margin: 0; }
 
-.command-react__control-group > span:first-child {
-  display: block;
-  color: var(--fleet-faint, var(--fh-muted,#5c7264));
-  font: 700 10px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: .16em;
-}
-
 .command-react__connection-status {
   display: inline-flex;
   align-items: center;
@@ -49,12 +42,13 @@
   border-right: 1px solid var(--fleet-line, var(--fh-border,#2a3d31));
   background: color-mix(in srgb, var(--fh-surface,#111d16) 90%, transparent);
 }
-.command-react__control-group > span:first-child { color: var(--fh-muted,#8da497); font: 600 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; }
+.command-react__control-group > span:first-child { color: var(--fh-muted,#8da497); font-size: 11px; font-weight: 600; }
 .command-react__target-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .command-react__targets .fh-combobox { flex: 1 1 100%; width: 100%; max-width: 100%; }
 .command-react__targets .fh-combobox__control { min-height: 34px; border-radius: 6px; }
 .command-react__targets .fh-combobox__input,
 .command-react__targets .fh-combobox__toggle { min-height: 32px; height: 32px; }
+.command-react__selection-count, .command-react__terminal > header > span { font-variant-numeric: tabular-nums; }
 .command-react__selection-count { color: var(--fh-muted,#8fa698); font-size: 12px; white-space: nowrap; }
 
 .command-react__main { min-width: 0; padding: 14px; }
@@ -83,17 +77,15 @@
 .command-react__terminal { overflow: hidden; border: 1px solid var(--fh-border,#314b3c); border-radius: 7px; background: var(--fh-canvas,#07100b); }
 .command-react__terminal > header { display: flex; flex-wrap: wrap; min-height: 32px; align-items: center; gap: 8px; padding: 4px 10px 4px 12px; border-bottom: 1px solid var(--fh-border,#263d30); background: var(--fh-canvas,#101c15); color: var(--fh-muted,#789082); font-size: 12px; }
 .command-react__terminal > header > div { display: flex; align-items: center; gap: 8px; margin-right: auto; color: var(--fh-accent,#b8c9bf); font-weight: 700; }
-.command-react__terminal > header button { min-height: 30px; padding-inline: 8px; }
 .command-react__lamp { width: 7px; height: 7px; border-radius: 50%; background: var(--fh-muted,#68c884); box-shadow: 0 0 10px color-mix(in srgb, var(--fh-muted,#68c884) 55%, transparent); }
 .command-react__output { height: clamp(280px, 42vh, 500px); overflow: auto; padding: 12px; }
-.command-react__console-empty { display: flex; min-height: 190px; align-items: center; justify-content: center; gap: 10px; color: var(--fh-muted,#566d60); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.command-react__console-empty { display: flex; min-height: 190px; align-items: center; justify-content: center; gap: 10px; color: var(--fh-muted,#566d60); font-size: 12px; }
 .command-react__console-empty > span { color: var(--fh-muted,#8dba9c); }
 .command-react__job { padding: 10px 4px 13px; border-bottom: 1px solid var(--fh-border,#18291f); }
 .command-react__job:last-child { border-bottom: 0; }
-.command-react__job > div { display: flex; align-items: center; gap: 9px; color: var(--fh-muted,#778e80); font: 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.command-react__job > div { display: flex; align-items: center; gap: 9px; color: var(--fh-muted,#778e80); font-size: 11px; font-variant-numeric: tabular-nums; }
 .command-react__job > div strong { color: var(--fh-accent,#b9cbbf); }
 .command-react__job > div time { margin-left: auto; }
-.command-react__job > div button { min-height: 28px; padding-inline: 7px; }
 .command-react__job pre,
 .command-react__bastion-output { margin: 8px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; color: var(--fh-accent,#a9bcb0); font: 11px/1.62 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .command-react__job pre b { color: var(--fh-text,#dbe9df); font-weight: 500; }
@@ -111,7 +103,6 @@
 .command-react__composer button { min-height: 40px; }
 .command-react__footer { display: flex; justify-content: flex-end; gap: 12px; padding: 6px 2px 10px; color: var(--fh-muted,#6f8679); font-size: 12px; }
 
-.command-react__notice,
 .command-react__error { margin-top: 10px !important; padding: 9px 11px; border-radius: 5px; color: var(--fh-accent,#abc6b5); background: var(--fh-surface,#12281b); font-size: 13px; }
 .command-react__error { color: var(--fh-danger,#ffc4c7); background: var(--fh-danger-soft,#351c20); }
 

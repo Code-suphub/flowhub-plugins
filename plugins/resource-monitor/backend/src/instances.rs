@@ -61,6 +61,7 @@ pub fn assign(group: &mut Group) {
             incomplete: false,
             footprint_incomplete: false,
             can_terminate: true,
+            terminate_main_only: false,
             presentation: None,
         });
         instance.count += 1;
@@ -85,19 +86,47 @@ pub fn assign(group: &mut Group) {
     group.can_terminate = group.instances.len() == 1 && group.instances[0].can_terminate;
 }
 
-pub fn members<'a>(
+pub fn allow_webkit_main_termination(group: &mut Group, registered_mains: &[Identity]) {
+    for instance in &mut group.instances {
+        if instance.can_terminate || !registered_mains.contains(&instance.root) {
+            continue;
+        }
+        // A verified application main may be ended without signaling its WebKit XPC services.
+        if group.processes.iter().filter(|p| p.instance_id == instance.id && p.protected).all(|p| {
+            let executable = p.identity.executable.as_str();
+            let system_path = executable.strip_prefix("/System/Volumes/Preboot/Cryptexes/OS")
+                .unwrap_or(executable);
+            p.protection == "系统进程"
+                && system_path.starts_with("/System/Library/Frameworks/WebKit.framework/")
+                && p.responsible.as_ref() == Some(&instance.root)
+        }) {
+            instance.can_terminate = true;
+            instance.terminate_main_only = true;
+        }
+    }
+    group.can_terminate = group.instances.len() == 1 && group.instances[0].can_terminate;
+}
+
+pub fn selected_instance<'a>(
     group: &'a Group,
     requested: Option<&str>,
-) -> Result<(&'a Instance, Vec<&'a Process>), String> {
-    let instance = match requested {
+) -> Result<&'a Instance, String> {
+    match requested {
         Some(id) => group
             .instances
             .iter()
             .find(|instance| instance.id == id)
-            .ok_or("启动实例已退出或归属变化，请刷新")?,
-        None if group.instances.len() == 1 => &group.instances[0],
-        _ => return Err("包含多个启动实例，请先选择要结束的实例".into()),
-    };
+            .ok_or_else(|| "启动实例已退出或归属变化，请刷新".into()),
+        None if group.instances.len() == 1 => Ok(&group.instances[0]),
+        _ => Err("包含多个启动实例，请先选择要结束的实例".into()),
+    }
+}
+
+pub fn members<'a>(
+    group: &'a Group,
+    requested: Option<&str>,
+) -> Result<(&'a Instance, Vec<&'a Process>), String> {
+    let instance = selected_instance(group, requested)?;
     Ok((
         instance,
         group
@@ -120,13 +149,56 @@ pub fn batch_members<'a>(group: &'a Group, ids: &[String]) -> Result<(Vec<&'a In
     if selected.iter().any(|i| !i.can_terminate) {
         return Err("所选实例含受保护进程，请重新选择可操作的实例".into());
     }
-    let processes = group.processes.iter().filter(|p| unique.contains(&p.instance_id)).collect();
+    let main_only: HashMap<_, _> = selected.iter()
+        .filter(|instance| instance.terminate_main_only)
+        .map(|instance| (&instance.id, &instance.root))
+        .collect();
+    let processes = group.processes.iter().filter(|p| {
+        unique.contains(&p.instance_id)
+            && main_only.get(&p.instance_id).is_none_or(|root| p.identity == **root)
+    }).collect();
     Ok((selected, processes))
 }
 
 #[cfg(test)]
 mod tests {
     use crate::model::{group_processes, tests::process};
+
+    #[test]
+    fn verified_application_main_can_stop_without_signaling_protected_webkit_helpers() {
+        use super::{allow_webkit_main_termination, batch_members};
+
+        let app = process(10, 1, "/Applications/Example.app/Contents/MacOS/Example");
+        let mut webkit = process(20, 1, "/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent");
+        webkit.responsible = Some(app.identity.clone());
+        webkit.protected = true;
+        webkit.protection = "系统进程".into();
+        let mut hosted_webkit = webkit.clone();
+        hosted_webkit.identity.pid = 21;
+        hosted_webkit.identity.executable = format!("/System/Volumes/Preboot/Cryptexes/OS{}", webkit.identity.executable);
+        let worker = process(30, 10, "/Applications/Example.app/Contents/Helpers/worker");
+        let mut group = group_processes(vec![app.clone(), webkit.clone(), hosted_webkit, worker.clone()], 501).remove(0);
+        let ids = [group.instances[0].id.clone()];
+
+        allow_webkit_main_termination(&mut group, &[]);
+        assert!(batch_members(&group, &ids).is_err());
+
+        let registered_mains = [app.identity.clone()];
+        allow_webkit_main_termination(&mut group, &registered_mains);
+        let (selected, targets) = batch_members(&group, &ids).unwrap();
+        assert!(group.can_terminate && selected[0].terminate_main_only);
+        assert_eq!(selected[0].count, 4);
+        assert_eq!(targets.iter().map(|p| p.identity.pid).collect::<Vec<_>>(), [10]);
+        assert!(group.processes.iter().find(|p| p.identity.pid == 20).unwrap().protected);
+
+        let mut protected_worker = worker;
+        protected_worker.protected = true;
+        protected_worker.protection = "无法核实可执行路径".into();
+        let mut group = group_processes(vec![app, webkit, protected_worker], 501).remove(0);
+        allow_webkit_main_termination(&mut group, &registered_mains);
+        assert!(batch_members(&group, &ids).is_err());
+    }
+
     #[test]
     fn batches_never_expand_to_unselected_instances_and_reject_invalid_or_protected_selections() {
         use super::{assign,batch_members};

@@ -47,6 +47,7 @@ export interface BastionState {
   connected: boolean;
   phase?: 'disconnected' | 'authenticating' | 'connecting' | 'gateway' | 'ready' | 'busy' | 'failed';
   paused?: boolean;
+  reconnectable?: boolean;
   exitCode?: number | null;
   output: string;
 }

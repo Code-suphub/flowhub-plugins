@@ -16,11 +16,12 @@ pub async fn request(ctx: Context, value: Value) -> Result<Value, String> {
     if action=="sessions" {return crate::machines::machines_api(ctx,"sharedSessions".into(),json!({})).await;}
     if action=="shared-config" {return crate::machines::machines_api(ctx,"sharedConfig".into(),json!({"path":value["target"]})).await;}
 
-    if !["collect", "query", "exec", "traffic-read", "traffic-query", "traffic-refresh-session", "traffic-source-cloud", "traffic-source-ssh", "traffic-cycle-start"].contains(&action) { return Err("支持 list、status、collect、query、exec、traffic-read、traffic-query、traffic-refresh-session、traffic-source-cloud、traffic-source-ssh、traffic-cycle-start".into()); }
+    if !["detail", "collect", "query", "exec", "traffic-read", "traffic-query", "traffic-refresh-session", "traffic-source-cloud", "traffic-source-ssh", "traffic-cycle-start"].contains(&action) { return Err("支持 list、status、detail、collect、query、exec、traffic-read、traffic-query、traffic-refresh-session、traffic-source-cloud、traffic-source-ssh、traffic-cycle-start".into()); }
     let target = value["target"].as_str().ok_or("缺少机器 ID 或别名")?;
     let matched: Vec<_> = hosts.iter().filter(|h| h["id"].as_str()==Some(target) || h["alias"].as_str()==Some(target)).collect();
     if matched.len()!=1 { return Err("机器不存在或别名不唯一，请使用机器 ID".into()); }
     let host = matched[0];
+    if action == "detail" { return ctx.runtime.widget_detail(host["id"].as_str().ok_or("机器 ID 无效")?); }
     if action == "traffic-read" || action == "traffic-query" {
         return crate::machines::machines_api(ctx,if action=="traffic-read"{"trafficRead"}else{"trafficQuery"}.into(),json!({"hostId":host["id"]})).await;
     }
@@ -109,6 +110,7 @@ pub async fn serve(ctx: Context, root: &Path) -> Result<(), String> {
 
 pub async fn run(args: &[String]) -> Result<(), String> {
     if args.is_empty() || args[0]=="--help" {
+        println!("flowhub-machines --cli detail <机器ID或别名>\n只读返回连接地址、端口、最近采集状态和错误，不返回凭证。");
         println!("flowhub-machines --cli traffic-refresh-session <机器ID或别名> --stdin\n仅刷新已配置的 ZgoCloud 会话；stdin JSON 只接受 cookie、xsrfToken，不修改实例或额度，不输出凭证。");
         println!("flowhub-machines --cli monitor on|off\nflowhub-machines --cli sessions\nflowhub-machines --cli shared-config [绝对路径]\nflowhub-machines --cli list|status\nflowhub-machines --cli collect <机器ID或别名>\nflowhub-machines --cli query <机器> 'uptime'\nflowhub-machines --cli exec <机器> '命令'\nflowhub-machines --cli traffic-read <机器ID或别名>\nflowhub-machines --cli traffic-query <机器ID或别名>\nflowhub-machines --cli traffic-source-cloud <机器ID或别名>\nflowhub-machines --cli traffic-source-ssh <机器ID或别名>\nflowhub-machines --cli traffic-cycle-start <机器ID或别名> <YYYY-MM-DDTHH:mm:ss>\n连接正在运行的 FlowHub 机器插件，返回 JSON；FLOWHUB_PLUGIN_DATA 可指定数据目录。traffic-read 隐去凭证；traffic-query 查询并刷新缓存；traffic-source-cloud 恢复已保存的服务商配置。周期起点按北京时间解释。");
         return Ok(());

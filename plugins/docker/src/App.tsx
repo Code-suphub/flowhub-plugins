@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent} from 'react';
 import {
   Button, Checkbox, DialogShell, EmptyState, Field, FormSection, HelpPopover, Input,
-  Select, Tabs,
+  SearchInput, Select, Tabs,
 } from '@flowhub/plugin-common/react';
 import type {
   Container, ContainerDetail, HostContext, ImageDetail, ImageSummary, ListResult,
@@ -33,6 +33,7 @@ const scopeOptions = [
   {value: 'standalone', label: '独立容器'}, {value: 'images', label: '镜像'},
   {value:'volumes',label:'卷'}, {value:'networks',label:'网络'},
 ];
+type NoticeTone = 'info' | 'success' | 'warning' | 'progress';
 const noticeText = (error: unknown) => error instanceof Error ? error.message : '操作失败，请重试';
 function loadSettings(): Settings {
   try {
@@ -195,7 +196,13 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
   const [detailReload, setDetailReload] = useState(0);
   const [operationBusy, setOperationBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<{text:string;tone:NoticeTone}|null>(null);
+  const notify = useCallback((text:string,tone:NoticeTone='info') => setNotice(text?{text,tone}:null), []);
+  useEffect(() => {
+    if (!notice || notice.tone === 'progress' || notice.tone === 'warning') return;
+    const timer = window.setTimeout(() => setNotice(current=>current===notice?null:current), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   const [confirm, setConfirm] = useState<{method: string; params: Record<string, unknown>; title: string; description: string; prune?: ImagePrunePlan;requireName?:string} | null>(null);
   const [confirmError, setConfirmError] = useState('');
   const appliedInitial = useRef(false);
@@ -207,8 +214,10 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
   const sidebar=useRef<HTMLElement>(null),detailPane=useRef<HTMLElement>(null),logSessions=useRef(new LogSessions());
   const rememberLogs=useCallback((context:string,id:string,state:LogState)=>logSessions.current.remember(context,id,state),[]);
   const applyView=useCallback((view:BrowseView)=>{generation.current++;setScope(view.scope);setSelection(view.selection);setQuery(view.query);setTab(view.tab);setDetailError('');setDetailLoading(Boolean(view.selection && ['container','image','volume','network'].includes(view.selection.kind)));},[]);
-  const navigation=useResourceNavigation({context:data.context,view:{scope,selection,query,tab},apply:applyView,disabled:operationBusy || Boolean(confirm) || Boolean(creating),ready:!detailLoading,list:sidebar,detail:detailPane});
   const current = useMemo(() => selectedContainer(selection, data.containers), [data.containers, selection]);
+  const selectedImage = selection?.kind === 'image' ? images?.find(image => image.ID === selection.id && imageReference(image) === selection.reference) : undefined;
+  const title = current?.name || (selection?.kind==='volume'?selection.name:selection?.kind==='network'?networks?.find(row=>row.id===selection.id)?.name || resourceDetail?.name || '网络详情':selection?.kind === 'container' ? '容器已不可用' : selection?.kind === 'project' ? selection.project : selection?.kind === 'image' ? selectedImage ? imageLabel(selectedImage) : selection.reference : '选择资源');
+  const navigation=useResourceNavigation({context:data.context,view:{scope,selection,query,tab},title,apply:applyView,disabled:operationBusy || Boolean(confirm) || Boolean(creating),ready:!detailLoading,list:sidebar,detail:detailPane});
   const projectRows = useMemo(() => selectedProject(selection, data.containers), [data.containers, selection]);
   const isWidget = Boolean(window.FlowHubWidget && window.parent !== window);
   const previewApi = useMemo(createPreviewApi, []);
@@ -222,7 +231,7 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
     try {
       const next = await activeApi.invoke<ListResult>('list');
       logSessions.current.activate(next.context);
-      if (data.context && data.context !== next.context) {setSelection(null);setConfirm(null);setConfirmError('');setCreating(null);setConfirmName('');setVolumes(null);setNetworks(null);setResourceDetail(null); setNotice('Docker 环境已变化，已清除原环境中的选择和待确认操作。'); generation.current += 1;}
+      if (data.context && data.context !== next.context) {setSelection(null);setConfirm(null);setConfirmError('');setCreating(null);setConfirmName('');setVolumes(null);setNetworks(null);setResourceDetail(null); notify('Docker 环境已变化，已清除原环境中的选择和待确认操作。', 'warning'); generation.current += 1;}
       setData(next);
       if (imagesContextRef.current !== next.context) setImages(null);
       if (scope === 'images' || imagesContextRef.current !== next.context) {
@@ -238,7 +247,7 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
       if(scope==='networks'){const result=await activeApi.invoke<{networks:NetworkSummary[]}>('networks',{context:next.context});setNetworks(result.networks);}
     } catch (reason) {setError(noticeText(reason) + '\n请检查 Docker 引擎后刷新。');}
     finally {inFlight.current = false; setLoading(false);if(refreshQueued.current){refreshQueued.current=false;setListReload(value=>value+1);}}
-  }, [activeApi, data.context, operationBusy, scope]);
+  }, [activeApi, data.context, operationBusy, scope, notify]);
 
   useEffect(() => {void refresh(); const timer = window.setInterval(() => {if (!document.hidden) void refresh();}, settings.refreshSeconds * 1000); return () => window.clearInterval(timer);}, [refresh, settings.refreshSeconds,listReload]);
   useEffect(() => {try {localStorage.setItem(groupOrderKey, JSON.stringify(groupOrders));} catch { /* sorting remains available for this session */ }}, [groupOrders]);
@@ -248,11 +257,11 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
     if (initial && (!('context' in initial) || !initial.context || initial.context === data.context)) {
       setSelection(initial.kind==='images'?null:initial); if (initial.kind === 'image' || initial.kind === 'images') setScope('images');else if(initial.kind==='volume')setScope('volumes');else if(initial.kind==='network')setScope('networks');
     } else if (initial && 'context' in initial && initial.context && initial.context !== data.context) {
-      setNotice('悬浮窗所选 Docker 环境已变化，请重新选择对象。');
+      notify('悬浮窗所选 Docker 环境已变化，请重新选择对象。', 'warning');
     }
     appliedInitial.current = true;
     if (!settings.expandCompose) setCollapsed(new Set(data.containers.filter((row) => row.project).map((row) => row.project)));
-  }, [context.config, data.context, data.containers, settings.expandCompose]);
+  }, [context.config, data.context, data.containers, settings.expandCompose, notify]);
   useEffect(() => {
     generation.current += 1;
     setDetailError('');
@@ -267,21 +276,20 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
     return () => {if (revision === generation.current) generation.current += 1;};
   }, [activeApi, data.context, selection, detailReload]);
   function select(next: Selection|null,origin?:HTMLElement) {navigation.select(next,origin);}
-  function goBack() {navigation.back();}
   const setResourceBusy=useCallback((busy:boolean)=>{operationBusyRef.current=busy;setOperationBusy(busy);},[]);
   function reorderProject(source: string, target: string) {setGroupOrders((previous) => ({...previous, [data.context]: reorderGroups(groupContainers(data.containers), Array.isArray(previous[data.context]) ? previous[data.context] : [], source, target)}));}
   function changeScope(next: Scope) {navigation.change({scope:next,selection:null,query,tab:'overview'});}
-  function saveSettings(next: Settings, nextTheme: string) {navigation.clear();setSettings(next); localStorage.setItem(settingsKey, JSON.stringify(next)); setTheme(nextTheme); if (!window.FlowHubTheme?.hosted) window.FlowHubTheme?.set(nextTheme); setScope(next.defaultScope); generation.current += 1; setSelection(null); setCollapsed(next.expandCompose ? new Set() : new Set(data.containers.filter((row) => row.project).map((row) => row.project))); setNotice('设置已保存');}
-  function resetSettings() {saveSettings(defaultSettings, 'system'); setNotice('已恢复默认设置');}
+  function saveSettings(next: Settings, nextTheme: string) {navigation.clear();setSettings(next); localStorage.setItem(settingsKey, JSON.stringify(next)); setTheme(nextTheme); if (!window.FlowHubTheme?.hosted) window.FlowHubTheme?.set(nextTheme); setScope(next.defaultScope); generation.current += 1; setSelection(null); setCollapsed(next.expandCompose ? new Set() : new Set(data.containers.filter((row) => row.project).map((row) => row.project))); notify('设置已保存', 'success');}
+  function resetSettings() {saveSettings(defaultSettings, 'system'); notify('已恢复默认设置', 'success');}
   async function prepareImagePrune() {
     if (readOnly || operationBusyRef.current || inFlight.current || error || !data.context) return;
-    operationBusyRef.current = true; setOperationBusy(true); setConfirmError(''); setError(''); setNotice('正在检查未使用镜像…');
+    operationBusyRef.current = true; setOperationBusy(true); setConfirmError(''); setError(''); notify('正在检查未使用镜像…', 'progress');
     try {
       const plan = await activeApi.invoke<ImagePrunePlan>('image_prune_preview', {context: data.context});
-      if (!plan.targets.length) {setNotice('没有可清理的未使用镜像。已停止容器引用的镜像也会保留。'); return;}
-      setNotice('');
+      if (!plan.targets.length) {notify('没有可清理的未使用镜像。已停止容器引用的镜像也会保留。'); return;}
+      notify('');
       setConfirm({method: 'image_prune_confirm', params: {context: plan.context, targets: plan.targets}, title: '清理未使用镜像？', description: '', prune: plan});
-    } catch (reason) {setNotice(''); setError(noticeText(reason));}
+    } catch (reason) {notify(''); setError(noticeText(reason));}
     finally {operationBusyRef.current = false; setOperationBusy(false);}
   }
   function prepareAction(action: string) {
@@ -290,14 +298,14 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
       const volume=selection.kind==='volume'?resourceDetail as VolumeDetail:null;
       const revision=generation.current;operationBusyRef.current=true;setOperationBusy(true);setConfirmError('');setConfirmName('');
       void activeApi.invoke<VolumeDetail|NetworkSummary>(selection.kind+'_detail',volume?{name:volume.name,context:data.context}:{id:(resourceDetail as NetworkSummary).id,context:data.context}).then(fresh=>{
-        if(revision!==generation.current)return;setResourceDetail(fresh);if(fresh.containers.length || !fresh.removable){setNotice('引用关系或删除条件已变化，请核对最新详情。');return;}
+        if(revision!==generation.current)return;setResourceDetail(fresh);if(fresh.containers.length || !fresh.removable){notify('引用关系或删除条件已变化，请核对最新详情。', 'warning');return;}
         setConfirm({method:selection.kind+'_remove',params:volume?{name:fresh.name,identity:(fresh as VolumeDetail).identity,context:data.context}:{id:(fresh as NetworkSummary).id,name:fresh.name,context:data.context},requireName:fresh.name,title:'删除'+(volume?'卷':'网络')+'？',description:data.context+' · '+fresh.name+'\n'+(volume?'卷内全部数据将永久丢失，无法恢复。确认没有需要保留的数据后，再完整输入卷名。':'此操作将移除网络。确认没有容器引用后，完整输入网络名称。')});
-      }).catch(reason=>setNotice('无法重新核对资源：'+noticeText(reason))).finally(()=>{operationBusyRef.current=false;setOperationBusy(false);});return;
+      }).catch(reason=>notify('无法重新核对资源：'+noticeText(reason), 'warning')).finally(()=>{operationBusyRef.current=false;setOperationBusy(false);});return;
     }
     if (action === 'project_stop' && selection.kind === 'project') {
       operationBusyRef.current = true; setOperationBusy(true); setConfirmError('');
       void activeApi.invoke<StopPlan>('stop_preview', {scope: 'project', project: selection.project, context: data.context}).then((plan) => {
-        if (!plan.targets.length) {setNotice('项目已全部停止。'); return;}
+        if (!plan.targets.length) {notify('项目已全部停止。'); return;}
         setConfirm({method: 'stop_confirm', params: {scope: 'project', project: selection.project, context: plan.context, ids: plan.targets.map((target) => target.id)}, title: '停止整个 Compose 项目？', description: plan.context + ' · ' + selection.project + '\n' + plan.targets.map((target) => target.name).join('\n') + '\n保留容器、网络和数据卷。'});
       }).catch((reason) => setError(noticeText(reason))).finally(() => {operationBusyRef.current = false; setOperationBusy(false);});
       return;
@@ -310,19 +318,18 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
   }
   async function confirmAction() {
     if (readOnly || !confirm || operationBusyRef.current || loading || error || confirm.requireName && confirmName!==confirm.requireName) return;
-    operationBusyRef.current = true; setOperationBusy(true); setConfirmError(''); setNotice('正在执行，请稍候…');
+    operationBusyRef.current = true; setOperationBusy(true); setConfirmError(''); notify('正在执行，请稍候…', 'progress');
     try {
       const result = await activeApi.invoke<StopResult & ImagePruneResult>(confirm.method, {...confirm.params, confirmed: true,...(confirm.requireName?{typedName:confirmName}:{})});
       const message = confirm.prune ? `已清理 ${result.removed} 个镜像，Docker 报告释放 ${result.reclaimed ?? '空间未知'}。${result.remaining ? `仍有 ${result.remaining} 个镜像被保留，请刷新核对引用关系。` : ''}` : result.results ? result.results.map((row) => row.name + '：' + (row.stopped ? '已停止' : row.error || '未确认停止')).join('\n') : '操作完成';
       if (confirm.prune || ['image_remove', 'container_remove','volume_remove','network_remove'].includes(confirm.method)) {generation.current += 1; setSelection(null);}
-      setConfirm(null); setNotice(message); await refresh(true);
-    } catch (reason) {setNotice(''); setConfirmError(noticeText(reason));}
+      const incomplete = confirm.prune ? Boolean(result.remaining) : result.results?.some(row => !row.stopped);
+      setConfirm(null); notify(message, incomplete ? 'warning' : 'success'); await refresh(true);
+    } catch (reason) {notify(''); setConfirmError(noticeText(reason));}
     finally {operationBusyRef.current = false; setOperationBusy(false);}
   }
   const actions = selection?.kind === 'container' ? actionAvailability(current) : null;
   const listTitle = ({all:'容器',compose:'Compose 项目',standalone:'独立容器',images:'镜像',volumes:'卷',networks:'网络',settings:'通用设置'})[scope];
-  const selectedImage = selection?.kind === 'image' ? images?.find(image => image.ID === selection.id && imageReference(image) === selection.reference) : undefined;
-  const title = current?.name || (selection?.kind==='volume'?selection.name:selection?.kind==='network'?networks?.find(row=>row.id===selection.id)?.name || resourceDetail?.name || '网络详情':selection?.kind === 'container' ? '容器已不可用' : selection?.kind === 'project' ? selection.project : selection?.kind === 'image' ? selectedImage ? imageLabel(selectedImage) : selection.reference : '选择资源');
   const state = current ? statusLabels[current.state] || current.state : selection?.kind === 'project' ? projectRows.filter((row) => row.state === 'running').length + ' / ' + projectRows.length + ' 运行' : selection?.kind === 'image' && imageDetail ? (imageDetail.containers.length ? '被容器引用' : '未被容器引用') : (selection?.kind==='volume'||selection?.kind==='network') && resourceDetail ? resourceDetail.containers.length+' 个容器引用':'';
   const actionsDisabled=readOnly || operationBusy || loading || Boolean(error);
   const resourcesPending=scope==='images'?images===null:scope==='volumes'?volumes===null:scope==='networks'?networks===null:!data.context;
@@ -349,31 +356,38 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
         {!selection && (scope==='volumes'||scope==='networks')?<Button variant="primary" disabled={actionsDisabled || !data.context} onClick={()=>setCreating(scope==='volumes'?'volume':'network')}>＋ 新建{scope==='volumes'?'卷':'网络'}</Button>:null}
         {!selection && scope==='images'?<Button disabled={actionsDisabled || !data.context} onClick={()=>void prepareImagePrune()}>清理未使用镜像</Button>:null}
         <ImagePull api={activeApi} context={data.context} visible={!selection && scope==='images'} disabled={actionsDisabled || !data.context} onComplete={async()=>{await refresh();}}/>
-        <Button size="sm" onClick={()=>{setNotice('');setDetailReload(value=>value+1);void refresh();}} disabled={loading || operationBusy}>{loading?'刷新中…':'↻ 刷新'}</Button>
+        <Button size="sm" onClick={()=>{notify('');setDetailReload(value=>value+1);void refresh();}} disabled={loading || operationBusy}>{loading?'刷新中…':'↻ 刷新'}</Button>
       </div></header>
       {readOnly?<p className="docker-preview" role="status">只读模拟预览 · 不连接 Docker，不执行操作</p>:null}
       {error?<div className="docker-alert" role="alert">{error}</div>:null}
-      {notice?<div className="docker-notice" role="status">{notice}</div>:null}
+      {notice?<div className="docker-notice" data-tone={notice.tone}>
+        <span role={notice.tone==='warning'?'alert':'status'}>{notice.text}</span>
+        <Button size="xs" variant="ghost" aria-label="关闭通知" title="关闭通知" onClick={()=>setNotice(null)}>×</Button>
+      </div>:null}
       {scope==='settings'?<SettingsPanel settings={settings} theme={theme} context={data.context} onSave={saveSettings} onReset={resetSettings}/>:null}
       <section className="docker-workspace" hidden={scope==='settings'}>
         <section ref={sidebar} className="docker-sidebar docker-browser" hidden={Boolean(selection)}>
-          <div className="docker-browser-toolbar"><Input type="search" aria-label="搜索资源" placeholder={scope==='volumes'?'搜索卷名称或驱动':scope==='networks'?'搜索网络名称或驱动':'搜索名称、镜像或项目'} value={query} onChange={event=>setQuery(event.target.value)}/>{scope==='all'||scope==='standalone'||scope==='compose'?<span className="docker-muted">{data.containers.filter(row=>row.state==='running').length} 个运行中</span>:null}</div>
+          <div className="docker-browser-toolbar"><SearchInput type="search" aria-label="搜索资源" placeholder={scope==='volumes'?'搜索卷名称或驱动':scope==='networks'?'搜索网络名称或驱动':'搜索名称、镜像或项目'} value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>{scope==='all'||scope==='standalone'||scope==='compose'?<span className="docker-muted">{data.containers.filter(row=>row.state==='running').length} 个运行中</span>:null}</div>
           {resourcesPending?<EmptyState size="compact" title={loading?'正在读取资源…':'资源暂不可用'} description={error?'请检查连接后刷新重试':'等待当前环境返回资源信息'}/>:scope==='compose'?<ResourceList containers={data.containers} images={[]} scope="compose" query={query} onlyIssues={settings.onlyIssues} selected={selection} collapsed={collapsed} groupOrder={Array.isArray(groupOrders[data.context])?groupOrders[data.context]:[]} onToggleProject={project=>setCollapsed(previous=>{const next=new Set(previous);if(next.has(project))next.delete(project);else next.add(project);return next;})} onReorderProject={reorderProject} onSelect={select}/>:<ResourceTable scope={scope} containers={data.containers} images={images??[]} volumes={volumes??[]} networks={networks??[]} query={query} onlyIssues={settings.onlyIssues} onSelect={select}/>}
         </section>
         <section ref={detailPane} className="docker-detail" aria-label="资源详情" hidden={!selection}>
-          <nav className="docker-navigation" data-docker-navigation aria-label="资源位置"><Button size="sm" variant="ghost" disabled={!navigation.canBack || operationBusy || Boolean(confirm)} onClick={goBack}>← 返回上一步</Button><Button size="sm" variant="ghost" disabled={!selection || operationBusy || Boolean(confirm)} onClick={event=>select(null,event.currentTarget)}>资源列表</Button>{current?.project?<><span aria-hidden="true">/</span><Button size="sm" variant="ghost" disabled={operationBusy || Boolean(confirm)} onClick={event=>select({kind:'project',project:current.project},event.currentTarget)}>项目 {current.project}</Button></>:null}</nav>
+          <nav className="docker-navigation" data-docker-navigation aria-label="资源位置">
+            <Button size="xs" variant="ghost" disabled={operationBusy || Boolean(confirm)} onClick={navigation.returnToList}>资源列表</Button>
+            {navigation.source?<><span aria-hidden="true">/</span><Button size="xs" variant="ghost" className="docker-source-link" title={navigation.source} disabled={operationBusy || Boolean(confirm)} onClick={navigation.returnToSource}><span>{navigation.source}</span></Button></>:null}
+            {current?.project && navigation.sourceKey!=='project:'+current.project?<><span aria-hidden="true">/</span><Button size="xs" variant="ghost" className="docker-source-link" title={current.project} disabled={operationBusy || Boolean(confirm)} onClick={event=>select({kind:'project',project:current.project},event.currentTarget)}><span>项目 {current.project}</span></Button></>:null}
+          </nav>
           {selection?<><div className="docker-detail-heading"><div><h2 data-docker-detail-title tabIndex={-1}>{title}</h2>{current?<p>{current.image}</p>:null}</div><span className="docker-badge">{state}</span></div>
-            {selectionHidden?<p className="docker-selection-note">当前容器不在原筛选结果中，详情保持原对象。可返回上一步继续浏览。</p>:selection.kind==='container'&&!current?<p className="docker-selection-note" role="status">容器已不在当前列表中，请刷新或重新选择资源。</p>:null}
+            {selectionHidden?<p className="docker-selection-note">当前容器不在原筛选结果中，详情保持原对象。</p>:selection.kind==='container'&&!current?<p className="docker-selection-note" role="status">容器已不在当前列表中，请刷新或重新选择资源。</p>:null}
             {selection.kind==='project'?<div className="docker-actions"><Button size="sm" variant="danger" disabled={actionsDisabled || !projectRows.some(row=>['running','restarting','paused'].includes(row.state))} onClick={()=>prepareAction('project_stop')}>停止整个项目</Button></div>:selection.kind==='image'?<div className="docker-actions"><Button size="sm" variant="danger" disabled={actionsDisabled || !imageDetailReady || Boolean(imageDetail?.containers.length)} onClick={()=>prepareAction('image_remove')}>{imageDeleteLabel(selection.reference)}</Button>{imageDeleteReason?<p className="docker-image-delete-reason">{imageDeleteReason}</p>:null}</div>:null}
             {selection.kind==='container'?<Tabs value={tab} onValueChange={value=>setTab(value as DetailTab)}><Tabs.List aria-label="容器详情"><Tabs.Trigger value="overview">概览</Tabs.Trigger><Tabs.Trigger value="logs">运行日志</Tabs.Trigger><Tabs.Trigger value="terminal">终端</Tabs.Trigger></Tabs.List>
               <Tabs.Panel value="overview">{containerActions}{overviewContent}</Tabs.Panel>
-              <Tabs.Panel value="logs"><ContainerLogs key={JSON.stringify([data.context,selection.id])} api={activeApi} context={data.context} id={selection.id} available={Boolean(current)} busy={operationBusy} cached={logSessions.current.read(data.context,selection.id)} onRemember={rememberLogs} onNotice={setNotice}/></Tabs.Panel>
+              <Tabs.Panel value="logs"><ContainerLogs key={JSON.stringify([data.context,selection.id])} api={activeApi} context={data.context} id={selection.id} available={Boolean(current)} busy={operationBusy} cached={logSessions.current.read(data.context,selection.id)} onRemember={rememberLogs}/></Tabs.Panel>
               <Tabs.Panel value="terminal"><ContainerTerminal key={current?.id+data.context} api={activeApi} context={data.context} containerId={current?.id || ''} containerState={current?.state || ''} readOnly={readOnly} blocked={Boolean(error)||loading}/></Tabs.Panel>
             </Tabs>:overviewContent}</>:null}
         </section>
       </section>
     </div>
-    {creating?<ResourceCreate key={data.context+creating} kind={creating} context={data.context} api={activeApi} readOnly={readOnly} onClose={()=>setCreating(null)} onBusy={setResourceBusy} onSaved={async()=>{setQuery('');setNotice('资源已创建');await refresh(true);}}/>:null}
+    {creating?<ResourceCreate key={data.context+creating} kind={creating} context={data.context} api={activeApi} readOnly={readOnly} onClose={()=>setCreating(null)} onBusy={setResourceBusy} onSaved={async()=>{setQuery('');notify('资源已创建', 'success');await refresh(true);}}/>:null}
     <DialogShell className="docker-confirm-dialog" contentClassName="docker-confirm-content" open={Boolean(confirm)} onOpenChange={open=>{if(!open&&!operationBusy){setConfirm(null);setConfirmError('');}}} onCancel={event=>{if(operationBusy)event.preventDefault();}} title={confirm?.title || ''} description="请核对 Docker 环境、对象和影响范围后确认。" footer={<><Button disabled={operationBusy} onClick={()=>setConfirm(null)}>取消</Button><Button variant="danger" disabled={operationBusy || loading || Boolean(error) || Boolean(confirm?.requireName && confirmName!==confirm.requireName)} onClick={()=>void confirmAction()}>{operationBusy?'执行中…':confirm?.prune?'确认清理 '+confirm.prune.targets.length+' 个镜像':confirm?.method==='volume_remove'?'永久删除卷':'确认操作'}</Button></>}>
       {confirm?<>{confirmError?<p className="docker-error" role="alert">{confirmError}</p>:null}{error?<p className="docker-error" role="alert">资源列表读取失败，请取消并成功刷新后重新确认。</p>:null}{confirm.prune?<><ImagePrunePreview plan={confirm.prune}/>{confirmError?<Button size="sm" disabled={operationBusy} onClick={()=>{setConfirm(null);void prepareImagePrune();}}>重新预览</Button>:null}</>:<p className="docker-confirm-text">{confirm.description}</p>}{confirm.requireName?<Field label="输入完整名称确认删除" htmlFor="docker-confirm-name"><Input id="docker-confirm-name" autoComplete="off" value={confirmName} disabled={operationBusy} onChange={event=>setConfirmName(event.target.value)}/></Field>:null}</>:null}
     </DialogShell>

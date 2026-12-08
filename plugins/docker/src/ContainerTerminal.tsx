@@ -1,11 +1,12 @@
 import {useEffect, useRef, useState} from 'react';
 import {FitAddon} from '@xterm/addon-fit';
 import {Terminal} from '@xterm/xterm';
-import {Button} from '@flowhub/plugin-common/react';
+import {Button, Select} from '@flowhub/plugin-common/react';
 import type {ManagementApi} from './api';
 import '@xterm/xterm/css/xterm.css';
 
 interface TerminalRead {bytes: number[]; closed: boolean; dropped: boolean}
+const shells = [{value:'/bin/sh',label:'/bin/sh'}, {value:'/bin/bash',label:'/bin/bash'}];
 type Status = 'disconnected' | 'connecting' | 'connected' | 'ended';
 
 export function ContainerTerminal({api, context, containerId, containerState, readOnly, blocked = false}: {
@@ -182,9 +183,7 @@ export function ContainerTerminal({api, context, containerId, containerState, re
   return <section className="docker-terminal" aria-label="容器交互终端">
     <div className="docker-terminal-toolbar">
       <label htmlFor="docker-terminal-shell">Shell</label>
-      <select id="docker-terminal-shell" value={shell} disabled={status === 'connected' || status === 'connecting'} onChange={(event) => setShell(event.target.value)}>
-        <option value="/bin/sh">/bin/sh</option><option value="/bin/bash">/bin/bash</option>
-      </select>
+      <Select id="docker-terminal-shell" aria-label="Shell" options={shells} value={shell} disabled={status === 'connected' || status === 'connecting'} onChange={setShell}/>
       {status === 'connected' ? <Button size="sm" onClick={() => disconnect()}>断开终端</Button> : <Button size="sm" disabled={!canConnect} onClick={() => void connect()}>{status === 'connecting' ? '连接中…' : '连接终端'}</Button>}
       <span className="docker-terminal-status" role="status">{status === 'connected' ? '已连接' : status === 'connecting' ? '正在连接' : status === 'ended' ? '会话已结束' : '未连接'}</span>
     </div>

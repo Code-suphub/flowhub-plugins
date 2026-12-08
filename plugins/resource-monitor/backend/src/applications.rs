@@ -245,9 +245,8 @@ fn targets(group: &Group) -> Result<Vec<Target>, String> {
     })
 }
 
-/// Only registered main applications anchor a resource ledger. A helper-only
-/// group or a source hint must never borrow another application's ledger.
-pub fn accounting_roots(groups:&[Group])->HashMap<String,Vec<Identity>> {
+/// Find live application mains whose registered bundle and executable match the sampled identity.
+pub fn registered_main_processes(groups:&[Group])->HashMap<String,Vec<Identity>> {
     autoreleasepool(|_| {
         let by_pid:HashMap<_,_>=groups.iter().filter(|g|g.app_path.is_some()&&g.origin.is_none())
             .flat_map(|g|g.processes.iter().map(move |p|(p.identity.pid,(g,p)))).collect();

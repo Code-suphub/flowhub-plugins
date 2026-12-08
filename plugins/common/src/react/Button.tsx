@@ -3,7 +3,7 @@ import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { cx } from "./cx";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
-export type ButtonSize = "sm" | "md";
+export type ButtonSize = "xs" | "sm" | "md";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -22,10 +22,12 @@ const variantClasses: Record<ButtonVariant, string> = {
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: "min-h-11 px-3 text-xs tracking-[0.08em]",
+  xs: "min-h-8 px-2.5 text-xs",
+  sm: "min-h-11 px-3 text-xs",
   md: "min-h-11 px-4 text-sm tracking-[0.04em]",
 };
 
+/** 普通按钮保留原有触控高度，紧凑工具栏和表格操作可选用 xs。 */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { className, variant = "secondary", size = "md", type = "button", ...props },
   ref,

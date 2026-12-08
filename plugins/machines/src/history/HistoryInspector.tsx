@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Tabs } from '@flowhub/plugin-common/react';
+import { Button, CopyButton, Tabs } from '@flowhub/plugin-common/react';
 import type { MachinesApi } from '../api/machines';
 import type { HistoryJob, HistoryJobDetail } from './types';
 
@@ -39,14 +39,9 @@ export function HistoryInspector({ api, job, active, onClose, onOpenMachine, onR
 }) {
   const [attempt, setAttempt] = useState(0);
   const [channel, setChannel] = useState('stdout');
-  const [copyNotice, setCopyNotice] = useState('');
   const state = useJobDetail(api, job, active, attempt);
   const detail = state?.data;
-  async function copy() {
-    if (!detail) return;
-    try { await navigator.clipboard.writeText(channel === 'stderr' ? detail.stderr || '' : detail.stdout || ''); setCopyNotice('已复制当前输出'); }
-    catch { setCopyNotice('复制失败，请重试或选择文本复制。'); }
-  }
+  const output = channel === 'stderr' ? detail?.stderr : detail?.stdout;
   return <aside className="history-inspector" aria-label="执行输出详情">
     <header><h3>执行输出</h3><Button size="sm" variant="ghost" aria-label="返回执行记录" onClick={onClose}>返回列表</Button></header>
     <dl><div><dt>目标</dt><dd>{job.alias}</dd></div><div><dt>开始时间</dt><dd>{new Date(job.startedAt).toLocaleString()}</dd></div><div><dt>退出码</dt><dd>{detail?.exitCode ?? job.exitCode ?? (detail?.finishedAt ? '未提供' : '等待结束')}</dd></div></dl>
@@ -57,8 +52,7 @@ export function HistoryInspector({ api, job, active, onClose, onOpenMachine, onR
       {state?.loading || !detail.finishedAt ? <p role="status">{detail.finishedAt ? '正在刷新输出…' : '任务执行中，正在等待结果…'}</p> : null}
       <Tabs value={channel} onValueChange={setChannel}><Tabs.List aria-label="输出通道"><Tabs.Trigger value="stdout">标准输出</Tabs.Trigger><Tabs.Trigger value="stderr">标准错误{detail.stderr ? ' · 有内容' : ''}</Tabs.Trigger></Tabs.List><Tabs.Panel value="stdout"><pre className="history-inspector__output">{detail.stdout || '（无标准输出）'}</pre></Tabs.Panel><Tabs.Panel value="stderr"><pre className="history-inspector__output">{detail.stderr || '（无标准错误）'}</pre></Tabs.Panel></Tabs>
     </>}
-    <div className="history-inspector__actions"><Button size="sm" disabled={!detail} onClick={() => void copy()}>复制输出</Button>{onOpenMachine ? <Button size="sm" onClick={() => onOpenMachine(job.hostId)}>打开机器</Button> : null}{onRefillCommand ? <Button size="sm" variant="primary" disabled={!detail?.command} onClick={() => { if (detail?.command) onRefillCommand(detail); }}>重新填入命令</Button> : null}</div>
-    {copyNotice ? <p role="status">{copyNotice}</p> : null}
+    <div className="history-inspector__actions"><CopyButton key={channel} text={output ?? ''} label="复制输出" size="sm" variant="secondary" disabled={!detail} />{onOpenMachine ? <Button size="sm" onClick={() => onOpenMachine(job.hostId)}>打开机器</Button> : null}{onRefillCommand ? <Button size="sm" variant="primary" disabled={!detail?.command} onClick={() => { if (detail?.command) onRefillCommand(detail); }}>重新填入命令</Button> : null}</div>
     {detail?.command?.includes('[已隐藏]') ? <p className="history-inspector__muted">命令含隐藏字段，回填后请补全并确认目标再执行。</p> : null}
   </aside>;
 }

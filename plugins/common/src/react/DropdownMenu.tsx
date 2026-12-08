@@ -19,7 +19,7 @@ export interface DropdownMenuProps {
   className?: string;
 }
 
-/** Small action menu: focuses enabled items, dismisses outside, restores its trigger. */
+/** 打开后聚焦可用操作，支持点击外部关闭，并在键盘退出时回焦。 */
 export function DropdownMenu({ label, ariaLabel, items, className }: DropdownMenuProps) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ left: 0, top: 0 });
@@ -68,7 +68,7 @@ export function DropdownMenu({ label, ariaLabel, items, className }: DropdownMen
       onClick={() => { firstFocus.current = 'first'; setOpen(value => !value); }}
       onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); firstFocus.current = event.key === 'ArrowUp' ? 'last' : 'first'; setOpen(true); } }}>{label}</Button>
     {open ? createPortal(<div ref={menu} id={id} role="menu" tabIndex={-1} aria-label={ariaLabel}
-      className="fh-dropdown-menu fixed z-[1000] grid min-w-[136px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] gap-1 overflow-auto rounded-lg border border-[var(--fh-border,#355442)] bg-[var(--fh-surface,#101f17)] p-1 shadow-xl"
+      className="fh-dropdown-menu fixed z-[1000] grid min-w-[136px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] gap-1 overflow-auto rounded-lg border border-[var(--fh-border,#355442)] bg-[var(--fh-surface,#101f17)] p-1 outline-none shadow-[var(--fh-popover-shadow,0_8px_24px_rgba(0,0,0,0.22))]"
       style={position}
       onBlur={event => { if (event.relatedTarget !== trigger.current && !event.currentTarget.contains(event.relatedTarget as Node | null)) close(); }}
       onKeyDown={event => {
@@ -82,7 +82,7 @@ export function DropdownMenu({ label, ariaLabel, items, className }: DropdownMen
         }
       }}>
       {items.map(item => <button key={item.id} type="button" role="menuitem" tabIndex={-1} disabled={item.disabled}
-        className={cx('rounded-md border-0 bg-transparent px-3 py-2 text-left text-xs hover:bg-[var(--fh-surface-soft,#20382a)] focus:bg-[var(--fh-surface-soft,#20382a)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-40', item.danger ? 'text-[var(--fh-danger,#ff9fa8)]' : 'text-[var(--fh-text,#dce9e0)]')}
+        className={cx('rounded-md border-0 bg-transparent px-3 py-2 text-left text-sm hover:bg-[var(--fh-surface-soft,#20382a)] focus:bg-[var(--fh-surface-soft,#20382a)] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--fh-accent,#b9f2ca)] forced-colors:focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-40', item.danger ? 'text-[var(--fh-danger,#ff9fa8)]' : 'text-[var(--fh-text,#dce9e0)]')}
         onClick={() => { close(true); item.onSelect(); }}>{item.label}</button>)}
     </div>, document.body) : null}
   </>;

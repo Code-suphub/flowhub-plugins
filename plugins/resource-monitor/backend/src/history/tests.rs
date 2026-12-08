@@ -21,6 +21,8 @@ fn rows(
 ) -> Batch {
     Batch {
         at,
+        startup_disk: None,
+        system_metrics: None,
         rows: vec![Sample {
             key: key("fixture-one"),
             cpu,
@@ -65,6 +67,8 @@ fn persisted_metrics_are_isolated_bounded_and_private() {
         &mut db,
         Batch {
             at,
+            startup_disk: None,
+            system_metrics: None,
             rows: vec![Sample {
                 key: key("fixture-two"),
                 cpu: Some(6.),
@@ -128,6 +132,47 @@ fn persisted_metrics_are_isolated_bounded_and_private() {
 }
 
 #[test]
+fn startup_disk_history_upgrades_existing_database_and_preserves_application_history() {
+    let dir = Directory::new();
+    let (mut db, path, hours, run) = initialize(&dir.0).unwrap();
+    let at = crate::now();
+    let bucket = at / INTERVAL * INTERVAL;
+    write(&mut db, rows(at, Some(1.), None, None, 1), run, hours).unwrap();
+    db.execute("DROP TABLE startup_disk_samples", []).unwrap();
+    drop(db);
+
+    let history = History::open(Some(dir.0.clone()));
+    let params = json!({"groupId":STARTUP_DISK});
+    assert_eq!(history.report(&params, at).unwrap()["points"], json!([]));
+    let mut full = snapshot(at, 100);
+    full.system = json!({"startupDisk":{"totalBytes":500_000_000_000u64,"availableBytes":150_000_000_000u64}});
+    history.observe(&full);
+    settled(&history, 2);
+
+    let points = json!([{"at":bucket,"diskUsed":350_000_000_000u64,"diskAvailable":150_000_000_000u64,"run":0,"segment":0}]);
+    assert_eq!(history.report(&params, at).unwrap()["points"], points);
+    assert_eq!(history.report(&json!({"groupId":"fixture-one"}), at).unwrap()["points"][0]["cpu"], 1.);
+
+    let mut invalid = snapshot(bucket + INTERVAL, 100);
+    invalid.system = json!({"startupDisk":{"totalBytes":10,"availableBytes":11}});
+    history.observe(&invalid);
+    settled(&history, 3);
+    assert_eq!(history.report(&params, bucket + INTERVAL).unwrap()["points"], points);
+
+    let (mut db, _, _, run) = initialize(&dir.0).unwrap();
+    let mut same_minute = rows(bucket, None, None, None, 1);
+    same_minute.startup_disk = Some((100, 0));
+    write(&mut db, same_minute, run, hours).unwrap();
+    let mut older = rows(at - 72 * 3_600_000, None, None, None, 1);
+    older.startup_disk = Some((100, 0));
+    write(&mut db, older, run, 168).unwrap();
+    assert_eq!(read_startup_disk(&path, 168, at, None).unwrap()["points"][0]["diskAvailable"], 0);
+    let retained = history.retention(&json!({"groupId":STARTUP_DISK,"hours":48})).unwrap();
+    assert_eq!(retained["points"], points);
+    assert_eq!(read_startup_disk(&path, 168, at, None).unwrap()["points"], points);
+}
+
+#[test]
 fn retention_survives_restart_and_shortening_prunes_all_groups() {
     let dir = Directory::new();
     let (mut db, path, _, run) = initialize(&dir.0).unwrap();
@@ -160,6 +205,48 @@ fn retention_survives_restart_and_shortening_prunes_all_groups() {
         .unwrap();
     assert_eq!(report["points"].as_array().unwrap().len(), 1);
     assert_eq!(status(&path, None).unwrap()["points"], 1);
+}
+
+#[test]
+fn host_metrics_are_recorded_with_independent_missing_readings() {
+    let dir = Directory::new();
+    let (mut db, path, hours, run) = initialize(&dir.0).unwrap();
+    let at = crate::now();
+    let minute = at / INTERVAL * INTERVAL;
+    let mut existing_disk = rows(at, None, None, None, 1);
+    existing_disk.startup_disk = Some((1000, 300));
+    write(&mut db, existing_disk, run, hours).unwrap();
+    db.execute("DROP TABLE system_metric_samples", []).unwrap();
+    drop(db);
+
+    let history = History::open(Some(dir.0.clone()));
+    let mut full = snapshot(at, 100);
+    full.system = json!({"cpuUsage":23.5,"usedMemory":4000,"totalMemory":8000,"swapUsed":0});
+    history.observe(&full);
+    settled(&history, 2);
+    let mut partial = snapshot(minute + INTERVAL, 100);
+    partial.system = json!({"cpuUsage":110,"usedMemory":9000,"totalMemory":8000,"swapUsed":200});
+    history.observe(&partial);
+    settled(&history, 3);
+
+    let points = json!([
+        {"at":minute,"cpu":23.5,"memoryUsed":4000,"swapUsed":0,"run":0,"segment":0},
+        {"at":minute+INTERVAL,"cpu":null,"memoryUsed":null,"swapUsed":200,"run":0,"segment":0}
+    ]);
+    for id in SYSTEM_METRICS {
+        let report = history.report(&json!({"groupId":id}), minute + INTERVAL).unwrap();
+        assert_eq!(report["groupId"], id);
+        assert_eq!(report["points"], points);
+    }
+    assert_eq!(history.report(&json!({"groupId":STARTUP_DISK}), at).unwrap()["points"][0]["diskUsed"], 700);
+
+    let (mut db, _, _, run) = initialize(&dir.0).unwrap();
+    let mut older = rows(at - 72 * 3_600_000, None, None, None, 1);
+    older.system_metrics = SystemMetrics::from_snapshot(&json!({"swapUsed":100}));
+    write(&mut db, older, run, 168).unwrap();
+    assert_eq!(read_system_metrics(&path, SYSTEM_METRICS[2], 168, minute + INTERVAL, None).unwrap()["points"].as_array().unwrap().len(), 3);
+    history.retention(&json!({"groupId":SYSTEM_METRICS[2],"hours":48})).unwrap();
+    assert_eq!(read_system_metrics(&path, SYSTEM_METRICS[2], 168, minute + INTERVAL, None).unwrap()["points"], points);
 }
 
 #[test]

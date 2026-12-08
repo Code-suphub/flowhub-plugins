@@ -13,7 +13,22 @@
     "react-dom": ">=19"
   },
   "scripts": {
-    "check": "node --check ui/flowhub-common.js && node --check ui/flowhub-theme.js"
+    "build": "esbuild src/react/index.ts --bundle --format=esm --jsx=automatic --external:react --external:react-dom --outdir=dist",
+    "check": "node --check ui/flowhub-common.js && node --check ui/flowhub-theme.js",
+    "test": "pnpm run check && pnpm run build && node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.25.12",
+    "jsdom": "30.1.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "@types/react>csstype": "3.2.3"
+    }
   },
   "packageManager": "pnpm@10.15.1"
 }

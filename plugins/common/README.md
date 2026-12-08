@@ -33,7 +33,16 @@
 React 页面从本地包导入组件，不在浏览器里加载 common 路径：
 
 ```tsx
-import { Button, Combobox, Field, Select } from '@flowhub/plugin-common/react';
+import { Button, Combobox, CopyButton, Field, SearchInput, Select } from '@flowhub/plugin-common/react';
 ```
 
 Tailwind 入口需使用 `@source` 扫描 `plugins/common/src/react`。公共组件只提供结构、交互和基础视觉，具体页面继续负责业务状态与桥接协议。
+
+## 公共组件验证
+
+```sh
+pnpm --dir plugins/common install --frozen-lockfile
+pnpm --filter @flowhub/plugin-common run test
+```
+
+测试先构建 `plugins/common/dist`，再用 JSDOM 验证组件行为。React 开发依赖及 `csstype` 与现有插件的锁文件版本对齐，确保插件可直接对公共源码进行类型检查。

@@ -195,7 +195,7 @@ export const TabsTrigger = forwardRef<HTMLButtonElement, TabsTriggerProps>(
         tabIndex={selected ? 0 : -1}
         data-tabs-value={value}
         className={cx(
-          "fh-tabs__trigger relative inline-flex min-h-11 shrink-0 items-center justify-center gap-2 border-b-2 border-transparent px-3 text-xs font-semibold uppercase tracking-[0.1em] text-[var(--fh-muted,#789082)] transition-[background-color,border-color,color] duration-150 hover:bg-[var(--fh-surface,#12251a)] hover:text-[var(--fh-text,#dcebe1)] motion-reduce:transition-none focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fh-canvas,#09130e)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40",
+          "fh-tabs__trigger relative inline-flex min-h-11 shrink-0 items-center justify-center gap-2 border-b-2 border-transparent px-3 text-xs font-semibold text-[var(--fh-muted,#789082)] transition-[background-color,border-color,color] duration-150 hover:bg-[var(--fh-surface,#12251a)] hover:text-[var(--fh-text,#dcebe1)] motion-reduce:transition-none focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fh-canvas,#09130e)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40",
           selected && "border-[var(--fh-accent,#a9e8bc)] text-[var(--fh-accent,#b9efc9)]",
           className,
         )}
@@ -216,6 +216,7 @@ export interface TabsPanelProps extends HTMLAttributes<HTMLDivElement> {
   forceMount?: boolean;
 }
 
+/** 面板默认由内部控件接收焦点，纯文本面板可显式设置 tabIndex。 */
 export function TabsPanel({
   value,
   children,
@@ -235,7 +236,6 @@ export function TabsPanel({
       role="tabpanel"
       aria-labelledby={`${baseId}-tab-${value}`}
       hidden={!selected}
-      tabIndex={0}
       className={cx(
         "fh-tabs__panel min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fh-canvas,#09130e)]",
         className,
@@ -246,6 +246,7 @@ export function TabsPanel({
   );
 }
 
+/** 支持受控切换和方向键导航的标签页。 */
 export const Tabs = Object.assign(TabsRoot, {
   List: TabsList,
   Trigger: TabsTrigger,

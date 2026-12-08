@@ -15,6 +15,10 @@ test('independent executable reuses existing machine data without SSH',{timeout:
     assert.equal(state.result.config.hosts[0].id,'retained');assert.equal(state.result.config.monitoring,false);
     assert.equal(state.result.config.hosts[0].countryCode,'SG');assert.equal(state.result.config.hosts[0].expiresAt,1893456000000);
     const status=await call('status_snapshot');assert.equal(status.result.rows[0].countryCode,'SG');assert.equal(status.result.rows[0].expiresAt,1893456000000);
+    const detail=await call('widget_api',{action:'detail',row:'retained'});
+    assert.equal(detail.result.machineId,'retained');assert.equal(detail.result.alias,'never-connect.example');
+    assert(!JSON.stringify(detail.result).includes('identityFile'));
+    assert.match((await call('widget_api',{action:'detail',row:'missing'})).error,/目标已移除/);
     assert.equal((await call('widget_api',{action:'machineSettings',request:{action:'state',payload:{}}})).result.config.hosts[0].id,'retained');
     assert.match((await call('widget_api',{action:'machineSettings',request:{action:'run',payload:{}}})).error,/只支持机器配置/);
     const trafficSettings=(action,payload={hostId:'retained'})=>call('widget_api',{action:'machineSettings',request:{action,payload}});
@@ -67,6 +71,8 @@ test('independent executable reuses existing machine data without SSH',{timeout:
     assert(!restricted.error,restricted.error);
     const cliEnv={...process.env,FLOWHUB_PLUGIN_DATA:root};
     const list=JSON.parse((await execFile(binary,['--cli','list'],{env:cliEnv})).stdout);
+    const cliDetail=JSON.parse((await execFile(binary,['--cli','detail','retained'],{env:cliEnv})).stdout);
+    assert.equal(cliDetail.result.machineId,'retained');assert(!JSON.stringify(cliDetail).includes(password));
     assert.equal(list.result[0].readOnly,true); assert(!JSON.stringify(list).includes(password));
     assert.equal(fs.statSync(path.join(root,'cli.sock')).mode & 0o777,0o600);
     await assert.rejects(execFile(binary,['--cli','exec','retained','touch /tmp/must-not-run'],{env:cliEnv}),e=>e.stdout.includes('仅允许查询'));

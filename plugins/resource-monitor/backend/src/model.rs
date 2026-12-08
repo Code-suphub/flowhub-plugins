@@ -147,6 +147,8 @@ pub struct Instance {
     pub incomplete: bool,
     pub footprint_incomplete: bool,
     pub can_terminate: bool,
+    #[serde(skip)]
+    pub terminate_main_only: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub presentation: Option<Presentation>,
 }

@@ -53,7 +53,10 @@ test('React shell owns availability, escaped notices and embedded layout', () =>
   const location = { search: '' };
   vm.runInNewContext(code, { exports, window, location, URLSearchParams, require(name) {
     if (name === './MachineWorkspace') return { MachineWorkspace: ({ fleet }) => fleet, MachineNavigation: () => React.createElement('nav', { 'aria-label': '机器管理页面' }) };
-    if (name === '@flowhub/plugin-common/react') return { Tabs: ({ children }) => React.createElement('div', null, children) };
+    if (name === '@flowhub/plugin-common/react') return {
+      Tabs: ({ children }) => React.createElement('div', null, children),
+      Button: ({ size, variant, ...props }) => React.createElement('button', props),
+    };
     if (name === '../monitoring/MonitorSettings') return { MonitorSettings: () => null };
     if (name === '../backup/BackupWorkspace') return { BackupWorkspace: () => null };
     if (name === './ThemeSwitch') return { ThemeSwitch: () => null };
@@ -65,7 +68,9 @@ test('React shell owns availability, escaped notices and embedded layout', () =>
   assert.match(disabled, /<main hidden=""/);
   assert.match(disabled, /class="notice error"/);
   assert.match(disabled, /&lt;script&gt;test&lt;\/script&gt;/);
-  assert.match(disabled, /role="status" aria-live="polite"/);
+  assert.match(disabled, /role="alert"/);
+  assert.match(disabled, /aria-label="关闭通知"/);
+  assert.match(render({ ...base, notice: { text: '已完成', error: false } }), /role="status">已完成/);
   const enabled = render({ ...base, available: true, version: 'vtest', notice: { text: '', error: false } });
   assert.match(enabled, /id="unavailable" class="empty" hidden=""/);
   assert(!enabled.includes('<main hidden'));
@@ -93,7 +98,7 @@ function controllerHarness(api, settings = {}) {
   Object.assign(window, settings);
   const exports = {};
   vm.runInNewContext(code, {
-    exports, window, document: { hidden: false, querySelector: () => null },
+    exports, window, location: { search: settings.search || '' }, URLSearchParams, document: { hidden: false, querySelector: () => null },
     setTimeout(fn) { const id = ++timerId; timers.set(id, fn); return id; }, clearTimeout: id => timers.delete(id),
     require(name) {
       if (name === 'react') return {
@@ -110,7 +115,8 @@ function controllerHarness(api, settings = {}) {
     },
   });
   exports.FleetController({ api, run: null });
-  const cleanup = effects[0]();
+  const cleanups = effects.map(effect => effect());
+  const cleanup = () => cleanups.forEach(dispose => dispose?.());
   return { cleanup, states, refs, listeners, timers, refresh: () => shellProps.onMonitorSaved() };
 }
 
@@ -132,6 +138,17 @@ test('widget waits for initialization and opens its machine through the editor r
   const entry = fs.readFileSync(path.join(__dirname, '../src/fleet/main.tsx'), 'utf8');
   assert.equal((entry.match(/createRoot\(/g) || []).length, 1);
   assert(!entry.includes('FlowHubHostEditor'));
+});
+
+test('widget edit navigation selects the mapped machine connection tab', async () => {
+  const opened=[];
+  const h=controllerHarness(async()=>({config:{hosts:[{id:'actual-machine',name:'Machine',alias:'sample'}],enabled:true,installed:{version:'test'},interval:60},metrics:{},active:[],history:[]}),{
+    machineSettingsReady:Promise.resolve(),machineSettingsContext:{config:{row:'netdata-agent'}},search:'?row=actual-machine&machineTab=connection',
+  });
+  h.refs[0].current={open:async(id,options)=>opened.push({id,tab:options?.tab})};
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(opened,[{id:'actual-machine',tab:'connection'}]);
+  h.cleanup();
 });
 
 test('controller coalesces refreshes and ignores responses after unmount', async () => {

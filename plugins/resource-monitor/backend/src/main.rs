@@ -140,7 +140,12 @@ impl Monitor {
         diagnostics::phase("services");
         self.services.enrich(&mut groups);
         diagnostics::phase("accounting");
-        let roots=applications::accounting_roots(&groups);
+        let roots=applications::registered_main_processes(&groups);
+        for group in &mut groups {
+            if let Some(registered_mains) = roots.get(&group.id) {
+                instances::allow_webkit_main_termination(group, registered_mains);
+            }
+        }
         accounting::enrich(&mut groups,roots,native::resource_accounting);
         diagnostics::phase("scripts");
         let at=now();
@@ -171,14 +176,14 @@ impl Monitor {
             if selected_group.app_path.is_some() && selected_group.origin.is_some() {
                 return Err("来源线索不能作为应用结束范围，请单独选择任务".into());
             }
-            let (selected,members)=if let Some(ids)=params.get("instanceIds") {
+            let ids = if let Some(ids)=params.get("instanceIds") {
                 if params.get("instanceId").is_some() {return Err("实例选择参数冲突".into());}
-                let ids:Vec<String>=serde_json::from_value(ids.clone()).map_err(|_|"实例选择无效")?;
-                instances::batch_members(selected_group,&ids)?
+                serde_json::from_value(ids.clone()).map_err(|_|"实例选择无效")?
             } else {
-                let (instance,members)=instances::members(selected_group,params["instanceId"].as_str())?;
-                (vec![instance],members)
+                let instance = instances::selected_instance(selected_group, params["instanceId"].as_str())?;
+                vec![instance.id.clone()]
             };
+            let (selected, members) = instances::batch_members(selected_group, &ids)?;
             if let Some(path)=selected_group.app_path.as_deref() {
                 if members.iter().any(|p|model::process_bundle(p).as_ref().is_none_or(|(key,_)|
                     key.strip_prefix("app:")!=Some(path)) && p.responsible.is_none()) {
@@ -188,6 +193,9 @@ impl Monitor {
             selected_instances=selected.iter().map(|i|i.id.clone()).collect();
             scope=if selected.len()==1 {json!({"kind":"instance","name":selected_group.name,"instanceId":selected[0].id,"root":selected[0].root})}
                 else {json!({"kind":"instances","name":selected_group.name,"instances":selected.iter().map(|i|json!({"id":i.id,"root":i.root,"count":i.count})).collect::<Vec<_>>()})};
+            if selected.iter().any(|instance| instance.terminate_main_only) {
+                scope["webkitMainOnly"] = json!(true);
+            }
             members
         } else {
             let target: Identity =

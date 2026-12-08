@@ -21,8 +21,10 @@ interface PanelPosition {
   left: number;
   top: number;
   width: number;
+  above: boolean;
 }
 
+/** 悬停或聚焦时预览说明，点击后保持展开，再点击可关闭。 */
 export function HelpPopover({
   children,
   label = "显示说明",
@@ -34,23 +36,23 @@ export function HelpPopover({
   const rootRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLSpanElement>(null);
-  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"closed" | "preview" | "pinned">("closed");
+  const open = mode !== "closed";
   const [position, setPosition] = useState<PanelPosition | null>(null);
 
   useEffect(() => {
     if (!open) return;
 
     function handlePointerDown(event: PointerEvent): void {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      if (!rootRef.current?.contains(event.target as Node)) setMode("closed");
     }
 
     function handleEscape(event: KeyboardEvent): void {
       if (event.key !== "Escape") return;
       event.preventDefault();
-      // Restoring focus can fire onFocusCapture and reopen a pointer-opened panel.
-      // Close last so that focus restoration cannot undo the Escape dismissal.
+      // 回焦可能触发预览，最后关闭以免被回焦重新打开。
       triggerRef.current?.focus({ preventScroll: true });
-      setOpen(false);
+      setMode("closed");
     }
 
     document.addEventListener("pointerdown", handlePointerDown);
@@ -75,18 +77,17 @@ export function HelpPopover({
       const margin = 12;
       const gap = 8;
       const triggerRect = trigger.getBoundingClientRect();
-      const width = Math.min(352, window.innerWidth - margin * 2);
+      const width = Math.max(0, Math.min(352, window.innerWidth - margin * 2));
       const height = panel.getBoundingClientRect().height;
       const left = Math.min(
         window.innerWidth - width - margin,
         Math.max(margin, triggerRect.left),
       );
       const below = triggerRect.bottom + gap;
-      const top = below + height <= window.innerHeight - margin
-        ? below
-        : Math.max(margin, triggerRect.top - gap - height);
+      const above = below + height > window.innerHeight - margin;
+      const top = above ? Math.max(margin, triggerRect.top - gap - height) : below;
 
-      setPosition({ left, top, width });
+      setPosition({ left, top, width, above });
     }
 
     updatePosition();
@@ -102,31 +103,41 @@ export function HelpPopover({
     ? { position: "fixed", left: position.left, top: position.top, right: "auto", bottom: "auto", width: position.width, zIndex: 1000 }
     : { position: "fixed", left: -9999, top: -9999, right: "auto", bottom: "auto", width: "min(22rem, calc(100vw - 1.5rem))", visibility: "hidden", zIndex: 1000 };
 
+  function preview(): void {
+    setMode((current) => current === "closed" ? "preview" : current);
+  }
+
   return (
     <span
       ref={rootRef}
       className={cx("fh-help relative inline-flex align-middle", className)}
       onPointerEnter={(event) => {
-        if (event.pointerType !== "touch") setOpen(true);
+        if (event.pointerType !== "touch") preview();
       }}
       onPointerLeave={(event) => {
-        if (event.pointerType !== "touch") setOpen(false);
+        if (event.pointerType !== "touch" && !triggerRef.current?.matches(":focus-visible")) {
+          setMode((current) => current === "preview" ? "closed" : current);
+        }
       }}
-      onFocusCapture={() => setOpen(true)}
+      onFocusCapture={preview}
       onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMode("closed");
       }}
     >
       <button
         ref={triggerRef}
         type="button"
-        className="fh-help__trigger inline-flex h-7 w-7 items-center justify-center rounded-md border-0 bg-transparent p-0 text-sm font-medium normal-case tracking-normal text-[var(--fh-muted,#a9c0b2)] transition-colors hover:text-[var(--fh-text,#ffffff)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fh-canvas,#09130e)]"
+        className="fh-help__trigger inline-flex h-8 min-h-8 w-8 min-w-8 shrink-0 items-center justify-center rounded-md border-0 bg-transparent p-0 text-[var(--fh-muted,#a9c0b2)] transition-colors hover:text-[var(--fh-text,#ffffff)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fh-canvas,#09130e)]"
         aria-label={label}
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => setMode((current) => current === "pinned" ? "closed" : "pinned")}
       >
-        ?
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.4" />
+          <circle cx="8" cy="5" r=".8" fill="currentColor" />
+          <path d="M8 7.5v3.7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
       </button>
       {open ? (
         <span
@@ -136,7 +147,8 @@ export function HelpPopover({
           aria-label={label}
           style={panelStyle}
           className={cx(
-            "fh-help__content fixed rounded-[10px] border border-[var(--fh-border,#355442)] bg-[var(--fh-surface,#0c1912)] px-3 py-2.5 text-left text-sm font-normal normal-case tracking-normal leading-6 text-[var(--fh-text,#bed0c4)] shadow-[0_6px_20px_rgba(0,0,0,0.16)]",
+            "fh-help__content fixed rounded-[10px] border border-[var(--fh-border,#355442)] bg-[var(--fh-surface,#0c1912)] px-3 py-2.5 text-left text-sm font-normal normal-case tracking-normal leading-6 text-[var(--fh-text,#bed0c4)] shadow-[var(--fh-popover-shadow,0_8px_24px_rgba(0,0,0,0.22))] before:absolute before:inset-x-0 before:h-[9px] before:content-['']",
+            position?.above ? "before:top-full" : "before:bottom-full",
             panelClassName,
           )}
         >

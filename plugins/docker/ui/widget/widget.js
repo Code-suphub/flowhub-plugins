@@ -7,14 +7,17 @@
   const confirm=document.createElement('section');confirm.id='confirm';confirm.hidden=true;confirm.setAttribute('role','dialog');confirm.setAttribute('aria-modal','true');confirm.setAttribute('aria-label','确认停止容器');document.body.append(confirm);
   const result=document.createElement('div');result.id='result';result.setAttribute('role','status');$('#content').after(result);
   if(document.body.classList.contains('card')){
-    const nav=document.createElement('nav');nav.className='card-navigation';nav.setAttribute('aria-label','组件页面');nav.innerHTML='<button data-page="detail">详情 ↗</button><button data-page="images">镜像</button><button data-page="editor">配置</button>';document.querySelector('header').append(nav);
-    const filters=document.createElement('div');filters.className='type-filter';filters.setAttribute('aria-label','容器类型');filters.innerHTML='<button data-type="all">全部</button><button data-type="compose">Compose</button><button data-type="standalone">独立容器</button>';document.querySelector('header').after(filters);
-    document.body.addEventListener('click',e=>{
-      if(busy||pending||operating)return;
-      const button=e.target.closest('button');
-      if(button){if(button.dataset.page==='images')navigate({kind:'images'});else if(button.dataset.page)FlowHubWidget.navigate(button.dataset.page);else if(button.dataset.type){filterType=button.dataset.type;render(context.snapshot);}return;}
-      if(e.target.closest('a,input,select,textarea,#confirm')||window.getSelection()?.toString())return;
-      FlowHubWidget.navigate('detail');
+    document.querySelectorAll('[data-page]').forEach(button=>button.addEventListener('click',()=>{
+      if(!context||pending||operating)return;
+      if(button.dataset.page==='images')navigate({kind:'images'});
+      else FlowHubWidget.navigate(button.dataset.page);
+    }));
+    const filters=document.createElement('div');filters.className='type-filter';filters.setAttribute('aria-label','容器类型');filters.innerHTML='<button type="button" data-type="all">全部</button><button type="button" data-type="compose">Compose</button><button type="button" data-type="standalone">独立容器</button>';document.querySelector('header').after(filters);
+    filters.addEventListener('click',event=>{
+      const button=event.target.closest('button[data-type]');
+      if(!button||!context||busy||pending||operating)return;
+      filterType=button.dataset.type;
+      render(context.snapshot);
     });
   }
   function render(snapshot){
@@ -29,7 +32,7 @@
     const groups=new Map();for(const r of v.visible){const key=r.project||'';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
     const rows=[...groups].map(([project,rows])=>{
       const count=v.rows.filter(r=>(r.project||'')===project&&active(r)).length;
-      return `<section class="project"><div class="project-head">${project?`<button class="fold" data-fold="${esc(project)}" aria-expanded="${!collapsed.has(project)}" aria-label="${collapsed.has(project)?'展开':'收起'} ${esc(project)}">${collapsed.has(project)?'▸':'▾'}</button><button class="object-link" data-open-project="${esc(project)}">${esc(project)}</button><button data-project="${esc(project)}" ${context.preview||!count?'disabled':''} aria-label="停止项目 ${esc(project)} 的全部容器">停止全部${count?' · '+count:''}</button>`:'<strong>独立容器</strong>'}</div>${project&&collapsed.has(project)?'':rows.map(r=>`<div class="row"><button class="object-link" data-open-container="${esc(r.id)}"><strong>${esc(r.name)}</strong><small class="${['healthy','error','stale','unknown'].includes(r.status)?r.status:'unknown'}">${esc(r.summary)}</small></button><button data-stop="${esc(r.id)}" ${context.preview||!active(r)?'disabled':''} aria-label="停止容器 ${esc(r.name)}">${active(r)?'停止':'已停止'}</button></div>`).join('')}</section>`;
+      return `<section class="project"><div class="project-head">${project?`<button class="fold" data-fold="${esc(project)}" aria-expanded="${!collapsed.has(project)}" aria-label="${collapsed.has(project)?'展开':'收起'} ${esc(project)}">${collapsed.has(project)?'▸':'▾'}</button><button class="object-link" data-open-project="${esc(project)}">${esc(project)}</button><button data-project="${esc(project)}" ${context.preview||!count?'disabled':''} aria-label="停止项目 ${esc(project)} 的全部容器">停止全部${count?' · '+count:''}</button>`:'<strong>独立容器</strong>'}</div>${project&&collapsed.has(project)?'':rows.map(r=>`<div class="row"><button class="object-link" data-open-container="${esc(r.id)}"><strong>${esc(r.name)}</strong><small class="${['healthy','error','stale','unknown'].includes(r.status)?r.status:'unknown'}">${esc(r.summary)}</small></button>${active(r)?`<button type="button" data-stop="${esc(r.id)}" ${context.preview?'disabled':''} aria-label="停止容器 ${esc(r.name)}">停止</button>`:''}</div>`).join('')}</section>`;
     }).join('');
     const html=`<div class="overview"><strong>${v.running}<small> / ${v.rows.length} 运行</small></strong><span class="${v.issues?'alert':''}">● ${v.issues} 异常</span></div><div class="rows">${rows||`<p class="empty">${v.rows.length?'当前没有异常容器':'此范围暂无容器'}</p>`}</div>`;
     if($('#content').innerHTML!==html)$('#content').innerHTML=html;
@@ -60,7 +63,7 @@
       stopResult={context:request.context,at:response.snapshot.at,results:response.results};
     }catch(e){result.dataset.state='warning';result.textContent=e.message;}finally{operating=false;dismiss();await refresh();}
   }
-  $('#content').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled||busy||pending||operating)return;if(b.dataset.stop)prepare({scope:'container',id:b.dataset.stop});else if(b.dataset.project)prepare({scope:'project',project:b.dataset.project});else if(b.dataset.openContainer)navigate({kind:'container',id:b.dataset.openContainer});else if(b.dataset.openProject)navigate({kind:'project',project:b.dataset.openProject});else if(b.dataset.fold){collapsed.has(b.dataset.fold)?collapsed.delete(b.dataset.fold):collapsed.add(b.dataset.fold);render(context.snapshot);}};
+  $('#content').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled||pending||operating)return;if(b.dataset.stop)prepare({scope:'container',id:b.dataset.stop});else if(b.dataset.project)prepare({scope:'project',project:b.dataset.project});else if(b.dataset.openContainer)navigate({kind:'container',id:b.dataset.openContainer});else if(b.dataset.openProject)navigate({kind:'project',project:b.dataset.openProject});else if(b.dataset.fold){collapsed.has(b.dataset.fold)?collapsed.delete(b.dataset.fold):collapsed.add(b.dataset.fold);render(context.snapshot);}};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&pending&&!operating){e.preventDefault();dismiss();}});
   FlowHubWidget.onInit(data=>{const previous=context?.snapshot;context={...data,snapshot:previous?.at>data.snapshot?.at?previous:data.snapshot};render(context.snapshot);refresh();});
   setInterval(()=>{if(!document.hidden)refresh();},5000);

@@ -54,7 +54,11 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
         disabled={disabled}
         onChange={handleChange}
         className={cx(
-          "peer h-5 w-5 shrink-0 cursor-pointer appearance-none rounded-[5px] border border-[var(--fh-border,#496354)] bg-[var(--fh-canvas,#0b1711)] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors checked:border-[var(--fh-accent,#a9e8bc)] checked:bg-[var(--fh-accent,#a9e8bc)] checked:bg-[linear-gradient(135deg,transparent_44%,#08140d_44%,#08140d_56%,transparent_56%),linear-gradient(45deg,transparent_48%,#08140d_48%,#08140d_58%,transparent_58%)] checked:bg-[length:7px_12px,5px_7px] checked:bg-[position:8px_2px,4px_7px] checked:bg-no-repeat motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fh-canvas,#09130e)] disabled:cursor-not-allowed",
+          "peer h-5 w-5 shrink-0 cursor-pointer appearance-none rounded-[5px] border border-[var(--fh-border,#496354)] bg-[var(--fh-canvas,#0b1711)] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors",
+          "checked:border-[var(--fh-accent,#a9e8bc)] checked:bg-[var(--fh-accent,#a9e8bc)]",
+          "checked:bg-[linear-gradient(135deg,transparent_44%,var(--fh-on-accent,#08140d)_44%,var(--fh-on-accent,#08140d)_56%,transparent_56%),linear-gradient(45deg,transparent_44%,var(--fh-on-accent,#08140d)_44%,var(--fh-on-accent,#08140d)_60%,transparent_60%)]",
+          "checked:bg-[length:39%_67%,28%_39%] checked:bg-[position:73%_33%,30%_64%] checked:bg-no-repeat",
+          "motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fh-canvas,#09130e)] disabled:cursor-not-allowed forced-colors:appearance-auto forced-colors:checked:bg-none",
           className,
         )}
       />

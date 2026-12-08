@@ -14,6 +14,7 @@ test('SSH identity is automatic, stable on rename, independent on copy and mode 
   let hosts = [];
   let probeResult = { success: true, reason: '共享会话 hostname 查询完成' };
   const writes = [];
+  let closed = 0;
   const api = async (method, args) => {
     if (method === 'state') return { config: { hosts } };
     if (method === 'sshRead') return { revision: 'r1', profile: { hostname: 'example.test', user: 'root', port: 22, proxyJump: '', identityFile: '' } };
@@ -34,7 +35,7 @@ test('SSH identity is automatic, stable on rename, independent on copy and mode 
     if (name === './HostEditor') return { HostEditor() {} };
     throw Error(name);
   } });
-  const render = () => { cursor = 0; exports.HostEditorController({ api }, null); };
+  const render = () => { cursor = 0; exports.HostEditorController({ api, onClosed: () => { closed++; } }, null); };
   const change = (field, value) => { props.actions.onChange(field, value); render(); };
   render();
   await handle.open(); render();
@@ -69,4 +70,7 @@ test('SSH identity is automatic, stable on rename, independent on copy and mode 
   assert.equal(hosts.length, 2);
   assert.notEqual(hosts[0].alias, hosts[1].alias);
   assert.deepEqual(writes, [alias, hosts[1].alias]);
+  props.actions.onClose(); render();
+  assert.equal(props.open, false);
+  assert.equal(closed, 1);
 });

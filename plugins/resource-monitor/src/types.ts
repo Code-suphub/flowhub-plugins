@@ -93,7 +93,7 @@ export interface PageContexts {
   diagnostics?:{state:string;hint:string;at:number;unreadable?:number;writerServers?:number;unmatchedTasks?:number;readTasks?:number;partial?:boolean}|null;
 }
 export interface Context {preview?:boolean;title?:string;config?:Config;snapshot?:StatusSnapshot;canSaveConfig?:boolean}
-export interface Plan {token:string;force:boolean;expiresIn:number;targets:Process[];scope?:{kind:'instance'|'instances'|'process';name?:string;instanceId?:string;root?:Identity;instances?:Array<{id:string;root:Identity;count:number}>}}
+export interface Plan {token:string;force:boolean;expiresIn:number;targets:Process[];scope?:{kind:'instance'|'instances'|'process';name?:string;instanceId?:string;root?:Identity;instances?:Array<{id:string;root:Identity;count:number}>;webkitMainOnly?:boolean}}
 export interface TerminateResult {results:Array<{pid:number;sent:boolean;exited:boolean;error?:string|null}>;refreshError?:string|null;snapshot:Snapshot}
 export interface Api {
   readonly preview:boolean;readonly widget:boolean;

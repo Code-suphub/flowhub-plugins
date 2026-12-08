@@ -6,12 +6,12 @@
 .history-react__filters { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: 8px; flex: 1; }
 .history-react__host-filter { width: 190px; min-width: 0; }
 .history-react__status-filter { width: 124px; min-width: 0; }
-.history-react__filters > input { flex: 1 1 140px; width: 140px; min-width: 0; }
+.history-react__search { flex: 1 1 140px; width: 140px; min-width: 0; }
 .history-react__list > .fh-table-wrap { border-radius: 0; border-inline: 0; }
 .history-react__list .fh-table { min-width: 660px; font-size: 12px; }
 .history-react__list .fh-table th { font-size: 11px; text-transform: none; letter-spacing: normal; }
 .history-react__layout tr:has(.history-react__inspect[aria-pressed="true"]) { background: color-mix(in srgb, var(--fh-accent) 10%, transparent); }
-.history-react__inspect { display: block; min-width: 140px; max-width: 260px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--fh-text); text-align: left; overflow-wrap: anywhere; font: 12px Menlo, monospace; }
+.history-react__inspect { display: block; min-width: 140px; max-width: 260px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--fh-text); text-align: left; overflow-wrap: anywhere; font-size: 12px; white-space: normal; }
 .history-react__inspect small { display: block; margin-top: 5px; color: var(--fh-muted); font-size: 11px; font-family: inherit; }
 .history-react__status { display: inline-flex; align-items: center; min-height: 22px; color: var(--fh-muted); font-size: 11px; white-space: nowrap; }
 .history-react__status--success { color: var(--fh-positive, #16805a); }
@@ -19,7 +19,8 @@
 .history-react__status--failed, .history-react__status--timeout, .history-react__status--interrupted { color: var(--fh-danger); }
 .history-react__target { display: grid; gap: 3px; }
 .history-react__target small { color: var(--fh-muted); font-size: 11px; }
-.history-react time { color: var(--fh-muted); font: 11px Menlo, monospace; white-space: nowrap; }
+.history-react time { color: var(--fh-muted); font-size: 11px; white-space: nowrap; }
+.history-react__duration, .history-react time, .history-react__footer, .history-inspector dl { font-variant-numeric: tabular-nums; }
 .history-react__footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-top: 12px; color: var(--fh-muted); font-size: 11px; }
 .history-react__error { margin: 10px 0; padding: 10px 12px; border-left: 2px solid var(--fh-danger); background: var(--fh-danger-soft); color: var(--fh-danger); font-size: 12px; overflow-wrap: anywhere; }
 .history-inspector { min-width: 0; padding: 16px; border-left: 1px solid var(--fleet-line); overflow-wrap: anywhere; }

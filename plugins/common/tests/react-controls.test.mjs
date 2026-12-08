@@ -1,0 +1,289 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { JSDOM } from "jsdom";
+import { act, createElement as h, createRef, useState } from "react";
+
+let window;
+let document;
+function createDocument() {
+  ({ window } = new JSDOM('<div id="root"></div>', { pretendToBeVisual: true }));
+  ({ document } = window);
+  Object.assign(globalThis, {
+    window, document, HTMLElement: window.HTMLElement, innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+}
+// 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
+createDocument();
+const { createRoot } = await import("react-dom/client");
+const { Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+  await import("../dist/index.js");
+window.close();
+let root;
+
+beforeEach(() => {
+  createDocument();
+  root = createRoot(document.getElementById("root"));
+});
+afterEach(async () => {
+  await act(() => root.unmount());
+  window.close();
+});
+
+const render = (element) => act(() => root.render(element));
+const query = (selector) => document.querySelector(selector);
+const click = (element) => act(async () => { element.click(); });
+const frame = () => act(() => new Promise((resolve) =>
+  window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)),
+));
+const press = (element, key) => act(() => element.dispatchEvent(
+  new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+));
+const pointer = (element, type) => act(() => element.dispatchEvent(
+  new window.PointerEvent(type, { pointerType: "mouse", bubbles: true }),
+));
+const clearButton = () => query('[aria-label="清除搜索"]');
+
+test("SearchInput 转发原生属性与 ref，优先调用 onClear 并回焦", async () => {
+  const ref = createRef();
+  let clears = 0;
+  function Search() {
+    const [value, setValue] = useState("机器");
+    return h(SearchInput, {
+      value, ref, id: "keyword", name: "q", type: "search", className: "caller-class",
+      "aria-label": "搜索机器", onChange: () => assert.fail("显式清除由 onClear 处理"),
+      onClear: () => { clears++; setValue(""); },
+    });
+  }
+  await render(h(Search));
+  const input = query("#keyword");
+  assert(ref.current === input);
+  assert.equal(input.type, "search");
+  assert.equal(input.name, "q");
+  assert.equal(input.getAttribute("aria-label"), "搜索机器");
+  assert(input.classList.contains("caller-class"));
+  const clear = clearButton();
+  assert.equal(clear.type, "button");
+  await act(() => clear.focus());
+  await click(clear);
+  assert.equal(clears, 1);
+  assert.equal(input.value, "");
+  assert(document.activeElement === input);
+  assert(!clearButton());
+});
+
+test("SearchInput 通过 React onChange 清空受控值，禁用时隐藏清除按钮", async () => {
+  const changes = [];
+  function Search({ disabled }) {
+    const [value, setValue] = useState("请求");
+    return h(SearchInput, {
+      value, disabled,
+      onChange: (event) => {
+        assert(event.currentTarget === query("input"));
+        changes.push(event.currentTarget.value);
+        setValue(event.currentTarget.value);
+      },
+    });
+  }
+  await render(h(Search, { disabled: true }));
+  assert(!clearButton());
+  await render(h(Search, { disabled: false }));
+  await click(clearButton());
+  assert.deepEqual(changes, [""]);
+  assert.equal(query("input").value, "");
+  assert(document.activeElement === query("input"));
+});
+
+test("SearchInput 支持非受控输入、清空和表单重置", async () => {
+  await render(h("form", null, h(SearchInput, { defaultValue: "初始值" })));
+  const input = query("input");
+  await click(clearButton());
+  assert.equal(input.value, "");
+  assert(!clearButton());
+  query("form").reset();
+  await frame();
+  assert.equal(input.value, "初始值");
+  assert(clearButton());
+  await act(() => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(input, "");
+    input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+  assert(!clearButton());
+});
+
+test("CopyButton 优先使用 Clipboard API，反馈 1.5 秒后复位", async () => {
+  const copied = [];
+  Object.defineProperty(window.navigator, "clipboard", {
+    configurable: true, value: { writeText: async (text) => { copied.push(text); } },
+  });
+  document.execCommand = () => assert.fail("Clipboard API 成功后无需降级");
+  await render(h(CopyButton, {
+    text: "abc", label: "复制路径", copiedLabel: "路径已复制", size: "sm", variant: "primary", className: "custom",
+  }));
+  const button = query(".custom");
+  const status = query('[role="status"]');
+  assert(button.classList.contains("min-h-11"));
+  assert.equal(button.textContent, "复制路径");
+  await click(button);
+  assert.deepEqual(copied, ["abc"]);
+  assert.equal(button.textContent, "路径已复制");
+  assert.equal(status.textContent, "路径已复制");
+  await act(() => delay(1510));
+  assert.equal(button.textContent, "复制路径");
+  assert.equal(status.textContent, "");
+});
+
+test("CopyButton 在原生弹窗内降级复制，清理临时文本框并还原焦点", async () => {
+  Object.defineProperty(window.navigator, "clipboard", {
+    configurable: true, value: { writeText: async () => { throw new window.DOMException("拒绝访问", "NotAllowedError"); } },
+  });
+  let called = false;
+  document.execCommand = (command) => {
+    called = true;
+    assert.equal(command, "copy");
+    const textarea = query("dialog textarea");
+    assert.equal(textarea.readOnly, true);
+    assert.equal(textarea.value, "降级复制");
+    assert.equal(textarea.selectionEnd, textarea.value.length);
+    assert(document.activeElement === textarea);
+    return true;
+  };
+  await render(h("dialog", { open: true }, h(CopyButton, { text: "降级复制" })));
+  const button = query("button");
+  await act(() => button.focus());
+  await click(button);
+  assert(called);
+  assert(!query("textarea"));
+  assert(document.activeElement === button);
+  assert.equal(query('[role="status"]').textContent, "已复制");
+});
+
+test("CopyButton 对 false、异常及缺失的复制命令都显示和播报失败", async () => {
+  await render(h(CopyButton, { text: "示例" }));
+  const button = query("button");
+  for (const execCommand of [() => false, () => { throw new Error("命令异常"); }, undefined]) {
+    document.execCommand = execCommand;
+    await click(button);
+    assert.equal(button.textContent, "复制失败");
+    assert.equal(query('[role="status"]').textContent, "复制失败");
+    assert(!query("textarea"));
+  }
+});
+
+test("HelpPopover 悬停预览后首次点击保持展开，再次点击关闭", async () => {
+  await render(h(HelpPopover, { label: "帮助" }, "说明内容"));
+  const trigger = query('button[aria-label="帮助"]');
+  const panel = () => query('[role="region"]');
+  assert(trigger.querySelector('svg[aria-hidden="true"]'));
+  assert(trigger.classList.contains("min-h-8"));
+  await pointer(trigger, "pointerover");
+  assert.equal(panel()?.textContent, "说明内容");
+  await pointer(trigger, "pointerout");
+  assert(!panel());
+  await pointer(trigger, "pointerover");
+  await click(trigger);
+  await pointer(trigger, "pointerout");
+  assert.equal(trigger.getAttribute("aria-expanded"), "true");
+  await click(trigger);
+  assert(!panel());
+  await act(() => trigger.focus());
+  assert(panel());
+  await press(trigger, "Escape");
+  assert(!panel());
+  assert(document.activeElement === trigger);
+});
+
+test("Select 聚焦列表并高亮当前选项，选中项统一用 SVG 对勾", async () => {
+  await render(h(Select, {
+    id: "mode", value: "a",
+    options: [{ value: "a", label: "甲" }, { value: "b", label: "乙", disabled: true }, { value: "c", label: "丙" }],
+    onChange: (value) => assert.equal(value, "c"),
+  }));
+  const trigger = query("#mode");
+  await press(trigger, "ArrowDown");
+  await frame();
+  const list = query("#mode-listbox");
+  assert(list, "方向键应打开列表");
+  assert.equal(document.activeElement.id, list.id);
+  assert(list.classList.contains("outline-none"));
+  assert(![...list.classList].some((name) => name.startsWith("focus-visible:ring")));
+  const selected = list.querySelector('[aria-selected="true"]');
+  assert(selected.querySelector(".fh-select__indicator svg path"));
+  assert(selected.classList.contains("outline-1"));
+  await press(list, "ArrowDown");
+  assert.equal(list.getAttribute("aria-activedescendant"), "mode-option-2");
+  await press(list, "Enter");
+  await frame();
+  assert(!query("#mode-listbox"));
+  assert(document.activeElement === trigger);
+});
+
+test("Select 在缺少原生 popover 时把菜单限制在较矮的滚动区域内", async () => {
+  const bounds = (top, height) => ({ top, height, bottom: top + height, left: 0, right: 180 });
+  Object.defineProperty(window.HTMLUListElement.prototype, "scrollHeight", { get: () => 220 });
+  await render(h("div", { id: "clip", style: { overflowY: "auto" } },
+    h(Select, { id: "mode", value: "a", options: [{ value: "a", label: "甲" }], onChange: () => {} }),
+  ));
+  const clip = query("#clip");
+  clip.getBoundingClientRect = () => bounds(100, 66);
+  Object.defineProperty(clip, "clientHeight", { value: 66 });
+  query(".fh-select").getBoundingClientRect = () => bounds(104, 44);
+  await click(query("#mode"));
+  const list = query("#mode-listbox");
+  assert(list);
+  assert(!list.hasAttribute("popover"));
+  assert.equal(list.style.maxHeight, "58px");
+  assert.equal(list.style.top, "0px");
+});
+
+test("DropdownMenu 由菜单项接收焦点，选择操作或 Escape 后返回触发器", async () => {
+  let selected = false;
+  await render(h(DropdownMenu, {
+    label: "操作", ariaLabel: "机器操作",
+    items: [{ id: "copy", label: "复制", onSelect: () => { selected = true; } }],
+  }));
+  const trigger = query('[aria-haspopup="menu"]');
+  trigger.getBoundingClientRect = () => ({ width: 32, left: 0, right: 32, top: 0, bottom: 32 });
+  await press(trigger, "ArrowDown");
+  assert(query('[role="menu"]').classList.contains("outline-none"));
+  const item = query('[role="menuitem"]');
+  assert(item.classList.contains("text-sm"));
+  assert(item.classList.contains("focus-visible:ring-2"));
+  assert(document.activeElement === item);
+  await press(item, "Escape");
+  assert(document.activeElement === trigger);
+  await click(trigger);
+  await click(query('[role="menuitem"]'));
+  assert(selected);
+  assert(document.activeElement === trigger);
+});
+
+test("Tabs 面板默认跳过 Tab 焦点，允许调用方显式加入焦点顺序", async () => {
+  await render(h(Tabs, { defaultValue: "one" },
+    h(Tabs.List, null, h(Tabs.Trigger, { value: "one" }, "概览"), h(Tabs.Trigger, { value: "two" }, "日志")),
+    h(Tabs.Panel, { value: "one" }, h("input", { "aria-label": "筛选" })),
+    h(Tabs.Panel, { value: "two", tabIndex: 0 }, "日志内容"),
+  ));
+  const first = query('[role="tab"]');
+  assert(!first.className.match(/uppercase|tracking-/));
+  assert.equal(query('[role="tabpanel"]').hasAttribute("tabindex"), false);
+  await press(first, "ArrowRight");
+  assert.equal(document.activeElement.textContent, "日志");
+  assert.equal(query('[role="tabpanel"]').tabIndex, 0);
+});
+
+test("紧凑按钮、统计数值、分页与少列表格使用升级后的基础样式", async () => {
+  await render(h("div", null,
+    h(Button, { size: "xs" }, "新增"),
+    h(StatItem, { label: "计数", value: "3 台" }),
+    h(Pagination, { page: 2, pages: 3, onChange: () => {} }),
+    h(DataTable, { columns: [{ key: "name", header: "机器" }], rows: [], getRowKey: () => "one" }),
+  ));
+  assert(query("button").classList.contains("min-h-8"));
+  assert(query('[role="listitem"]').classList.contains("tabular-nums"));
+  assert(!query("strong").classList.contains("font-mono"));
+  assert(query("output").classList.contains("tabular-nums"));
+  assert(!query("table").className.includes("min-w-"));
+  assert(!query("th").className.match(/uppercase|tracking-/));
+});

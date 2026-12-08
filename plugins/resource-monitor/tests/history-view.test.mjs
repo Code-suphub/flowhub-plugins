@@ -10,7 +10,7 @@ const bundled=await build({entryPoints:[new URL('../src/ResourceHistory.tsx',imp
 }}]});
 const {ResourceHistory}=await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
 const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
-function fixture(t,{preview=false,headerAction}={}){
+function fixture(t,{preview=false,headerAction,groupId='app:first'}={}){
  let cursor=0,pending=[],dirty=false,mounted=true,tree,sequence=0,writes=0;
  const records=[],calls=[],timers=new Map();const document=new EventTarget();document.hidden=false;
  const original=Object.getOwnPropertyDescriptor(globalThis,'document');Object.defineProperty(globalThis,'document',{configurable:true,value:document});
@@ -23,7 +23,7 @@ function fixture(t,{preview=false,headerAction}={}){
  };
  const api={preview,invoke(method,params){return new Promise((resolve,reject)=>calls.push({method,params,resolve,reject}));}};
  const view={calls,timers,document,get writes(){return writes;},
-  render(){let runs=0;do{assert.ok(++runs<20);cursor=0;pending=[];dirty=false;tree=ResourceHistory({api,groupId:'app:first',headerAction});for(const r of pending)r.cleanup?.();for(const r of pending)r.cleanup=r.effect();}while(dirty);},
+  render(){let runs=0;do{assert.ok(++runs<20);cursor=0;pending=[];dirty=false;tree=ResourceHistory({api,groupId,headerAction});for(const r of pending)r.cleanup?.();for(const r of pending)r.cleanup=r.effect();}while(dirty);},
   async settle(){await flush();if(dirty)view.render();await flush();if(dirty)view.render();},
   async poll(){const timer=[...timers].find(([,timer])=>timer.delay===15000);assert.ok(timer);timers.delete(timer[0]);timer[1].fn();await view.settle();},
   nodes(type){const result=[];const visit=node=>{if(!node||typeof node!=='object')return;if(Array.isArray(node))return node.forEach(visit);if(node.type===type)result.push(node);visit(node.props?.children);};visit(tree);return result;},
@@ -32,6 +32,31 @@ function fixture(t,{preview=false,headerAction}={}){
  t.after(()=>{view.unmount();delete globalThis[hookKey];if(original)Object.defineProperty(globalThis,'document',original);else delete globalThis.document;});view.render();return view;
 }
 const report=(hours=48)=>({groupId:'app:first',hours,intervalSeconds:60,from:0,to:100000,points:[{at:60000,cpu:3,footprint:1048576,rss:524288,run:1,segment:1}],error:null,truncated:false});
+test('startup disk history displays decimal capacity and switches between used and available',async t=>{
+ const groupId='system:startup-disk',v=fixture(t,{groupId});
+ assert.deepEqual(v.calls[0].params,{groupId});
+ v.calls[0].resolve({...report(),groupId,points:[{at:60000,diskUsed:350e9,diskAvailable:150e9,run:0,segment:0}]});await v.settle();
+ assert.deepEqual(v.nodes('TabsTrigger').map(tab=>tab.props.children),['已用空间','可用空间']);
+ assert.equal(v.nodes('Tabs')[0].props.value,'diskUsed');
+ assert.deepEqual(v.nodes('HistoryChart')[0].props.points,[{at:60000,value:350}]);
+ v.nodes('Tabs')[0].props.onValueChange('diskAvailable');v.render();
+ const chart=v.nodes('HistoryChart').find(node=>node.props.label==='可用空间历史曲线');
+ assert.deepEqual(chart.props.points,[{at:60000,value:150}]);
+ assert.equal(chart.props.formatValue(chart.props.points[0]),'150.00 GB');
+});
+test('each host history displays its own metric and preserves a zero reading',async t=>{
+ for(const [groupId,label,unit,value] of [
+  ['system:cpu','整机 CPU','%',23.5],['system:memory','物理内存已用',' GiB',2],['system:swap','Swap 已用',' MiB',0],
+ ])await t.test(groupId,async subtest=>{
+  const v=fixture(subtest,{groupId});
+  v.calls[0].resolve({...report(),groupId,points:[{at:60000,cpu:23.5,memoryUsed:2*1024**3,swapUsed:0,run:0,segment:0}]});await v.settle();
+  assert.equal(v.nodes('TabsTrigger').length,0);
+  const [chart]=v.nodes('HistoryChart');
+  assert.equal(chart.props.label,`${label}历史曲线`);
+  assert.equal(chart.props.unit,unit);
+  assert.deepEqual(chart.props.points,[{at:60000,value}]);
+ });
+});
 test('history keeps its header action beside retention while loading and groups metric tabs',async t=>{
  const headerAction={type:'Button',props:{children:'收起趋势图'}};
  const v=fixture(t,{headerAction});

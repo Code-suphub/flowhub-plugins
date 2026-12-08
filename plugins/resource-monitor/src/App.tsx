@@ -16,6 +16,7 @@ import {StartupSettings} from './StartupSettings';
 import {FinderExtensions} from './FinderExtensions';
 import {BackgroundServices,restartLabel,sameServiceProcess,useBackgroundServices} from './BackgroundServices';
 import {ResourceHistory} from './ResourceHistory';
+import {systemHistoryViews,type SystemHistoryView} from './history-model';
 import {CodexContexts,defaultCodexQuery} from './CodexContexts';
 import {codexOwnerFootprintLabel,codexOwnerThreadCounts} from './codex-context-model';
 import {RequestDetails} from './RequestDetails';
@@ -81,6 +82,8 @@ export function App({api,context}:{api:Api;context:Context}) {
   const viewWriting=useRef(false);
   const system=data?.includeSystem??false;
   const [detail,setDetail]=useState<Group>();const [detailId,setDetailId]=useState<string>();const [processQuery,setProcessQuery]=useState('');
+  const [historyView,setHistoryView]=useState<SystemHistoryView>();
+  const historyTrigger=useRef<HTMLButtonElement>(null);
   const [contextProcesses,setContextProcesses]=useState<Process[]>([]);
   const detailRef=useRef<Group|undefined>(undefined);const detailSelection=useRef<{id:string;generation:number;sample?:Pick<GroupDetail,'at'|'revision'>;request:number;initialSearch:string}>({id:'',generation:0,request:0,initialSearch:''});
   const contextsRef=useRef<PageContexts|undefined>(undefined);
@@ -882,6 +885,13 @@ export function App({api,context}:{api:Api;context:Context}) {
   const ownerThreadCounts=rowDetail?.liveOwners.length?codexOwnerThreadCounts(linkedRows):undefined;
   const pressureLabel=pressure==='normal'?'正常':pressure==='warning'?'偏高':pressure==='critical'?'高':'—';
   const stale=!!data&&(data.stale||!!data.at&&Date.now()-data.at>20000);
+  const history=historyView?systemHistoryViews[historyView]:undefined;
+  const historyButton=(view:SystemHistoryView)=><Button size="sm" variant="ghost" className="compact-button justify-self-start"
+    aria-label={`${systemHistoryViews[view].label}历史曲线`} aria-haspopup="dialog" onClick={event=>{
+      historyTrigger.current=event.currentTarget;
+      event.currentTarget.focus({preventScroll:true});
+      setHistoryView(view);
+    }}>历史曲线</Button>;
   return <main className="monitor p-3 md:p-4">
     <div className="monitor-toolbar">
       <div className="monitor-sample">
@@ -902,11 +912,14 @@ export function App({api,context}:{api:Api;context:Context}) {
       </div>
     </div>
     <div className="system-strip" aria-label="整机资源摘要">
-      <div><span className="muted">整机 CPU</span><strong>{Number.isFinite(hostCpu)?cpu(hostCpu):'—'}</strong></div>
-      <div><span className="muted">物理内存（已用 / 总容量）</span><strong>{bytes(hostSystem?.usedMemory)} / {bytes(hostSystem?.totalMemory)}</strong></div>
+      <div><span className="muted">整机 CPU</span><strong>{Number.isFinite(hostCpu)?cpu(hostCpu):'—'}</strong>{historyButton('cpu')}</div>
+      <div><span className="muted">物理内存（已用 / 总容量）</span><strong>{bytes(hostSystem?.usedMemory)} / {bytes(hostSystem?.totalMemory)}</strong>{historyButton('memory')}</div>
       <div><span className="muted">内存压力</span><strong className={pressure==='critical'?'danger':pressure==='warning'?'warning':''}>{pressureLabel}</strong></div>
-      <div><span className="muted">已用交换空间</span><strong>{bytes(hostSystem?.swapUsed)}</strong></div>
-      <div><span className="muted">启动盘（已用 / 总容量）</span><strong title={startupDisk?`可用 ${startupDisk.available}`:undefined}>{startupDisk?`${startupDisk.used} / ${startupDisk.total} ${startupDisk.unit}`:'—'}</strong></div>
+      <div><span className="muted">已用交换空间</span><strong>{bytes(hostSystem?.swapUsed)}</strong>{historyButton('swap')}</div>
+      <div><span className="muted">启动盘（已用 / 总容量）</span>
+        <strong title={startupDisk?`可用 ${startupDisk.available}`:undefined}>{startupDisk?`${startupDisk.used} / ${startupDisk.total} ${startupDisk.unit}`:'—'}</strong>
+        {historyButton('disk')}
+      </div>
     </div>
     {privilegedFailure?<div className="privileged-notice">
       <div className="min-w-0 flex-1">
@@ -1099,10 +1112,17 @@ export function App({api,context}:{api:Api;context:Context}) {
       <div className="shrink-0">
         {plan?.scope?.kind==='instance'?<p className="mb-3"><strong>{plan.scope.name} · 根进程 PID {plan.scope.root?.pid}</strong></p>:plan?.scope?.kind==='instances'?<p className="mb-3"><strong>{plan.scope.name} · {plan.scope.instances?.length} 个运行实例</strong><br/>根进程 {plan.scope.instances?.map(i=>`PID ${i.root.pid}`).join('、')}</p>:null}
         <Alert type="warning" showIcon title={force?'立即终止进程，未保存内容可能丢失。':'结束下列进程可能关闭关联页面、连接或任务。'} className="mb-3"/>
+        {plan?.scope?.webkitMainOnly?<p className="muted text-xs mb-3">含受保护 WebKit 辅助进程的实例只结束应用主进程。</p>:null}
         <label className="flex items-center gap-2 mb-3"><Switch aria-label="强制结束" checked={force} onChange={setForce} disabled={busy}/>强制结束<span className="muted text-xs">无响应时使用</span></label>
         <p className="muted text-xs mb-3">{plan?.targets.length??0} 个进程 · 剩余 {remaining} 秒</p>
       </div>
       <div className="confirm-targets" role="region" aria-label="将结束的进程" tabIndex={0}>{plan?.targets.map(p=><div key={`${p.pid}:${p.started}`} className="confirm-target"><strong>{processName(p)}</strong><span className="muted text-xs">PID {p.pid} · 足迹 {bytes(p.footprint)} · RSS {bytes(p.memory)}</span><span className="path muted text-xs">{p.executable}</span></div>)}</div>
+    </Modal>
+    <Modal title={history?`${history.label}历史曲线`:'历史曲线'} open={!!history} onCancel={()=>setHistoryView(undefined)}
+      width={680} footer={null} destroyOnHidden afterClose={()=>{
+        if(document.activeElement===document.body)historyTrigger.current?.focus({preventScroll:true});
+      }}>
+      {history?<ResourceHistory key={history.id} api={api} groupId={history.id}/>:null}
     </Modal>
     {servicesOpen?<BackgroundServices api={api} data={background.data} error={background.error} scope={servicesScope} onClose={()=>setServicesOpen(false)} onRefresh={background.refresh} withOperation={background.withOperation} onChanged={()=>void refresh(true)} onAuthorize={()=>{setServicesOpen(false);confirmPrivileged('enable');}}/>:null}
     {startupScope?<StartupSettings api={api} scope={startupScope==='all'?undefined:startupScope}

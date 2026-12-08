@@ -27,6 +27,7 @@ function toReactNode(value: unknown): ReactNode {
   return value as ReactNode;
 }
 
+/** 表格按内容决定最小宽度，也可通过 tableClassName 指定。 */
 export function DataTable<Row>({
   columns,
   rows,
@@ -45,7 +46,7 @@ export function DataTable<Row>({
     >
       <table
         className={cx(
-          "fh-table w-full min-w-[36rem] border-collapse text-left text-sm text-[var(--fh-text,#c8d7ce)]",
+          "fh-table w-full border-collapse text-left text-sm text-[var(--fh-text,#c8d7ce)]",
           tableClassName,
         )}
       >
@@ -57,7 +58,7 @@ export function DataTable<Row>({
                 key={column.key}
                 scope="col"
                 className={cx(
-                  "px-4 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--fh-muted,#89a092)]",
+                  "px-4 py-3 text-xs font-semibold text-[var(--fh-muted,#89a092)]",
                   column.headerClassName,
                 )}
               >

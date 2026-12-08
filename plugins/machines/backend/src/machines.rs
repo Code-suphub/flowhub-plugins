@@ -457,6 +457,46 @@ impl Runtime {
         }
         status
     }
+    pub(crate) fn widget_detail(&self, id: &str) -> Result<Value, String> {
+        let (host, agent) = {
+            let config = self.config.lock().unwrap();
+            let agent = config.netdata.iter().find(|item| format!("netdata-{}", item.id) == id).cloned();
+            let machine_id = agent.as_ref().and_then(|item| item.host_id.as_deref()).unwrap_or(id);
+            (config.hosts.iter().find(|host| host.id == machine_id).cloned(), agent)
+        };
+        if host.is_none() && agent.is_none() { return Err("目标已移除，请重新选择机器".into()); }
+        let snapshot = self.status_snapshot();
+        let mut row = snapshot["rows"].as_array().and_then(|rows| rows.iter().find(|row| row["id"] == id)).cloned()
+            .unwrap_or_else(|| json!({"id":id,"name":agent.as_ref().map(|item|item.name.as_str()),"source":"Netdata","status":"unknown"}));
+        if agent.is_none() {
+            if let Some(metric) = self.metrics.lock().unwrap().get(id).filter(|metric| metric["status"] != "success" && metric["at"] == row["at"]) {
+                row["error"] = json!(machine_history::redact(metric["error"].as_str().unwrap_or("")).chars().filter(|c| !c.is_control() || *c == '\n').take(1000).collect::<String>());
+            }
+        }
+        let mut detail = json!({"row":row,"machineId":host.as_ref().map(|item|&item.id),"alias":host.as_ref().map(|item|&item.alias),"address":null,"port":null});
+        if agent.is_none() { detail["collection"] = self.history_store.collection_summary(id)?; }
+        if let Some(host) = host {
+            // Return only display fields, never the profile, script, key path or credentials.
+            if let Some(relay) = host.bastion {
+                detail["address"] = json!(relay.target);
+            } else {
+                match crate::ssh::connections::load(self.path.parent().unwrap(), &host.alias) {
+                    Ok(Some(connection)) => {
+                        detail["address"] = json!(connection.profile.hostname);
+                        detail["port"] = json!(connection.profile.port);
+                    },
+                    Ok(None) => {},
+                    Err(_) => detail["connectionError"] = json!("无法读取连接地址，请到编辑机器检查配置。"),
+                }
+            }
+        } else if let Some(agent) = agent {
+            if let Ok(url) = url::Url::parse(&agent.url) {
+                detail["address"] = json!(url.host_str());
+                detail["port"] = json!(url.port_or_known_default());
+            }
+        }
+        Ok(detail)
+    }
     fn snapshot(&self) -> Value {
         let config = self.config.lock().unwrap();
         let revisions: serde_json::Map<String,Value> = config.hosts.iter().map(|host| {
@@ -511,6 +551,38 @@ fn status_summary(snapshot: &Value, now: i64) -> Value {
 #[cfg(test)]
 mod status_tests {
     use super::*;
+    #[test]
+    fn widget_detail_exposes_only_display_fields_and_maps_agents_to_their_machine() {
+        let root=std::env::temp_dir().join(format!("fh-widget-detail-{}",chrono::Utc::now().timestamp_nanos_opt().unwrap()));
+        let runtime=Runtime::new(root.clone()).unwrap();
+        let profiles=root.join("profiles.json");
+        write_json_atomic(&profiles,&json!([{"name":"sample","host":"203.0.113.10","username":"tester","port":2222,"password":"fixture-credential","privateKey":"/fixture/private-key"}])).unwrap();
+        runtime.save(|config| {
+            config.shared_config_file=Some(profiles.to_string_lossy().into());
+            config.hosts.push(Host{id:"machine".into(),alias:"sample".into(),name:"Sample".into(),group:String::new(),country_code:String::new(),expires_at:None,read_only:false,bastion:None});
+            config.netdata.push(crate::monitoring::netdata::Instance{id:"agent".into(),name:"Sample".into(),url:"http://127.0.0.1:19999".into(),network_chart:String::new(),host_id:Some("machine".into())});
+            config.netdata.push(crate::monitoring::netdata::Instance{id:"orphan".into(),name:"Other".into(),url:"http://secret-user:secret-pass@203.0.113.20:19999".into(),network_chart:String::new(),host_id:None});
+            Ok(())
+        }).unwrap();
+        runtime.metrics.lock().unwrap().insert("machine".into(),json!({"at":chrono::Utc::now().timestamp_millis(),"status":"failed","error":"Connection closed by 203.0.113.10 port 2222","values":null}));
+        let detail=runtime.widget_detail("machine").unwrap();
+        assert_eq!(detail["address"],"203.0.113.10");assert_eq!(detail["port"],2222);
+        assert_eq!(detail["machineId"],"machine");assert_eq!(detail["row"]["statusLabel"],"SSH 已断开");
+        assert!(detail["row"]["error"].as_str().unwrap().contains("Connection closed"));
+        let encoded=detail.to_string();
+        for private in ["fixture-credential","/fixture/private-key","tester","password","privateKey"] {assert!(!encoded.contains(private));}
+        let linked=runtime.widget_detail("netdata-agent").unwrap();
+        assert_eq!(linked["machineId"],"machine");assert_eq!(linked["address"],"203.0.113.10");
+        let orphan=runtime.widget_detail("netdata-orphan").unwrap();
+        assert!(orphan["machineId"].is_null());assert_eq!(orphan["address"],"203.0.113.20");
+        assert!(!orphan.to_string().contains("secret-"));
+        assert!(runtime.widget_detail("missing").is_err());
+        write_json_atomic(&profiles,&json!({"invalid":"fixture-credential"})).unwrap();
+        let broken=runtime.widget_detail("machine").unwrap();
+        assert!(broken["address"].is_null());assert!(broken["connectionError"].is_string());
+        assert_eq!(broken["row"]["statusLabel"],"SSH 已断开");
+        drop(runtime);std::fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn widget_sources_keep_same_named_machine_and_agent_distinct(){
         let root=std::env::temp_dir().join(format!("fh-widget-sources-{}",chrono::Utc::now().timestamp_nanos_opt().unwrap()));
@@ -898,7 +970,7 @@ pub(crate) async fn machines_api(
             }
             Err("安装任务未能进入执行队列，请重新加载机器插件后重试".into())
         },
-        "bastionStart" | "bastionState" | "bastionSend" | "bastionStop" | "bastionTerminal" => {
+        "bastionStart" | "bastionReconnect" | "bastionState" | "bastionSend" | "bastionStop" | "bastionTerminal" => {
             let host = {
                 let config = rt.config.lock().unwrap();
                 authorize(&config, "ssh:terminal")?;
@@ -907,7 +979,7 @@ pub(crate) async fn machines_api(
             if let Some(path)=crate::ssh::shared::path(rt.path.parent().unwrap()) {
                 if matches!(action.as_str(),"bastionSend"|"bastionTerminal"){check_operation(&host,"terminal","")?;}
                 if action=="bastionTerminal"{crate::ssh::shared::terminal(path.clone(),&host.alias).await?;return crate::ssh::shared::request(path,json!({"action":"state","alias":host.alias})).await;}
-                let method=match action.as_str(){"bastionStart"=>"start","bastionStop"=>"stop","bastionSend"=>"send",_=>"state"};
+                let method=match action.as_str(){"bastionStart"=>"start","bastionReconnect"=>"recover","bastionStop"=>"stop","bastionSend"=>"send",_=>"state"};
                 return crate::ssh::shared::request(path,json!({"action":method,"alias":host.alias,"text":payload["text"],"key":payload["key"]})).await;
             }
             let profile = host.bastion.as_ref().ok_or("不是堡垒机连接")?;

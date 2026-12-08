@@ -62,6 +62,7 @@ function nextEnabledIndex(
   return -1;
 }
 
+/** 保留页面下拉皮肤，菜单空间不足时使用浏览器顶层避开滚动容器裁切。 */
 export function Select({
   options,
   value,
@@ -124,8 +125,7 @@ export function Select({
       const trigger = triggerRef.current;
       if (!trigger) return;
       const owner = trigger.ownerDocument;
-      // Saving can temporarily disable the trigger. Don't pull focus back from a
-      // different control the user reached while waiting for it to re-enable.
+      // 保存期间触发器可能暂时禁用，只在焦点仍停留于页面时回焦。
       if (owner.activeElement === owner.body) trigger.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
@@ -139,19 +139,22 @@ export function Select({
       const menu = menuRef.current;
       if (!shell || !menu) return;
 
+      const viewportBottom = window.innerHeight;
+      const viewportRight = document.documentElement.clientWidth || window.innerWidth;
       let top = 0;
-      let bottom = window.innerHeight;
+      let bottom = viewportBottom;
       let left = 0;
-      let right = document.documentElement.clientWidth;
+      let right = viewportRight;
       for (let parent = shell.parentElement; parent; parent = parent.parentElement) {
-        const { overflowX, overflowY } = getComputedStyle(parent);
+        const { overflowX, overflowY } = window.getComputedStyle(parent);
         const clipsY = /^(auto|scroll|hidden|clip|overlay)$/.test(overflowY);
         const clipsX = fitMenuToContent && /^(auto|scroll|hidden|clip|overlay)$/.test(overflowX);
         if (!clipsX && !clipsY) continue;
         const bounds = parent.getBoundingClientRect();
         if (clipsY) {
-          top = Math.max(top, bounds.top);
-          bottom = Math.min(bottom, bounds.bottom);
+          const innerTop = bounds.top + parent.clientTop;
+          top = Math.max(top, innerTop);
+          bottom = Math.min(bottom, innerTop + parent.clientHeight);
         }
         if (clipsX) {
           const innerLeft = bounds.left + parent.clientLeft;
@@ -161,20 +164,60 @@ export function Select({
       }
 
       const trigger = shell.getBoundingClientRect();
+      const anchorVisible = trigger.bottom > top && trigger.top < bottom;
+      const desiredHeight = Math.min(256, menu.scrollHeight);
+      const maxInlineSpace = Math.max(trigger.top - top, bottom - trigger.bottom) - 14;
+      const maxViewportSpace = Math.max(trigger.top, viewportBottom - trigger.bottom) - 14;
+      // 原生 popover 保留 DOM 层级和主题继承，同时可在模态弹窗内脱离裁切。
+      // 容器内能显示至少两行时保留原位，较长的菜单仍可自行滚动。
+      const needsSpace = anchorVisible && Math.min(desiredHeight, 96) > maxInlineSpace;
+      const lift = needsSpace && maxViewportSpace > maxInlineSpace
+        && typeof menu.showPopover === "function";
+      if (lift) {
+        if (!menu.hasAttribute("popover")) {
+          menu.setAttribute("popover", "manual");
+          menu.showPopover();
+        }
+        top = 0;
+        bottom = viewportBottom;
+        left = 0;
+        right = viewportRight;
+      } else {
+        menu.removeAttribute("popover");
+      }
+
+      const spaceAbove = Math.max(0, trigger.top - top - 14);
+      const spaceBelow = Math.max(0, bottom - trigger.bottom - 14);
+      const nextPlacement = spaceBelow < desiredHeight && spaceAbove > spaceBelow ? "above" : "below";
+      // 无法脱离裁切时，允许菜单覆盖触发器附近的空间，避免只剩几像素可滚动。
+      const overlap = needsSpace && !lift;
+      const inlineHeight = Math.max(0, bottom - top - 8);
+      const inlineTop = Math.max(top + 4, Math.min(trigger.bottom + 6, bottom - 4 - Math.min(desiredHeight, inlineHeight)));
+      const origin = trigger.left + shell.clientLeft;
+      Object.assign(menu.style, {
+        position: lift ? "fixed" : "",
+        margin: lift || overlap ? "0" : "",
+        top: lift ? (nextPlacement === "below" ? `${trigger.bottom + 6}px` : "auto")
+          : overlap ? `${inlineTop - trigger.top - shell.clientTop}px` : "",
+        bottom: lift || overlap ? (lift && nextPlacement === "above" ? `${viewportBottom - trigger.top + 6}px` : "auto") : "",
+        right: lift ? "auto" : "",
+        width: lift && !fitMenuToContent ? `${Math.min(shell.clientWidth, viewportRight - 8)}px` : "",
+        minWidth: lift && fitMenuToContent ? `${Math.min(shell.clientWidth, viewportRight - 8)}px` : "",
+      });
       if (fitMenuToContent) {
         left += 4;
         right -= 4;
         menu.style.setProperty("--fh-menu-available-width", `${Math.max(0, right - left)}px`);
-        const origin = trigger.left + shell.clientLeft;
-        const offset = Math.max(left - origin, Math.min(0, right - origin - menu.offsetWidth));
-        menu.style.left = `${offset}px`;
       }
-      const desiredHeight = Math.min(256, menu.scrollHeight);
-      const spaceAbove = Math.max(0, trigger.top - top - 14);
-      const spaceBelow = Math.max(0, bottom - trigger.bottom - 14);
-      const nextPlacement = spaceBelow < desiredHeight && spaceAbove > spaceBelow ? "above" : "below";
+      if (lift || fitMenuToContent) {
+        const menuLeft = Math.max(left, Math.min(origin, right - menu.offsetWidth));
+        menu.style.left = `${lift ? menuLeft : menuLeft - origin}px`;
+      } else {
+        menu.style.left = "";
+      }
       setPlacement(nextPlacement);
-      setMenuMaxHeight(Math.min(desiredHeight, nextPlacement === "above" ? spaceAbove : spaceBelow));
+      const availableHeight = overlap ? inlineHeight : nextPlacement === "above" ? spaceAbove : spaceBelow;
+      setMenuMaxHeight(Math.min(256, menu.scrollHeight, availableHeight));
     }
 
     measure();
@@ -242,12 +285,13 @@ export function Select({
   }
 
   function handleTriggerKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>): void {
+    const enabledSelection = selectedIndex >= 0 && !options[selectedIndex]?.disabled;
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      openMenu(selectedIndex >= 0 ? selectedIndex : firstEnabledIndex(options));
+      openMenu(enabledSelection ? selectedIndex : firstEnabledIndex(options));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      openMenu(selectedIndex >= 0 ? selectedIndex : lastEnabledIndex(options));
+      openMenu(enabledSelection ? selectedIndex : lastEnabledIndex(options));
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       openMenu();
@@ -331,7 +375,7 @@ export function Select({
           data-fit-content={fitMenuToContent || undefined}
           style={{ maxHeight: menuMaxHeight, overscrollBehavior: "contain" }}
           className={cx(
-            "fh-select__menu absolute z-50 overflow-y-auto rounded-[10px] border border-[var(--fh-border,#355442)] bg-[var(--fh-canvas,#0b1711)] p-1.5 text-sm text-[var(--fh-text,#dce9e0)] shadow-[0_18px_50px_rgba(0,0,0,0.42)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fh-canvas,#09130e)]",
+            "fh-select__menu absolute z-50 box-border overflow-y-auto rounded-[10px] border border-[var(--fh-border,#355442)] bg-[var(--fh-canvas,#0b1711)] p-1.5 text-sm text-[var(--fh-text,#dce9e0)] outline-none shadow-[var(--fh-popover-shadow,0_8px_24px_rgba(0,0,0,0.22))]",
             fitMenuToContent
               ? "w-max min-w-[min(100%,var(--fh-menu-available-width,100%))] max-w-[min(20rem,var(--fh-menu-available-width,calc(100vw_-_8px)))]"
               : "w-full",
@@ -349,8 +393,8 @@ export function Select({
               aria-disabled={option.disabled || undefined}
               data-highlighted={index === activeIndex && !option.disabled || undefined}
               className={cx(
-                "fh-select__option flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-[7px] px-3 py-2 outline-none",
-                index === activeIndex && !option.disabled && "bg-[var(--fh-surface,#1a3024)] text-[var(--fh-text,#ffffff)]",
+                "fh-select__option flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-[7px] px-3 py-2",
+                index === activeIndex && !option.disabled && "bg-[var(--fh-surface,#1a3024)] text-[var(--fh-text,#ffffff)] outline-1 -outline-offset-1 outline-[var(--fh-accent,#a9e8bc)] forced-colors:outline-[Highlight]",
                 option.value === value && "font-semibold text-[var(--fh-accent,#b9efc9)]",
                 option.disabled
                   ? "cursor-not-allowed text-[var(--fh-muted,#52685b)]"
@@ -364,12 +408,10 @@ export function Select({
             >
               <span className="fh-select__option-label truncate">{option.label}</span>
               {option.value === value ? (
-                <span aria-hidden="true" className="fh-select__indicator text-[var(--fh-accent,#a9e8bc)]">
-                  {fitMenuToContent ? (
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                      <path d="m3.5 8.5 3 3 6-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  ) : "●"}
+                <span aria-hidden="true" className="fh-select__indicator shrink-0 text-[var(--fh-accent,#a9e8bc)]">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path d="m3.5 8.5 3 3 6-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                 </span>
               ) : null}
             </li>

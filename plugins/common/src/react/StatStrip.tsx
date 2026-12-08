@@ -17,6 +17,7 @@ const columnClasses: Record<NonNullable<StatStripProps["columns"]>, string> = {
   6: "sm:grid-cols-3 lg:grid-cols-6",
 };
 
+/** 以响应式列布局排列统计指标。 */
 export function StatStrip({
   children,
   columns = 4,
@@ -28,7 +29,7 @@ export function StatStrip({
       {...props}
       role="list"
       className={cx(
-        "fh-stat-strip grid grid-cols-1 overflow-hidden rounded-[12px] border border-[var(--fh-border,#294336)] bg-[var(--fh-canvas,#0b1711)]",
+        "fh-stat-strip grid grid-cols-1 overflow-hidden rounded-[12px] border border-[var(--fh-border,#294336)] bg-[var(--fh-canvas,#0b1711)] tabular-nums",
         columnClasses[columns],
         className,
       )}
@@ -54,6 +55,7 @@ const toneClasses: Record<StatTone, string> = {
   danger: "text-[var(--fh-danger,#ff9fa8)]",
 };
 
+/** 指标值沿用页面字体，并对齐数字宽度。 */
 export function StatItem({
   label,
   value,
@@ -69,7 +71,7 @@ export function StatItem({
       {...props}
       role="listitem"
       className={cx(
-        "fh-stat-item min-w-0 border-b border-[var(--fh-border,#22392d)] px-4 py-3 last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0",
+        "fh-stat-item min-w-0 border-b border-[var(--fh-border,#22392d)] px-4 py-3 tabular-nums last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0",
         className,
       )}
     >
@@ -84,7 +86,7 @@ export function StatItem({
         ) : null}
       </div>
       <div className="mt-1 flex min-w-0 items-baseline gap-2">
-        <strong className={cx("truncate font-mono text-xl font-semibold tracking-[-0.03em]", toneClasses[tone])}>
+        <strong className={cx("truncate text-xl font-semibold", toneClasses[tone])}>
           {value}
         </strong>
         {trend ? <span className="shrink-0 text-xs text-[var(--fh-muted,#8fa698)]">{trend}</span> : null}

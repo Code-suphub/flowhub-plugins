@@ -1,5 +1,6 @@
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
+export { CopyButton, type CopyButtonProps } from "./CopyButton";
 export {
   Combobox,
   MultiCombobox,
@@ -16,6 +17,7 @@ export {
 export { Field, type FieldProps } from "./Field";
 export { HelpPopover, type HelpPopoverProps } from "./HelpPopover";
 export { Input, type InputProps } from "./Input";
+export { SearchInput, type SearchInputProps } from "./SearchInput";
 export { NumberInput, type NumberInputProps } from "./NumberInput";
 export { Pagination, type PaginationProps } from "./Pagination";
 export {
