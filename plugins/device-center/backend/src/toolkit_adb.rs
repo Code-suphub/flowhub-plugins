@@ -31,6 +31,15 @@ struct Profile {
     fallback: Option<Endpoint>,
 }
 
+impl Profile {
+    fn registered_identity(&self) -> Option<&str> {
+        self.identity.as_deref().filter(|identity| {
+            !identity.is_empty() && identity.len() <= 128
+                && !identity.chars().any(|c| c.is_whitespace() || c.is_control())
+        })
+    }
+}
+
 impl Catalog {
     pub fn load() -> Self {
         let path = std::env::var_os("FLOWHUB_TOOLKIT_ADB_CONFIG").map(PathBuf::from)
@@ -87,13 +96,19 @@ impl Catalog {
                 None
             }
         });
-        let first = matches.next()?;
-        matches.next().is_none().then_some(first)
+        let mut selected = matches.next()?;
+        for next in matches {
+            // Different aliases may name the same device and share an endpoint.
+            let identity = selected.1.registered_identity()?;
+            if next.1.registered_identity() != Some(identity) { return None; }
+            if selected.2 == "fallback" && next.2 == "primary" { selected = next; }
+        }
+        Some(selected)
     }
 
     fn by_identity(&self, identity: &str) -> Option<&str> {
         self.0.iter().find_map(|(name, profile)| {
-            (profile.identity.as_deref() == Some(identity)).then_some(name.as_str())
+            (profile.registered_identity() == Some(identity)).then_some(name.as_str())
         })
     }
 }
@@ -176,26 +191,21 @@ fn easytier_listeners(output: &str) -> BTreeSet<String> {
 }
 
 pub(crate) fn group(devices: Vec<Device>, catalog: &Catalog, network: &NetworkSources) -> Vec<Device> {
-    let verified: BTreeSet<String> = devices.iter().filter_map(|device| {
-        let identity = device.adb.as_ref()?.hardware_identity.as_deref()?;
-        catalog.by_identity(identity)?;
-        Some(identity.to_owned())
-    }).collect();
     let mut buckets: Vec<Vec<Device>> = Vec::new();
     let mut positions = BTreeMap::new();
     for mut device in devices {
         let info = device.adb.as_mut().expect("ADB row");
         let declared = catalog.endpoint(&info.serial).filter(|(_, profile, _)| {
-            info.hardware_identity.as_ref().zip(profile.identity.as_ref())
+            info.hardware_identity.as_deref().zip(profile.registered_identity())
                 .is_none_or(|(actual, expected)| actual == expected)
         });
-        let identity = info.hardware_identity.as_ref().filter(|identity| verified.contains(*identity))
-            .or_else(|| {
-                if info.hardware_identity.is_some() { return None; }
-                // A recorded route can join its device only when another live
-                // route has confirmed that registered identity in this scan.
-                declared.and_then(|(_, profile, _)| profile.identity.as_ref()).filter(|identity| verified.contains(*identity))
-            });
+        // Use a unique registration for display when the live identity is temporarily unavailable.
+        // Leave hardware_identity and identity_verified tied to this scan's readback.
+        let observed = info.hardware_identity.as_deref();
+        let identity = match observed {
+            Some(actual) => catalog.by_identity(actual).map(|_| actual),
+            None => declared.and_then(|(_, profile, _)| profile.registered_identity()),
+        };
         info.shared_alias = declared.map(|(name, _, _)| name)
             .or_else(|| identity.and_then(|identity| catalog.by_identity(identity))).map(str::to_owned);
         info.connections = vec![Connection {
@@ -205,7 +215,7 @@ pub(crate) fn group(devices: Vec<Device>, catalog: &Catalog, network: &NetworkSo
             source: network.source(&info.serial),
             role: declared.map(|(_, _, role)| role.into()),
             identity_verified: identity.filter(|_| info.state == "device")
-                .map(|identity| info.hardware_identity.as_ref() == Some(identity)),
+                .map(|identity| observed == Some(identity)),
         }];
         if let Some(identity) = identity {
             let id = stable_id("adb", "toolkit", identity);
@@ -295,6 +305,49 @@ mod tests {
             && c.role.as_deref() == Some("primary") && c.identity_verified == Some(false)));
         assert!(info.connections.iter().any(|c| c.source.as_deref() == Some("tailscale") && c.state == "offline"));
         assert!(rows[1].adb.as_ref().unwrap().connections[0].source.is_none());
+    }
+
+    #[test]
+    fn registered_phone_keeps_one_id_across_shared_routes_and_missing_readback() {
+        let catalog = Catalog(serde_json::from_value(json!({
+            "phone-main":{"serial":"127.0.0.1:17352","identity":"DEVICE-A"},
+            "phone-remote":{"serial":"127.0.0.1:17354","identity":"DEVICE-A",
+                "fallback":{"serial":"127.0.0.1:17352"}}
+        })).unwrap());
+        let devices = crate::adb::parse(concat!("List of devices attached\n",
+            "127.0.0.1:17352 device model:Phone\n", "127.0.0.1:17354 offline\n")).unwrap();
+        let sources = NetworkSources::default();
+        let rows = group(devices.clone(), &catalog, &sources);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, stable_id("adb", "toolkit", "DEVICE-A"));
+        let info = rows[0].adb.as_ref().unwrap();
+        assert_eq!(info.shared_alias.as_deref(), Some("phone-main"));
+        assert_eq!(info.connections.len(), 2);
+        assert_eq!(info.connections[0].role.as_deref(), Some("primary"));
+        assert_eq!(info.connections[0].identity_verified, Some(false));
+        assert!(info.hardware_identity.is_none());
+
+        let mut verified = devices;
+        verified[0].adb.as_mut().unwrap().hardware_identity = Some("DEVICE-A".into());
+        let after = group(verified, &catalog, &sources);
+        assert_eq!(after.len(), 1);
+        assert_eq!(after[0].id, rows[0].id);
+        assert_eq!(after[0].adb.as_ref().unwrap().connections[0].identity_verified, Some(true));
+    }
+
+    #[test]
+    fn shared_endpoint_with_conflicting_registered_identities_stays_unassigned() {
+        let catalog = Catalog(serde_json::from_value(json!({
+            "phone":{"serial":"127.0.0.1:17352","identity":"DEVICE-A"},
+            "other":{"serial":"127.0.0.1:17354","identity":"DEVICE-B",
+                "fallback":{"serial":"127.0.0.1:17352"}}
+        })).unwrap());
+        let devices = crate::adb::parse(concat!("List of devices attached\n",
+            "127.0.0.1:17352 device\n", "127.0.0.1:17354 offline\n")).unwrap();
+        let rows = group(devices, &catalog, &NetworkSources::default());
+        assert_eq!(rows.len(), 2);
+        let unassigned = rows.iter().find(|row| row.id == stable_id("adb", "", "127.0.0.1:17352")).unwrap();
+        assert!(unassigned.adb.as_ref().unwrap().shared_alias.is_none());
     }
 
     #[test]
