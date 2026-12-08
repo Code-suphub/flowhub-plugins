@@ -6,6 +6,7 @@ mod smc_power;
 mod device_icons;
 mod device_catalog;
 mod battery_history;
+mod event_history;
 mod usb_hid;
 mod adb;
 mod adb_performance;
@@ -21,7 +22,7 @@ mod keyboard_mode;
 mod usb_topology;
 mod keyboard_presets;
 use std::{
-    collections::{BTreeMap, BTreeSet, VecDeque},
+    collections::{BTreeMap, BTreeSet},
     io::{BufRead, Read, Write},
     process::{Command, Stdio},
     sync::{Arc, Mutex},
@@ -130,7 +131,7 @@ struct State {
     scan: Scan,
     at: u64,
     error: Option<String>,
-    events: VecDeque<Event>,
+    events: event_history::Store,
     power_sample: Option<Value>,
     power_checked_at: u64,
 }
@@ -451,7 +452,7 @@ fn profile() -> Result<Scan, String> {
 impl State {
     fn new() -> Self {
         Self { keyboard_presets: keyboard_presets::Store::default(), performance_history:performance_history::Store::default(), battery_history:battery_history::Store::default(), catalog:device_catalog::Store::default(), widget_order:widget_order::Store::default(), adb_preferences:adb_preferences::Store::default(), adb:adb::Report::default(), adb_query:Arc::new(Mutex::new(())), scan: Scan { devices: vec![], power: power(&Value::Null) },
-            at: 0, error: None, events: VecDeque::new(), power_sample: None, power_checked_at: 0 }
+            at: 0, error: None, events: event_history::Store::default(), power_sample: None, power_checked_at: 0 }
     }
     fn apply(&mut self, result: Result<Scan, String>) {
         match result {
@@ -462,12 +463,11 @@ impl State {
                     let before: BTreeMap<&str, &Device> = self.scan.devices.iter().map(|d| (d.id.as_str(), d)).collect();
                     let after: BTreeMap<&str, &Device> = new.devices.iter().map(|d| (d.id.as_str(), d)).collect();
                     for d in &new.devices {
-                        if !before.contains_key(d.id.as_str()) { self.events.push_front(Event::device(time, d, "connected")); }
+                        if !before.contains_key(d.id.as_str()) { self.events.record(Event::device(time, d, "connected")); }
                     }
                     for d in &self.scan.devices {
-                        if !after.contains_key(d.id.as_str()) { self.events.push_front(Event::device(time, d, "disconnected")); }
+                        if !after.contains_key(d.id.as_str()) { self.events.record(Event::device(time, d, "disconnected")); }
                     }
-                    self.events.truncate(60);
                 }
                 self.battery_history.observe(&new.devices, false, time);
                 self.scan = new;
@@ -475,6 +475,7 @@ impl State {
                 self.error = None;
             }
         }
+        self.events.sync();
     }
     fn apply_adb(&mut self, result: Result<Vec<Device>, adb::Error>) {
         // Use the last successful observation. Changes to grouping, aliases and
@@ -494,17 +495,17 @@ impl State {
                         (Some("device"), "offline") => "disconnected",
                         _ => "state",
                     };
-                    self.events.push_front(Event::adb(time, device, info, route, state, action));
+                    self.events.record(Event::adb(time, device, info, route, state, action));
                 }
                 for (serial, (device, info, route)) in before {
                     if route.state == "device" && !after.contains_key(serial) {
-                        self.events.push_front(Event::adb(time, device, info, route, "offline", "disconnected"));
+                        self.events.record(Event::adb(time, device, info, route, "offline", "disconnected"));
                     }
                 }
-                self.events.truncate(60);
             }
         }
         self.adb.apply(result);
+        self.events.sync();
     }
     fn stale(&self) -> bool { self.at == 0 || now().saturating_sub(self.at) > 120_000 || self.error.is_some() }
     fn full(&self) -> Value {
@@ -523,7 +524,7 @@ impl State {
                 keyboard_mode_candidate: keyboard_mode::location(device).is_some() }
         }).collect();
         json!({"at":self.at, "stale":self.stale(), "devices":devices,"catalog":catalog,"adb":self.adb.value(),"widgetOrder":self.widget_order.value(),"adbPreferences":self.adb_preferences.value(),
-            "power":power, "events":self.events, "error":self.error,
+            "power":power, "events":self.events.entries(), "eventHistoryError":self.events.error, "error":self.error,
             "intervalSeconds":45,"powerIntervalSeconds":5})
     }
     fn status(&self) -> Value {
@@ -824,6 +825,7 @@ fn main() {
     initial.keyboard_presets = keyboard_presets::Store::open(root.clone());
     initial.adb_preferences = adb_preferences::Store::open(root.clone());
     initial.battery_history = battery_history::Store::open(root.clone(), now());
+    initial.events = event_history::Store::open(root.clone());
     initial.performance_history = performance_history::Store::open(root.clone(), now());
     initial.catalog.root = root.clone();
     let state = Arc::new(Mutex::new(initial));
@@ -1175,18 +1177,18 @@ mod tests {
         );
         let baseline = scan("192.0.2.1:5555 device\nPUBLIC-USB device usb:1-1");
         state.apply_adb(Ok(baseline.clone()));
-        assert!(state.events.is_empty());
+        assert!(state.events.entries().is_empty());
 
         let mut renamed = baseline;
         renamed[0].id = "adb-group".into();
         renamed[0].adb.as_mut().unwrap().shared_alias = Some("Test Phone".into());
         state.apply_adb(Ok(renamed.clone()));
         state.apply_adb(Err(adb::Error::Query("ADB timeout".into())));
-        assert!(state.events.is_empty());
+        assert!(state.events.entries().is_empty());
 
         renamed[0].adb.as_mut().unwrap().connections[0].state = "offline".into();
         state.apply_adb(Ok(renamed.clone()));
-        assert_eq!(state.events.len(), 1);
+        assert_eq!(state.events.entries().len(), 1);
         let event = &state.full()["events"][0];
         assert_eq!(event["deviceId"], "adb-group");
         assert_eq!(event["name"], "Test Phone");
@@ -1196,14 +1198,57 @@ mod tests {
         assert!(!event.to_string().contains("192.0.2.1"));
 
         state.apply_adb(Ok(renamed));
-        assert_eq!(state.events.len(), 1);
+        assert_eq!(state.events.entries().len(), 1);
         state.apply_adb(Ok(scan("")));
-        assert_eq!(state.events.len(), 2);
+        assert_eq!(state.events.entries().len(), 2);
         let event = &state.full()["events"][0];
         assert_eq!(event["name"], "Android 设备");
         assert_eq!(event["route"], "usb");
         assert!(!event.to_string().contains("PUBLIC-USB"));
         state.apply_adb(Ok(scan("PUBLIC-USB device usb:1-1")));
-        assert_eq!(state.events[0].action, "connected");
+        assert_eq!(state.events.entries()[0].action, "connected");
+    }
+
+    #[test]
+    fn connection_history_survives_restart_and_keeps_the_latest_sixty_events() {
+        let root = std::env::temp_dir().join(format!("flowhub-events-{}-{}", std::process::id(), now()));
+        let mut state = State::new();
+        state.events = event_history::Store::open(Some(root.clone()));
+        let disconnected = Scan { devices: vec![], power: Value::Null };
+        let connected = Scan {
+            devices: (1..=62).map(|index| device(
+                "usb", format!("Fixture {index}"), String::new(), index.to_string(), None, None, None,
+            )).collect(),
+            power: Value::Null,
+        };
+        state.apply(Ok(disconnected));
+        assert!(state.events.entries().is_empty());
+        state.apply(Ok(connected.clone()));
+        let saved = state.full()["events"].clone();
+        assert_eq!(saved.as_array().unwrap().len(), 60);
+        assert_eq!(saved[0]["name"], "Fixture 62");
+        assert_eq!(saved[59]["name"], "Fixture 3");
+        drop(state);
+
+        let mut restarted = State::new();
+        restarted.events = event_history::Store::open(Some(root.clone()));
+        assert_eq!(restarted.full()["events"], saved);
+        restarted.apply(Ok(connected));
+        assert_eq!(restarted.full()["events"], saved);
+
+        let target = root.join("connection-events.json");
+        let backup = root.join("events-backup.json");
+        std::fs::rename(&target, &backup).unwrap();
+        std::fs::create_dir(&target).unwrap();
+        let fresh = Scan { devices: vec![], power: Value::Null };
+        restarted.apply(Ok(fresh.clone()));
+        assert!(restarted.full()["eventHistoryError"].is_string());
+        assert_eq!(restarted.full()["events"][0]["action"], "disconnected");
+        std::fs::remove_dir(&target).unwrap();
+        std::fs::rename(&backup, &target).unwrap();
+        restarted.apply(Ok(fresh));
+        assert!(restarted.full()["eventHistoryError"].is_null());
+        assert_eq!(event_history::Store::open(Some(root.clone())).entries()[0].action, "disconnected");
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

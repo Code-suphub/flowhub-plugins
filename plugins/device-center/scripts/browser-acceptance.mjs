@@ -504,13 +504,14 @@ try{
  await check('document.querySelectorAll(".dc-event").length===1 && document.querySelector(".dc-event").textContent.includes("Tailscale · 已断开")','related events opens the event log filtered to the ADB device');
  await click('.dc-events-heading .dc-button');
  await check('document.querySelectorAll(".dc-event").length===5','clearing the device filter restores all events');
+ await check('document.querySelector(".dc-event time").textContent.length>8 && document.querySelector(".dc-footer").textContent.includes("本机保留最近 60 条")','saved events show the calendar date and local retention');
  await size(360,320);await navigate('/qa?surface=card&scenario=adb-toolkit');await click('[data-widget-category=adb]');
  await check('document.querySelectorAll("[data-device]").length===1 && document.querySelector("[data-device=adb-usb]").textContent.includes("EasyTier / Tailscale / USB")','desktop widget uses one shared phone row with the available routes');
  await wait('document.querySelector("[data-device=adb-usb] img")?.naturalWidth>0');
  await check('document.querySelector("[data-device=adb-usb] img").getAttribute("src")==="assets/phone.svg"','desktop widget and detail use the same bundled phone artwork');
  await size(800);await navigate('/qa?widget=1&scenario=adb&device=adb-auth');await wait('document.querySelector("dialog").open');await check('document.querySelector("dialog").textContent.includes("未授权") && document.querySelector("dialog").textContent.includes("PUBLIC-AUTH")','widget detail preserves ADB authorization state');
  await check('!document.querySelector(\'[aria-label="设备性能"]\')','unauthorized ADB detail does not start performance sampling');
- await check('document.querySelector(".dc-recent-events p").textContent.includes("本次运行暂无连接变化")','device detail explains when no event has been observed');
+ await check('document.querySelector(".dc-recent-events p").textContent.includes("暂无连接变化")','device detail explains when no event has been observed');
  await navigate('/qa?widget=1&scenario=adb-dual&device=adb-usb');await wait('document.querySelector("dialog").open');await detailTab('performance');
  await wait('document.querySelector(".fh-history-chart svg > path")?.getAttribute("d").includes("L")');
  const firstDevicePath=await evaluate('document.querySelector(".fh-history-chart svg > path").getAttribute("d")');

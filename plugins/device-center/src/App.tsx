@@ -8,7 +8,7 @@ import {PhoneBridge,type PhoneBridgeContent} from './PhoneBridge';
 import {BatteryHistory} from './BatteryHistory';
 import {KeyboardMode} from './KeyboardMode';
 import {KeyboardConnections,UsbPath,UsbTree} from './UsbConnections';
-import {adbConnectionLabel,adbConnectionSummary,adbState,adbStale,adbTransport,categories,contextSelection,deviceAlias,deviceBattery,deviceName,displaySpec,displayType,emptyArtwork,eventLabel,finite,initial,isStale,listed,source,time,watts,type AdbPreferences,type Artwork,type Category,type Device,type DeviceCatalog,type Snapshot} from './model';
+import {adbConnectionLabel,adbConnectionSummary,adbState,adbStale,adbTransport,categories,contextSelection,deviceAlias,deviceBattery,deviceName,displaySpec,displayType,emptyArtwork,eventLabel,eventTime,finite,initial,isStale,listed,source,time,watts,type AdbPreferences,type Artwork,type Category,type Device,type DeviceCatalog,type Snapshot} from './model';
 
 type Page='devices'|'power'|'events';
 type Filter='all'|Category;
@@ -182,14 +182,15 @@ export function App({api}:{api:Api}) {
    <Tabs.Panel value="power" className="dc-power-panel" tabIndex={-1}><PowerView snapshot={snapshot} stale={stale}/></Tabs.Panel>
    <Tabs.Panel value="events" className="dc-events" tabIndex={-1}>
     <div className="dc-events-heading">
-     <span>{eventFilter?.name||'本次运行的连接变化'}</span>
+     <span>{eventFilter?.name||'连接变化'}</span>
      {eventFilter?<Button className="dc-button" onClick={()=>setEventFilter(null)}>全部事件</Button>:null}
-     <HelpPopover label="事件记录说明">只记录本次运行期间观察到的变化，最多保留 60 条。首次扫描建立基线，重启后清空。蓝牙、USB 和显示器每 45 秒扫描，ADB 约每 10 秒检查，可能漏过两次扫描之间的短暂变化。</HelpPopover>
+     <HelpPopover label="事件记录说明">最近 60 条连接事件保存在本机，重启后仍可查看。每次启动的首次扫描建立基线。蓝牙、USB 和显示器每 45 秒扫描，ADB 约每 10 秒检查，可能漏过两次扫描之间的短暂变化。</HelpPopover>
     </div>
-    {events.length?events.map((event,index)=><div className="dc-event" key={event.at+'-'+index}><Icon name={event.category}/><div><strong>{eventFilter?.name||event.name}</strong><small>{eventLabel(event)}</small></div><time>{time(event.at)}</time></div>):<EmptyState className="dc-empty" title="暂无连接事件" description="后续扫描观察到变化时会在这里记录。"/>}
+    {snapshot.eventHistoryError?<p className="dc-warning" role="alert">{snapshot.eventHistoryError}</p>:null}
+    {events.length?events.map((event,index)=><div className="dc-event" key={event.at+'-'+index}><Icon name={event.category}/><div><strong>{eventFilter?.name||event.name}</strong><small>{eventLabel(event)}</small></div><time>{eventTime(event.at)}</time></div>):<EmptyState className="dc-empty" title="暂无连接事件" description="后续扫描观察到变化时会在这里记录。"/>}
    </Tabs.Panel>
   </div>
-  <footer className="dc-footer"><span>{busy?'正在采集…':filter==='adb'&&page==='devices'?adbStale(snapshot.adb)?'上次更新 ':'更新于 ':stale?'上次更新 ':'更新于 '}{busy?'':time(page==='power'?snapshot.power.sampledAt:filter==='adb'?snapshot.adb?.at:snapshot.at)}</span><span>{page==='power'?'功率每 '+interval+' 秒 · 设备每 45 秒':page==='events'?'仅在本次运行保留':filter==='adb'?'ADB 每 10 秒 · 点击查看详情':'点击设备查看详情'}</span></footer>
+  <footer className="dc-footer"><span>{busy?'正在采集…':filter==='adb'&&page==='devices'?adbStale(snapshot.adb)?'上次更新 ':'更新于 ':stale?'上次更新 ':'更新于 '}{busy?'':time(page==='power'?snapshot.power.sampledAt:filter==='adb'?snapshot.adb?.at:snapshot.at)}</span><span>{page==='power'?'功率每 '+interval+' 秒 · 设备每 45 秒':page==='events'?'本机保留最近 60 条':filter==='adb'?'ADB 每 10 秒 · 点击查看详情':'点击设备查看详情'}</span></footer>
   <DialogShell open={open&&Boolean(detail)} onOpenChange={value=>{setOpen(value);if(!value&&!current)requestAnimationFrame(()=>inputRef.current?.focus());}} title={detail?.adb?detailName:"设备详情"} className={detail?.adb?"dc-dialog dc-dialog--phone":"dc-dialog"} contentClassName="dc-dialog-content" footer={<><span className="dc-copy-status" role="status">{copyState}</span>{detail?.category==='display'?<Button className="dc-button dc-display-settings" disabled={api.preview||settingsBusy} title={api.preview?'只读预览不打开系统设置':'打开 macOS 显示器设置'} onClick={()=>void openDisplaySettings()}><Icon name="external"/>{settingsBusy?'正在打开…':'显示设置'}</Button>:null}<Button className="dc-button" onClick={()=>void copy()}><Icon name="copy"/>{detail?.adb?'复制 '+adbIdentifierLabel(detail.adb):'复制摘要'}</Button><Button variant="ghost" className="dc-button" onClick={()=>{setOpen(false);setPage('events');setEventFilter({name:detailName,ids:detailIds});}}>相关事件</Button></>}>
    {detail?.adb?open&&<AdbDeviceDetail key={selected?.id??detail.id} api={api} id={detail.id} adb={detail.adb}
      artwork={<DeviceArt device={detail} artwork={artwork} catalog={snapshot.catalog}/>}
@@ -222,7 +223,7 @@ export function App({api}:{api:Api}) {
     <dl className="dc-detail-facts">{fields.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <section className="dc-recent-events" aria-label="最近连接事件">
      <h4>最近连接事件</h4>
-     {recentEvents.length?<ul>{recentEvents.map((event,index)=><li key={event.at+'-'+index}><span>{eventLabel(event)}</span><time>{time(event.at)}</time></li>)}</ul>:<p>本次运行暂无连接变化</p>}
+     {recentEvents.length?<ul>{recentEvents.map((event,index)=><li key={event.at+'-'+index}><span>{eventLabel(event)}</span><time>{eventTime(event.at)}</time></li>)}</ul>:<p>暂无连接变化</p>}
     </section>
     {open&&detail.category==='bluetooth'?<BatteryHistory key={'battery-history:'+detail.id} api={api} id={detail.id}/>:null}
     {detail.category==='display'?<><p className="dc-detail-note">点击“显示设置”，在 macOS 中选择屏幕并调整分辨率、刷新率、镜像／扩展和排列。</p>{settingsError?<p role="alert" className="dc-warning">{settingsError}</p>:null}</>:null}{level===null&&detail.category==='bluetooth'?<p className="dc-detail-note">macOS 未提供当前电量。</p>:null}<p className="dc-detail-note">{stale||removed?'上次采集于 ':'采集于 '}{time(snapshot.at)} · 数据来自 macOS</p></>:null}

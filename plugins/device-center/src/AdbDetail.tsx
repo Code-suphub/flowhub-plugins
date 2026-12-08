@@ -5,7 +5,7 @@ import {AdbAliasRow} from './AdbPreferenceEditor';
 import {AdbMirror} from './AdbMirror';
 import {AdbPerformance} from './AdbPerformance';
 import {BatteryHistoryContent} from './BatteryHistory';
-import {adbConnectionLabel, adbState, adbTransport, eventLabel, time, type AdbConnection, type AdbInfo, type DeviceEvent} from './model';
+import {adbConnectionLabel, adbState, adbTransport, eventLabel, eventTime, time, type AdbConnection, type AdbInfo, type DeviceEvent} from './model';
 
 export function DeviceDetailDisclosure({
   label, summary, children,
@@ -119,8 +119,8 @@ export function AdbDeviceDetail({
         <section className="dc-recent-events" aria-label="最近连接事件">
           <h4>最近连接事件</h4>
           {recentEvents.length?<ul>{recentEvents.map((event,index)=><li key={event.at+'-'+index}>
-            <span>{eventLabel(event)}</span><time>{time(event.at)}</time>
-          </li>)}</ul>:<p>本次运行暂无连接变化</p>}
+            <span>{eventLabel(event)}</span><time>{eventTime(event.at)}</time>
+          </li>)}</ul>:<p>暂无连接变化</p>}
         </section>
       </Tabs.Panel>
       <Tabs.Panel value="performance" className="dc-phone-tabpanel dc-telemetry">
