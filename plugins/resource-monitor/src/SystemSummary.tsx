@@ -1,7 +1,7 @@
 import {useEffect,useId,useLayoutEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
 import {Button} from '@flowhub/plugin-common/react';
 import {summaryLayouts} from './card-preferences';
-import {bytes,cpu} from './model';
+import {bytes,cpu,startupDiskDisplay} from './model';
 import type {SummaryLayout,SystemInfo} from './types';
 
 /** 为无 Ant Design 依赖的小组件提供统一的轻量点击说明浮层。 */
@@ -70,6 +70,7 @@ export function SummaryLayoutPicker({value,disabled=false,onChange}:{value:Summa
             <div><strong>自适应规则</strong> 宽度达到 400px 时分栏，较窄时显示两行；也可手动固定分栏或两行。</div>
             <div><strong>内存与 Swap</strong> 物理内存为已用／总容量，Swap 单独显示；足迹含压缩与换出，不可相加作整机内存。</div>
             <div><strong>CPU 口径</strong> 整机 CPU 上限 100%；列表 CPU 仍按单核 100% 计。</div>
+            <div><strong>启动盘</strong> 已用按总容量减去当前可用空间计算，包含 APFS 容器中其他共享卷的占用。</div>
           </div>
         </CardInfoPopover>
       </div>
@@ -85,14 +86,19 @@ export function SystemSummary({system,layout}:{system?:SystemInfo;layout:Summary
   const totalText=valid(total)&&total>0?(total/gib).toFixed(total%gib===0?0:1):'—';
   const cpuText=valid(system?.cpuUsage)?cpu(system.cpuUsage):'—';
   const swapText=bytes(system?.swapUsed);
+  const disk=startupDiskDisplay(system?.startupDisk);
   return <section className="widget-system-summary" data-layout={layout} aria-label="整机资源摘要">
-    <dl className="widget-summary-columns grid-cols-3 gap-2">
+    <dl className="widget-summary-columns grid-cols-4 gap-2">
       <div className="min-w-0"><dt>整机 CPU</dt><dd>{cpuText}</dd><small>整机上限 100%</small></div>
       <div className="min-w-0"><dt>物理内存</dt><dd><span>{usedText}</span><span className="widget-summary-capacity"> / {totalText} GiB</span></dd><small>已用 / 总容量</small></div>
       <div className="min-w-0"><dt>Swap 已用</dt><dd>{swapText}</dd></div>
+      <div className="min-w-0"><dt>启动盘</dt><dd title={disk?`可用 ${disk.available}`:undefined}>{disk?<>{disk.used}<span className="widget-summary-capacity"> / {disk.total} {disk.unit}</span></>:'—'}</dd><small>已用 / 总容量</small></div>
     </dl>
     <div className="widget-summary-compact grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2">
-      <strong>整机 CPU {cpuText}</strong>
+      <div className="flex min-w-0 flex-col gap-1">
+        <strong>整机 CPU {cpuText}</strong>
+        <span className="widget-summary-disk" title={disk?`启动盘已用 / 总容量，当前可用 ${disk.available}`:undefined}>磁盘 {disk?`${disk.used} / ${disk.total} ${disk.unit}`:'—'}</span>
+      </div>
       <div className="widget-summary-memory flex flex-col items-end gap-1 whitespace-nowrap"><span>物理已用 {valid(used)?bytes(used):'—'}</span><span>Swap 已用 {swapText}</span></div>
     </div>
   </section>;

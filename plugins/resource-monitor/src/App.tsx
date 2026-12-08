@@ -5,7 +5,7 @@ import {StyleProvider} from '@ant-design/cssinjs';
 import {createCommonAntdTheme} from '@local/common-components/react/antd';
 import {Button,DropdownMenu,Select} from '@flowhub/plugin-common/react';
 import type {DropdownMenuItem} from '@flowhub/plugin-common/react';
-import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailControls,detailFrom,filterProcesses,filterRanking,instanceStopReason,matchesProcess,newerSnapshot,rankingFrom,processKey,processName,sortProcesses,updateDetail} from './model';
+import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailControls,detailFrom,filterProcesses,filterRanking,instanceStopReason,matchesProcess,newerSnapshot,rankingFrom,processKey,processName,sortProcesses,startupDiskDisplay,updateDetail} from './model';
 import {AppMark,applicationIdentity,useApplications} from './applications';
 import {readGroupDetail} from './api';
 import {ScriptDrawer} from './ScriptDrawer';
@@ -859,6 +859,7 @@ export function App({api,context}:{api:Api;context:Context}) {
   const hostSystem=data?.system;
   const pressure=hostSystem?.pressure;
   const hostCpu=hostSystem?.cpuUsage;
+  const startupDisk=startupDiskDisplay(hostSystem?.startupDisk);
   const pausedServiceCount=background.data?.services.filter(service=>service.paused).length??0;
   const scriptRunningCount=data?.scriptRunningCount??0;
   const managementCount=pausedServiceCount+scriptRunningCount;
@@ -905,6 +906,7 @@ export function App({api,context}:{api:Api;context:Context}) {
       <div><span className="muted">物理内存（已用 / 总容量）</span><strong>{bytes(hostSystem?.usedMemory)} / {bytes(hostSystem?.totalMemory)}</strong></div>
       <div><span className="muted">内存压力</span><strong className={pressure==='critical'?'danger':pressure==='warning'?'warning':''}>{pressureLabel}</strong></div>
       <div><span className="muted">已用交换空间</span><strong>{bytes(hostSystem?.swapUsed)}</strong></div>
+      <div><span className="muted">启动盘（已用 / 总容量）</span><strong title={startupDisk?`可用 ${startupDisk.available}`:undefined}>{startupDisk?`${startupDisk.used} / ${startupDisk.total} ${startupDisk.unit}`:'—'}</strong></div>
     </div>
     {privilegedFailure?<div className="privileged-notice">
       <div className="min-w-0 flex-1">

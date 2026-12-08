@@ -1,4 +1,4 @@
-import type {ApplicationState,CodexContextQuery,Config,ContextEntry,Group,GroupDetail,GroupSummary,Identity,PageContexts,Process,RankingOrder,RankingSnapshot,RankingSort,ScriptActivity,Snapshot,StatusSnapshot,Sort,SortOrder} from './types';
+import type {ApplicationState,CodexContextQuery,Config,ContextEntry,Group,GroupDetail,GroupSummary,Identity,PageContexts,Process,RankingOrder,RankingSnapshot,RankingSort,ScriptActivity,Snapshot,StatusSnapshot,Sort,SortOrder,SystemInfo} from './types';
 import {cardRowLimit} from './card-preferences';
 
 export function instanceStopReason(group:Group,instance:NonNullable<Group['instances']>[number]) {
@@ -77,6 +77,14 @@ export const bytes = (value:number|null|undefined) => {
   if (value == null || !Number.isFinite(value)) return '—';
   return value >= 1073741824 ? `${(value/1073741824).toFixed(2)} GiB` : `${(value/1048576).toFixed(0)} MiB`;
 };
+export function startupDiskDisplay(disk:SystemInfo['startupDisk']) {
+  if(!disk)return undefined;
+  const {totalBytes,availableBytes}=disk;
+  if(!Number.isSafeInteger(totalBytes)||!Number.isSafeInteger(availableBytes)||totalBytes<=0||availableBytes<0||availableBytes>totalBytes)return undefined;
+  const unit=totalBytes>=1e12?'TB':'GB';
+  const formatted=(value:number)=>unit==='TB'?(value/1e12).toFixed(2):(value/1e9).toFixed(1);
+  return {used:formatted(totalBytes-availableBytes),total:formatted(totalBytes),available:`${(availableBytes/1e9).toFixed(1)} GB`,unit};
+}
 export function accountingDisplay(group:Pick<Partial<Group>,'appPath'|'origin'|'systemAccounting'>) {
   const reference='系统资源组账本可包含独立任务和已退出任务的记账余额；仅作应用级参考，不代表可释放内存。';
   if(!group.appPath||group.origin)return {available:false,text:'不适用',hint:'独立进程或任务按活跃进程统计，不借用来源应用的系统归属记账。'};
@@ -193,5 +201,5 @@ export function sampleSnapshot():Snapshot {
     ['system:windowserver','WindowServer','系统进程',[{...make(460,'WindowServer','/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer',670000000),protected:true,protection:'系统进程',uid:88}]],
   ];
   const groups=definitions.map(([id,name,source,processes])=>({id,name,source,processes:processes.map(p=>({...p,groupId:id})),memory:processes.reduce((s,p)=>s+(p.memory??0),0),footprint:processes.reduce((s,p)=>s+(p.footprint??0),0),footprintIncomplete:false,appPath:appPath(processes),cpu:processes.reduce((s,p)=>s+(p.cpu??0),0),system:id.startsWith('system:'),canTerminate:processes.every(p=>!p.protected),incomplete:false}));
-  return {at:Date.now(),groups,system:{totalMemory:34359738368,usedMemory:15247133900,cpuUsage:12.8,swapUsed:810000000,pressure:'normal'},memoryMetric:'footprint',interval:5};
+  return {at:Date.now(),groups,system:{totalMemory:34359738368,usedMemory:15247133900,cpuUsage:12.8,swapUsed:810000000,pressure:'normal',startupDisk:{totalBytes:500e9,availableBytes:137.4e9}},memoryMetric:'footprint',interval:5};
 }

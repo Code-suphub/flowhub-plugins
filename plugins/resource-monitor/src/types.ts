@@ -26,7 +26,7 @@ export interface Group {
 export interface SourceOrigin {name:string;appPath:string|null;evidence:string}
 export interface Presentation {name:string|null;sources:SourceOrigin[];services?:Array<{name:string;label:string;evidence:string}>}
 export interface Instance {id:string;root:Identity;count:number;memory:number|null;footprint:number|null;cpu:number|null;incomplete:boolean;footprintIncomplete:boolean;canTerminate:boolean;presentation?:Presentation|null}
-export interface SystemInfo {totalMemory?:number|null;usedMemory?:number|null;cpuUsage?:number|null;swapUsed?:number|null;pressure?:string|null}
+export interface SystemInfo {totalMemory?:number|null;usedMemory?:number|null;cpuUsage?:number|null;swapUsed?:number|null;pressure?:string|null;startupDisk?:{totalBytes:number;availableBytes:number}|null}
 export interface SnapshotState {at:number;revision?:number;sampling?:boolean;stale?:boolean;scriptRunningCount?:number;system:SystemInfo;error?:string|null;memoryMetric:'footprint';interval:number}
 export interface ScriptNode extends Identity {name:string;appPath:string|null}
 export interface ScriptRecord {id:string;process:ScriptNode;chain:ScriptNode[];responsible:ScriptNode|null;source:SourceOrigin|null;chainNote:string;firstSeen:number;lastSeen:number;running:boolean}

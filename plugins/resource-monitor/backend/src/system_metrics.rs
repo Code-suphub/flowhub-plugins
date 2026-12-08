@@ -1,6 +1,6 @@
 //! Whole-machine counters, sampled with the existing background snapshot.
 use serde_json::{json, Value};
-use std::mem::{size_of, zeroed};
+use std::{ffi::CStr, mem::{size_of, zeroed, MaybeUninit}};
 
 extern "C" {
     fn mach_port_deallocate(task: libc::mach_port_t, name: libc::mach_port_t) -> libc::kern_return_t;
@@ -23,6 +23,25 @@ fn cpu_percent(previous: [u32; 4], current: [u32; 4]) -> Option<f64> {
     let delta = std::array::from_fn::<_, 4, _>(|i| u64::from(current[i].wrapping_sub(previous[i])));
     let total: u64 = delta.iter().sum();
     (total > 0).then(|| (total - delta[libc::CPU_STATE_IDLE as usize]) as f64 / total as f64 * 100.)
+}
+
+fn disk_capacity(block_size: u64, blocks: u64, available_blocks: u64) -> Option<(u64, u64)> {
+    let total = block_size.checked_mul(blocks)?;
+    if total == 0 || available_blocks > blocks { return None; }
+    Some((total, block_size.checked_mul(available_blocks)?))
+}
+
+fn volume_capacity(path: &CStr) -> Option<(u64, u64)> {
+    let mut stats = MaybeUninit::<libc::statfs>::uninit();
+    if unsafe { libc::statfs(path.as_ptr(), stats.as_mut_ptr()) } != 0 { return None; }
+    let stats = unsafe { stats.assume_init() };
+    disk_capacity(u64::from(stats.f_bsize), stats.f_blocks, stats.f_bavail)
+}
+
+fn startup_disk() -> Option<Value> {
+    // On a split startup volume group, availability should reflect the writable Data volume.
+    let (total, available) = volume_capacity(c"/System/Volumes/Data").or_else(|| volume_capacity(c"/"))?;
+    Some(json!({"totalBytes":total,"availableBytes":available}))
 }
 
 impl Sampler {
@@ -49,6 +68,7 @@ impl Sampler {
         unsafe { mach_port_deallocate(libc::mach_task_self(), host); }
         result["usedMemory"] = json!(used);
         result["cpuUsage"] = json!(usage);
+        result["startupDisk"] = json!(startup_disk());
         result
     }
 }
@@ -80,6 +100,14 @@ mod tests {
         assert_eq!(cpu_percent([u32::MAX - 9, 0, u32::MAX - 9, 0], [10, 0, 10, 0]), Some(50.));
     }
     #[test]
+    fn disk_capacity_checks_blocks_and_preserves_zero_available() {
+        assert_eq!(disk_capacity(4096, 1000, 250), Some((4_096_000, 1_024_000)));
+        assert_eq!(disk_capacity(4096, 1000, 0), Some((4_096_000, 0)));
+        assert_eq!(disk_capacity(4096, 0, 0), None);
+        assert_eq!(disk_capacity(4096, 1000, 1001), None);
+        assert_eq!(disk_capacity(4096, u64::MAX, 0), None);
+    }
+    #[test]
     fn native_sample_has_memory_and_cpu_after_two_samples() {
         let mut sampler = Sampler::default();
         let first = sampler.sample();
@@ -87,6 +115,9 @@ mod tests {
         let total = first["totalMemory"].as_u64().unwrap();
         let used = first["usedMemory"].as_u64().unwrap();
         assert!(used > 0 && used <= total);
+        let disk = &first["startupDisk"];
+        assert!(disk["totalBytes"].as_u64().unwrap() > 0);
+        assert!(disk["availableBytes"].as_u64().unwrap() <= disk["totalBytes"].as_u64().unwrap());
         std::thread::sleep(std::time::Duration::from_millis(100));
         assert!((0. ..=100.).contains(&sampler.sample()["cpuUsage"].as_f64().unwrap()));
     }
