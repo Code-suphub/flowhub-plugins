@@ -5,6 +5,19 @@ use std::time::Duration;
 use super::zgocloud_session::{Session, Renewal, EXPIRED};
 
 const GIB: f64 = 1_073_741_824.0;
+const PANEL_ORIGIN: &str = "https://server.zgocloud.cc";
+
+pub(crate) async fn open_panel() -> Result<Value, String> {
+    let output = tokio::process::Command::new("/usr/bin/open")
+        .arg(format!("{PANEL_ORIGIN}/login"))
+        .output()
+        .await
+        .map_err(|_| "无法打开 ZgoCloud 控制面板")?;
+    if !output.status.success() {
+        return Err("无法打开 ZgoCloud 控制面板，请在浏览器中访问 server.zgocloud.cc".into());
+    }
+    Ok(json!({"opened":true}))
+}
 
 fn positive(v: &Value, key: &str) -> Result<f64, String> {
     v[key]
@@ -58,7 +71,7 @@ async fn query_token(config: &Value) -> Result<Value, String> {
     let token = config["apiToken"].as_str().ok_or("缺少 API Token")?;
     let server_id = validate_server_id(config["serverId"].as_str().unwrap_or(""))?;
 
-    let url = format!("https://server.zgocloud.cc/api/v1/servers/{server_id}/traffic");
+    let url = format!("{PANEL_ORIGIN}/api/v1/servers/{server_id}/traffic");
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
         .redirect(reqwest::redirect::Policy::none())
@@ -117,7 +130,7 @@ pub(super) async fn query_session(config: &Value) -> (Result<Value, String>, Opt
         Ok(id) => id,
         Err(error) => return (Err(error), None),
     };
-    let base = format!("https://server.zgocloud.cc/server/{server_id}/resource/");
+    let base = format!("{PANEL_ORIGIN}/server/{server_id}/resource/");
     query_session_at(config, &base).await
 }
 

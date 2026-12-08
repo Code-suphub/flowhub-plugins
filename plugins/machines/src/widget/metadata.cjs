@@ -38,6 +38,9 @@ function traffic(value, now = Date.now(), monitorStatus) {
         : '本期估算已用：本周期监控用量，不代表账单或套餐余额'}${hasLimit ? '；斜杠后为配置额度，不代表可用余额' : ''}` };
   }
   if (!value || value.error || stale || !Number.isFinite(value.remaining) || !Number.isFinite(value.total) || value.total <= 0) {
+    if (typeof value?.error === 'string' && /^zgocloud 认证已过期/i.test(value.error)) {
+      return { kind: 'empty', label: '流量需认证', hint: '打开 ZgoCloud 控制面板', zgoCloudAuth: true };
+    }
     return { kind: 'empty', label: typeof value?.error === 'string' && /认证已过期/.test(value.error) ? '流量需认证' : value?.mode === 'usage' || ssh ? '流量 —' : '剩余流量 —', hint: !value ? '请先配置并查询云流量' : value.error ? '查询失败 / 暂无有效套餐' : stale ? '流量数据已过期' : '暂无数据' };
   }
   const shared = value.scope === 'account' || value.scope?.startsWith('region:');

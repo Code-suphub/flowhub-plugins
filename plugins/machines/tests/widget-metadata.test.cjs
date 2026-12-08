@@ -49,6 +49,9 @@ test('ZgoCloud screenshot value is collected SSH traffic, not a provider balance
  const value=traffic({source:'localSsh',mode:'usage',partial:true,used:540123828605,total:536870912000,at},now,'healthy');
  assert.equal(value.label,'已采集 503.03/500 GiB');
  assert.match(value.title,/SSH 网卡采集/);
- assert.equal(traffic({error:'zgoCloud 认证已过期，请重新从浏览器复制 Cookie 和 XSRF Token'},now).label,'流量需认证');
+ const zgoAuth = traffic({error:'zgoCloud 认证已过期，请重新从浏览器复制 Cookie 和 XSRF Token'},now);
+ assert.equal(zgoAuth.label,'流量需认证');
+ assert.equal(zgoAuth.zgoCloudAuth,true);
+ assert.equal(traffic({error:'其他服务商认证已过期'},now).zgoCloudAuth,undefined);
  assert.equal(traffic({mode:'usage',used:84000000,divisor:1e9,partial:true,at},now).label,'已采集 84 MB');
 });

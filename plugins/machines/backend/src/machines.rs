@@ -811,6 +811,7 @@ pub(crate) async fn machines_api(
             let path=crate::ssh::shared::path(rt.path.parent().unwrap()).ok_or("请先选择共享 SSH 配置文件")?;
             crate::ssh::shared::request(path,json!({"action":"list"})).await
         }
+        "openZgoCloudPanel" => crate::traffic::zgocloud::open_panel().await,
         "trafficRead" | "trafficSave" | "trafficQuery" | "trafficRestoreCloud" | "tencentRead" | "tencentSave" | "tencentQuery" => {
             let provider=payload["provider"].as_str().unwrap_or("tencent");
             let key={
