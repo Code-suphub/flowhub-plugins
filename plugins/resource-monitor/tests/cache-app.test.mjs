@@ -73,7 +73,7 @@ test('ranking groups system actions in a dropdown and keeps desktop settings sep
  view.calls[0].resolve({...model.rankingFrom(snapshot(),'',false),scriptRunningCount:3});await view.settle();
  const menu=()=>managementMenu(view);
  assert.equal(menu().className,'compact-button monitor-management-menu');
- assert.ok(view.nodes('Button').some(node=>node.props.className?.includes('monitor-desktop-action')&&node.props.children==='桌面与菜单栏'));
+ assert.ok(view.nodes('Button').some(node=>node.props.className?.includes('monitor-desktop-action')&&node.props.children==='本机概览'));
  assert.deepEqual(menu().items.map(item=>item.label),['后台服务','自启动','访达扩展','脚本来源 (3)']);
  menu().items[0].onSelect();view.render();
  view.calls.findLast(call=>call.method==='services_snapshot').resolve({supported:true,services:[{paused:true}]});
@@ -617,17 +617,12 @@ test('an unresolved installation exposes status verification and an explicit rev
  view.calls.filter(call=>call.method==='privileged_enable').at(-1).reject(Error('fixture cancelled'));await pending;await view.settle();
 });
 
-test('ranking summary shows disk capacity and safe fallbacks when fields are unavailable',async t=>{
+test('ranking retains its help and routes the system summary to the local overview',async t=>{
  const view=fixture(t);
- const values=()=>view.nodes('div').find(node=>node.props.className==='system-strip').props.children
-   .map(item=>item.props.children[1].props.children).map(value=>Array.isArray(value)?value.join(''):value);
- assert.deepEqual(values(),['—','— / —','—','—','—']);
- const full={...snapshot(),system:{cpuUsage:0,usedMemory:0,totalMemory:32*1024**3,pressure:'warning',swapUsed:0,startupDisk:{totalBytes:500e9,availableBytes:137.4e9}}};
- view.calls.find(call=>call.method==='ranking_snapshot').resolve(model.rankingFrom(full,'',false));await view.settle();
- assert.deepEqual(values(),['0.0%','0 MiB / 32.00 GiB','偏高','0 MiB','362.6 / 500.0 GB']);
- view.nodes('Button').find(node=>node.props.children==='刷新').props.onClick();view.render();
- view.calls.at(-1).resolve(model.rankingFrom({...snapshot(3),system:{cpuUsage:null,usedMemory:4*1024**3,pressure:null}},'',false));await view.settle();
- assert.deepEqual(values(),['—','4.00 GiB / —','—','—','—']);
+ assert.ok(!view.nodes('div').some(node=>node.props.className==='system-strip'));
+ view.nodes('Button').find(node=>node.props.children==='本机概览').props.onClick();
+ assert.equal(view.calls.at(-1).method,'flowhub_status');
+ view.calls.at(-1).resolve(null);
  const nodeText=node=>typeof node==='string'||typeof node==='number'?String(node):Array.isArray(node)?node.map(nodeText).join(''):node?.props?.children?nodeText(node.props.children):'';
  const rankingHelpText=nodeText(view.nodes('InfoPopover').find(node=>node.props.label==='统计口径与监控范围'));
  assert.equal(rankingHelpText.includes('* 表示部分可读')&&rankingHelpText.includes('单核 100%'),true);

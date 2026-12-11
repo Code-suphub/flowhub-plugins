@@ -480,7 +480,7 @@
     reopened.send({type:'flowhub:widget-init',context:{config:host.config,snapshot,canSaveConfig:true}});
     await wait(()=>rows(reopened).length===5&&doc(reopened).querySelector('.widget-sort[aria-label="按RSS排序"]'),'reopened card did not read saved range and metrics');
     assert(doc(reopened).querySelector('[aria-label="整机资源摘要"]').dataset.layout==='columns','summary layout did not survive remount');
-    assert(doc(reopened).querySelector('footer').textContent.includes('按活跃足迹 ↓'),'reopened card did not read shared sort');
+    await wait(()=>doc(reopened).querySelector('footer')?.textContent.includes('按活跃足迹 ↓'),'reopened card did not read shared sort');
     settingsButton.click();
     await wait(settings,'could not reopen to restore the full range');
     settingButton('自动').click();
@@ -579,8 +579,11 @@
     await wait(()=>rankingHelp.getAttribute('aria-expanded')==='true'&&doc(main).getElementById(rankingHelp.getAttribute('aria-controls'))?.textContent.includes('* 表示部分可读'),'ranking sampling help did not open on click');
     rankingHelp.click();
     await wait(()=>rankingHelp.getAttribute('aria-expanded')==='false','ranking sampling help did not close on second click');
-    const hostMetrics=[...doc(main).querySelectorAll('.system-strip strong')].map(metric=>metric.textContent);
-    assert(hostMetrics.join('|')==='—|— / —|—|—|—','ranking metrics must remain safe with missing host data');
+    assert(!doc(main).querySelector('.system-strip'),'ranking still contains the moved system summary');
+    const localOverview=doc(main).querySelector('.monitor-desktop-action');
+    assert(localOverview.textContent==='本机概览','local overview entry missing');
+    localOverview.click();
+    await wait(()=>main.messages.some(message=>message.method==='flowhub_status'),'local overview request did not reach the host');
     const systemSwitch=doc(main).querySelector('[role=switch]');
     const showsSystem=(surface,selector)=>[...doc(surface).querySelectorAll(selector)].some(row=>row.textContent.includes('WindowServer'));
     reopened.send({type:'flowhub:widget-init',context:{config:{display:'all'},snapshot:current}});
@@ -1668,6 +1671,8 @@
     workers.click();
     const pageOutput=()=>conversationPane.querySelector('nav[aria-label="对话分页"] output');
     await wait(()=>pageOutput()?.textContent.trim()==='1 / 2','worker scope did not load two pages');
+    // Scope changes reset pagination in a passive effect after the first render.
+    await new Promise(done=>browser.requestAnimationFrame(()=>browser.requestAnimationFrame(done)));
     pageOutput().parentElement.querySelector('button[aria-label="下一页"]').click();
     await wait(()=>pageOutput()?.textContent.trim()==='2 / 2','worker pagination did not advance');
     draft.focus();
