@@ -240,7 +240,7 @@ test('main polls only summaries; opening and closing detail scopes process reads
  const view=fixture(t),full=await seed(view);
  assert.deepEqual(view.calls.map(call=>call.method),['ranking_snapshot']);
  view.open(view.table().props.dataSource[0]);const first=view.calls.at(-1);assert.equal(first.method,'group_detail');assert.deepEqual(first.params.trackedPids,[]);
- const closeButton=()=>view.nodes('Button').find(node=>node.props['aria-label']==='关闭');
+ const closeButton=()=>view.nodes('Button').find(node=>node.props['aria-label']==='关闭详情');
  assert.ok(closeButton(),'detail must remain closable while loading');
  assert.equal(view.detail().props.closable,false);
  assert.equal(view.detail().props.keyboard,true);
@@ -300,7 +300,7 @@ test('detail bulk action switches from all operable instances to explicit checkb
  const services=view.calls.find(call=>call.method==='services_snapshot');
  services.resolve({at:Date.now(),supported:true,services:[{id:'unrelated',appPath:'/Applications/Other.app'}]});await view.settle();
  assert.equal(view.nodes('Button').filter(node=>Array.isArray(node.props.children)&&node.props.children.includes('后台服务 (')).length,0);
- view.nodes('Button').find(node=>node.props.children==='终止全部').props.onClick();view.render();
+ view.nodes('DropdownMenu').find(node=>node.props.ariaLabel==='更多应用操作').props.items.find(item=>item.id==='stop').onSelect();view.render();
  let request=view.calls.at(-1);assert.equal(request.method,'terminate_preview');assert.deepEqual(request.params.instanceIds,['instance-0','instance-1']);
  request.reject(Error('fixture cancelled'));await view.settle();
  instances().props.rowSelection.onChange(['instance-1']);view.render();
@@ -322,6 +322,82 @@ test('detail bulk action switches from all operable instances to explicit checkb
  view.nodes('Button',detailTabs().tabBarExtraContent).find(node=>node.props.children==='清除').props.onClick();view.render();
  assert.equal(selectionStop(),undefined);
  assert.deepEqual(instances().props.rowSelection.selectedRowKeys,[]);
+});
+
+async function prepareAppLifecycle(view,kind){
+ const full=await seed(view),group=full.groups.find(item=>item.id==='app:arc');
+ const root={...group.processes[0],instanceId:'original'};
+ group.processes=[root];group.instances=[{id:'original',root,count:1,memory:root.memory,footprint:root.footprint,cpu:root.cpu,canTerminate:true}];
+ view.open(view.table().props.dataSource.find(row=>row.id===group.id));
+ view.calls.findLast(call=>call.method==='group_detail').resolve(model.detailFrom(full,group.id));await view.settle();
+ view.calls.findLast(call=>call.method==='application_state').resolve({canQuit:true,quitInstances:['original']});await view.settle();
+ const menu=view.nodes('DropdownMenu').find(node=>node.props.ariaLabel==='更多应用操作').props.items;
+ if(kind==='restart')view.nodes('Button').find(node=>node.props.children==='重启应用').props.onClick();
+ else menu.find(item=>item.id===kind).onSelect();
+ view.render();
+ const method=kind==='stop'?'terminate':kind;
+ const preview=view.calls.findLast(call=>call.method===method+'_preview');
+ assert.ok(preview);
+ preview.resolve({token:'lifecycle',expiresIn:30,targets:[root],appPath:group.appPath,name:group.name,root,instanceId:'original'});
+ await view.settle();
+ const okText={quit:'确认退出此实例',restart:'确认重启此实例',stop:'确认结束'}[kind];
+ view.nodes('Modal').find(node=>node.props.open&&node.props.okText===okText).props.onOk();view.render();
+ const confirm=view.calls.findLast(call=>call.method===method+'_confirm');
+ assert.deepEqual(confirm.params,{token:'lifecycle',confirmed:true,...(kind==='stop'?{force:false}:{})});
+ return {full,group,root,confirm};
+}
+
+test('normal quit keeps detail while the main process remains and closes even if helpers linger',async t=>{
+ const view=fixture(t);let closed=0;view.api.closeDetail=()=>closed++;
+ const {full,group,root,confirm}=await prepareAppLifecycle(view,'quit');
+ const current={...full,at:Date.now()+100,revision:9};
+ confirm.resolve({requested:true,results:[{pid:root.pid,requested:true}],snapshot:current});await view.settle();
+ assert.equal(view.detail().props.open,true);assert.equal(closed,0);
+ await view.advance(5000);
+ const helper={...root,pid:root.pid+1,executable:'/fixture/Helper',instanceId:'helper'};
+ const background={...group,processes:[helper],instances:[{...group.instances[0],id:'helper',root:helper}]};
+ const sample={...current,at:current.at+5000,revision:10,groups:full.groups.map(item=>item.id===group.id?background:item)};
+ view.calls.findLast(call=>call.method==='group_detail').resolve(model.detailFrom(sample,group.id));await view.settle();
+ assert.equal(view.detail().props.open,false);assert.equal(closed,1);
+});
+
+test('ending an instance keeps detail until exit is confirmed',async t=>{
+ const view=fixture(t);let closed=0;view.api.closeDetail=()=>closed++;
+ const {full,group,root,confirm}=await prepareAppLifecycle(view,'stop');
+ const current={...full,at:Date.now()+100,revision:9};
+ confirm.resolve({results:[{pid:root.pid,sent:true,exited:false}],snapshot:current});await view.settle();
+ assert.equal(view.detail().props.open,true);assert.equal(closed,0);
+ await view.advance(5000);
+ const sample={...current,at:current.at+5000,revision:10,groups:full.groups.filter(item=>item.id!==group.id)};
+ view.calls.findLast(call=>call.method==='group_detail').resolve(model.detailFrom(sample,group.id));await view.settle();
+ assert.equal(view.detail().props.open,false);assert.equal(closed,1);
+});
+
+test('a failed termination leaves detail open',async t=>{
+ const view=fixture(t);let closed=0;view.api.closeDetail=()=>closed++;
+ const {full,group,root,confirm}=await prepareAppLifecycle(view,'stop');
+ const sample={...full,at:Date.now()+100,revision:9,groups:full.groups.filter(item=>item.id!==group.id)};
+ confirm.resolve({results:[{pid:root.pid,sent:false,exited:false,error:'结束失败'}],snapshot:sample});await view.settle();
+ assert.equal(view.detail().props.open,true);assert.equal(closed,0);
+});
+
+test('restart waits for the verified instance identity and switches detail to its process list',async t=>{
+ const view=fixture(t);const {full,group,root,confirm}=await prepareAppLifecycle(view,'restart');
+ const nextRoot={...root,pid:root.pid+2000,started:root.started+10_000,instanceId:'restarted'};
+ const sample={...full,at:Date.now()+100,revision:10};
+ const replace=(sample,processes,instances)=>({...sample,groups:full.groups.map(item=>item.id===group.id?{...group,processes,instances}:item)});
+ const wrong={...nextRoot,started:nextRoot.started-1};
+ confirm.resolve({requested:true,reopened:true,restartTarget:nextRoot,results:[{pid:root.pid,requested:true}],
+  snapshot:replace(sample,[wrong],[{...group.instances[0],root:wrong,id:'reused-pid'}])});await view.settle();
+ assert.ok(view.nodes('div').some(node=>node.props.className==='detail-restart-wait'));
+ await view.advance(5000);
+ const newSample=replace({...sample,at:sample.at+5000,revision:11},[nextRoot],[{...group.instances[0],id:'restarted',root:nextRoot}]);
+ view.calls.findLast(call=>call.method==='group_detail').resolve(model.detailFrom(newSample,group.id));await view.settle();
+ assert.equal(view.detail().props.open,true);
+ assert.equal(view.nodes('div').some(node=>node.props.className==='detail-restart-wait'),false);
+ assert.equal(detailTabs(view).activeKey,'processes');
+ const processes=view.nodes('Table').find(node=>node.props.className==='detail-list-table').props.dataSource;
+ assert.deepEqual(processes.map(process=>process.pid),[nextRoot.pid]);
 });
 
 test('instance drawer switches rows, follows samples and terminates only the reviewed instance',async t=>{

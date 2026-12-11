@@ -740,7 +740,7 @@
     }
     await wait(()=>doc(main).getElementById('process-detail-tabs-tab-pages'),'Codex context tab missing');
     const managementModal=()=>doc(main).querySelector('.process-detail-modal');
-    const closeDetailButton=()=>managementModal().querySelector('.detail-header button[aria-label="关闭"]');
+    const closeDetailButton=()=>managementModal().querySelector('.detail-header button[aria-label="关闭详情"]');
     const detailDismissed=()=>!managementModal()?.getBoundingClientRect().width||managementModal().classList.contains('ant-zoom-leave');
     const detailTab=key=>doc(main).getElementById('process-detail-tabs-tab-'+key);
     const trendToggle=()=>managementModal().querySelector('.trend-toggle');

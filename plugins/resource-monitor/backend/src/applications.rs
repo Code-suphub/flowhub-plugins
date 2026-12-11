@@ -396,7 +396,7 @@ fn bundle_processes(path: &Path) -> Vec<Identity> {
     })
 }
 
-fn reopen(path: &Path, targets: &[Identity], previous: &[Identity]) -> Result<(), String> {
+fn reopen(path: &Path, targets: &[Identity], previous: &[Identity]) -> Result<Identity, String> {
     let deadline = Instant::now() + Duration::from_secs(8);
     while !targets.iter().all(native::exited) {
         if Instant::now() >= deadline {
@@ -404,14 +404,26 @@ fn reopen(path: &Path, targets: &[Identity], previous: &[Identity]) -> Result<()
         }
         NSRunLoop::currentRunLoop().runUntilDate(&NSDate::dateWithTimeIntervalSinceNow(0.05));
     }
-    let remaining = bundle_processes(path);
-    if remaining.iter().any(|identity| !previous.iter().chain(targets).any(|old|
-        old.pid == identity.pid && old.started == identity.started && old.uid == identity.uid)) {
-        return Ok(());
+    let new_launches = |running: Vec<Identity>| running.into_iter().filter(|identity|
+        !previous.iter().chain(targets).any(|old|
+            old.pid == identity.pid && old.started == identity.started && old.uid == identity.uid))
+        .collect::<Vec<_>>();
+    let running = bundle_processes(path);
+    let needs_launch = new_launches(running.clone()).is_empty();
+    if needs_launch {
+        let bundle = path.to_str().ok_or("原应用已退出，无法读取应用包路径")?;
+        crate::surfaces::open_application(bundle, !running.is_empty())
+            .map_err(|message| format!("原应用已退出，重新打开失败：{message}"))?;
     }
-    let path = path.to_str().ok_or("原应用已退出，无法读取应用包路径")?;
-    crate::surfaces::open_application(path, !remaining.is_empty())
-        .map_err(|message| format!("原应用已退出，重新打开失败：{message}"))
+    let deadline = Instant::now() + Duration::from_secs(6);
+    loop {
+        match new_launches(bundle_processes(path)).as_slice() {
+            [identity] => return Ok(identity.clone()),
+            [_, _, ..] => return Err("检测到多个新实例，请选择要查看的实例。".into()),
+            _ if Instant::now() >= deadline => return Err("已请求重新打开应用，暂未识别到新实例。".into()),
+            _ => NSRunLoop::currentRunLoop().runUntilDate(&NSDate::dateWithTimeIntervalSinceNow(0.05)),
+        }
+    }
 }
 
 fn scoped_group(group: &Group, instance: &str) -> Result<Group, String> {
@@ -543,9 +555,16 @@ impl Quitter {
         let requested = results.iter().all(|result| result["requested"] == true);
         let mut response = json!({"requested":requested,"results":results});
         if let Some((path, previous)) = restart_scope.filter(|_| requested) {
-            let outcome = reopen(&path, &plan.identities, &previous);
-            response["reopened"] = json!(outcome.is_ok());
-            response["restartError"] = json!(outcome.err());
+            match reopen(&path, &plan.identities, &previous) {
+                Ok(identity) => {
+                    response["reopened"] = json!(true);
+                    response["restartTarget"] = json!(identity);
+                }
+                Err(error) => {
+                    response["reopened"] = json!(false);
+                    response["restartError"] = json!(error);
+                }
+            }
         }
         Ok(response)
     }

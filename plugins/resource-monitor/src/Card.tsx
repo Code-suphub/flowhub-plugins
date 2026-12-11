@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
-import {Button,Checkbox,DialogShell} from '@flowhub/plugin-common/react';
+import {Button,Checkbox,DialogShell,DisclosureChevron} from '@flowhub/plugin-common/react';
 import {RequestDetails} from './RequestDetails';
 import {SummaryLayoutPicker,SystemSummary} from './SystemSummary';
 import {systemHistoryViews} from './history-model';
@@ -82,7 +82,7 @@ export function Card({api,context}:{api:Api;context:Context}) {
         event.currentTarget.focus({preventScroll:true});
         setSettingsOpen(true);
       }}>
-        显示设置<span className="widget-settings-chevron" aria-hidden="true"/>
+        显示设置<DisclosureChevron/>
       </Button>
     </div>
     {api.preview?<p className="muted text-xs mb-1">模拟数据</p>:null}

@@ -1,6 +1,6 @@
 import {useCallback,useDeferredValue,useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,ConfigProvider,Descriptions,Drawer,Modal,Switch,Table,Tabs,Tag,theme} from 'antd';
-import type {TableColumnsType,TableProps} from 'antd';
+import type {TableColumnsType,TableProps,TabsProps} from 'antd';
 import {StyleProvider} from '@ant-design/cssinjs';
 import {createCommonAntdTheme} from '@local/common-components/react/antd';
 import {Button,DropdownMenu,Select} from '@flowhub/plugin-common/react';
@@ -23,7 +23,16 @@ import {confirmationLayout} from './confirmationLayout';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
 import type {ContextRow,ProcessFilter,ProcessSort} from './model';
-import type {Api,ApplicationState,CodexContextQuery,Context,ContextEntry,Group,GroupDetail,GroupSummary,Instance,PageContexts,Plan,Process,QuitPlan,RankingSnapshot,RankingSort,Snapshot,SortOrder,TerminateResult,ViewPreferences} from './types';
+import type {Api,ApplicationState,CodexContextQuery,Context,ContextEntry,Group,GroupDetail,GroupSummary,Identity,Instance,PageContexts,Plan,Process,QuitPlan,QuitResult,RankingSnapshot,RankingSort,Snapshot,SortOrder,TerminateResult,ViewPreferences} from './types';
+
+type DetailTransition={
+  generation:number;notBefore:number;targets:Identity[];
+}&(
+  | {kind:'restart';restartTarget:Identity}
+  | {kind:'quit';mainExecutables:Set<string>}
+  | {kind:'stop';members:Set<string>}
+);
+const sameInstanceRoot=(left:Identity,right:Identity)=>left.pid===right.pid&&left.started===right.started&&left.uid===right.uid;
 
 /** 将宿主语义色同步到 Ant Design 组件。 */
 export function Theme({children}:{children:React.ReactNode}) {
@@ -83,6 +92,9 @@ export function App({api,context}:{api:Api;context:Context}) {
   const [detail,setDetail]=useState<Group>();const [detailId,setDetailId]=useState<string>();const [processQuery,setProcessQuery]=useState('');
   const [contextProcesses,setContextProcesses]=useState<Process[]>([]);
   const detailRef=useRef<Group|undefined>(undefined);const detailSelection=useRef<{id:string;generation:number;sample?:Pick<GroupDetail,'at'|'revision'>;request:number;initialSearch:string}>({id:'',generation:0,request:0,initialSearch:''});
+  const pendingTransition=useRef<DetailTransition|undefined>(undefined);
+  const transitionTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  const [followingRestart,setFollowingRestart]=useState(false);
   const contextsRef=useRef<PageContexts|undefined>(undefined);
   const [tab,setTab]=useState('processes');
   const [processFilter,setProcessFilter]=useState<ProcessFilter>('all');
@@ -167,7 +179,24 @@ export function App({api,context}:{api:Api;context:Context}) {
   const canRetryPrivilege=!!privilegedFailure&&!!privilegedStatus&&!privilegedStatus.checking&&!privilegedStatus.stale&&!privilegedStatus.warning&&(privilegedFailure.action==='enable'?!!privilegedEnableLabel:helperInstalled);
   const actionNotice=notice===privilegedStatus?.message?'':notice;
   const applications=useApplications(api,data?.groups??[]);
+  function clearTransition(){
+    clearTimeout(transitionTimer.current);transitionTimer.current=undefined;
+    pendingTransition.current=undefined;setFollowingRestart(false);
+  }
+  function watchTransition(watched:DetailTransition){
+    clearTransition();
+    pendingTransition.current=watched;
+    setFollowingRestart(watched.kind==='restart');
+    transitionTimer.current=setTimeout(()=>{
+      if(!alive.current||pendingTransition.current!==watched)return;
+      clearTransition();
+      if(watched.kind==='restart')setNotice('新实例已启动，监控暂未采集到对应进程。可刷新详情。');
+      else if(watched.kind==='quit')setNotice('暂未确认退出，请检查应用是否仍在等待保存。');
+      else setNotice('暂未确认实例已结束，可刷新详情查看进程状态。');
+    },watched.kind==='restart'?18_000:90_000);
+  }
   function openDetail(group:Group|GroupSummary,search=''){
+    clearTransition();
     detailSelection.current={id:group.id,generation:detailSelection.current.generation+1,request:0,initialSearch:search};
     const full='processes' in group?{...group,processes:[...group.processes]}:undefined;
     detailRef.current=full;setDetail(full);setDetailId(group.id);setContextProcesses([]);
@@ -181,20 +210,58 @@ export function App({api,context}:{api:Api;context:Context}) {
     contextRequest.current=undefined;
     setLinksBusy(false);
   }
-  function closeDetail(){resetRowDetail();detailSelection.current={id:'',generation:detailSelection.current.generation+1,request:0,initialSearch:''};detailRef.current=undefined;resetContextRequest();setDetailId(undefined);setDetail(undefined);setContextProcesses([]);setContextDetail(undefined);}
+  function closeDetail(){
+    clearTransition();
+    resetRowDetail();detailSelection.current={id:'',generation:detailSelection.current.generation+1,request:0,initialSearch:''};
+    detailRef.current=undefined;resetContextRequest();setDetailId(undefined);setDetail(undefined);setContextProcesses([]);setContextDetail(undefined);
+    api.closeDetail?.();
+  }
+  function followTransition(next:GroupDetail,generation:number){
+    const watched=pendingTransition.current;
+    if(!watched||watched.generation!==generation)return;
+    if(next.at>=watched.notBefore&&!next.error&&!next.stale){
+      if(watched.kind==='restart'){
+        const target=watched.restartTarget;
+        const opened=next.group?.instances?.find(instance=>sameInstanceRoot(instance.root,target));
+        if(opened){
+          clearTransition();detailRef.current=undefined;resetRowDetail();resetContextRequest();setContextDetail(undefined);setContexts(undefined);
+          setApplicationState(undefined);setCheckedInstances([]);setLockedProcessKeys(undefined);setProcessQuery('');setProcessFilter('all');
+          setSelectedInstance(opened.id);setTab('processes');setNotice(`已打开新实例详情 · PID ${opened.root.pid}`);
+          return 'replaced';
+        }
+      }else{
+        const instances=next.group?.instances??[];
+        const live=[...(next.group?.processes??[]),...next.elsewhere,...instances.map(item=>item.root)];
+        if(!watched.targets.some(target=>live.some(process=>sameInstanceRoot(process,target)))){
+          // A helper can acquire its own instance after its parent exits.
+          const remaining=instances.filter(instance=>watched.kind==='quit'
+            ?watched.mainExecutables.has(instance.root.executable)
+            :!watched.members.has(processKey(instance.root)));
+          clearTransition();setNotice(watched.kind==='quit'?'已确认退出。':'已确认结束实例。');
+          if(!remaining.length){closeDetail();return 'closed';}
+          if(watched.kind==='stop')return;
+          resetRowDetail();resetContextRequest();setContextDetail(undefined);setCheckedInstances([]);setSelectedInstance(undefined);
+          detailRef.current=undefined;setTab(remaining.length>1?'instances':'processes');
+          return 'replaced';
+        }
+      }
+    }
+  }
   // 仅首个有效采样决定默认页签，后续轮询保留用户选择。
   function acceptDetail(next:GroupDetail,generation:number,request=detailSelection.current.request){
     const selection=detailSelection.current;
     if(!alive.current||selection.id!==next.groupId||selection.generation!==generation||selection.request!==request||!newerSnapshot(next,selection.sample))return;
     const first=!selection.sample;selection.sample={at:next.at,revision:next.revision};
+    const transition=followTransition(next,generation);
+    if(transition==='closed')return;
     const previous=detailRef.current;
     const updated=previous?.id===next.groupId?updateDetail(previous,next.group??undefined,next.elsewhere):next.group??undefined;
     detailRef.current=updated;setDetail(updated);setContextProcesses(next.contextProcesses);
-    if(first){const search=selection.initialSearch.trim().toLocaleLowerCase();const matches=!!search&&!!next.group?.processes.some(p=>matchesProcess(p,search));setProcessQuery(matches?selection.initialSearch:'');setTab(matches?'processes':(next.group?.instances?.length??0)>1?'instances':'processes');}
+    if(first&&!transition){const search=selection.initialSearch.trim().toLocaleLowerCase();const matches=!!search&&!!next.group?.processes.some(p=>matchesProcess(p,search));setProcessQuery(matches?selection.initialSearch:'');setTab(matches?'processes':(next.group?.instances?.length??0)>1?'instances':'processes');}
   }
   async function readDetail(){
     const selection=detailSelection.current;const {id,generation}=selection;if(!id)return;const request=++selection.request;
-    const trackedPids=[...new Set((detailRef.current?.processes??[]).filter(p=>!p.exited).map(p=>p.pid))];
+    const trackedPids=[...new Set([...(pendingTransition.current?.targets??[]).map(target=>target.pid),...(detailRef.current?.processes??[]).filter(p=>!p.exited).map(p=>p.pid)])];
     const contextPids=[...new Set((contextsRef.current?.entries??[])
       .flatMap(entry=>[...entry.processes,...(entry.owners??[])].map(p=>p.pid)))];
     try{const next=await readGroupDetail(api,id,trackedPids,contextPids);acceptDetail(next,generation,request);if(alive.current&&generation===detailSelection.current.generation)setError(previous=>previous instanceof RequestError&&previous.method==='group_detail'?'':previous);}
@@ -236,7 +303,7 @@ export function App({api,context}:{api:Api;context:Context}) {
   function acceptFull(next:Snapshot){
     accept(rankingFrom(next,queryRef.current,next.includeSystem??dataRef.current?.includeSystem??false));
     const selection=detailSelection.current;
-    if(selection.id){selection.request++;acceptDetail(detailFrom(next,selection.id,(detailRef.current?.processes??[]).map(p=>p.pid),(contextsRef.current?.entries??[]).flatMap(entry=>entry.processes.map(p=>p.pid))),selection.generation);}
+    if(selection.id){selection.request++;acceptDetail(detailFrom(next,selection.id,[...(detailRef.current?.processes??[]),...(pendingTransition.current?.targets??[])].map(p=>p.pid),(contextsRef.current?.entries??[]).flatMap(entry=>entry.processes.map(p=>p.pid))),selection.generation);}
   }
   async function changeView(patch:Partial<ViewPreferences>){
     if(viewWriting.current)return;
@@ -296,12 +363,12 @@ export function App({api,context}:{api:Api;context:Context}) {
     async function tick(){if(running)return;running=true;clearTimeout(timer);try{if(!document.hidden)await Promise.all([refresh(),readDetail()]);}finally{running=false;if(alive.current)timer=setTimeout(tick,5000);}}
     const visible=()=>{if(!document.hidden){clearTimeout(timer);void tick();}};
     void tick();document.addEventListener('visibilitychange',visible);
-    return()=>{alive.current=false;contextGeneration.current++;clearTimeout(timer);document.removeEventListener('visibilitychange',visible);};
+    return()=>{alive.current=false;contextGeneration.current++;clearTimeout(timer);clearTimeout(transitionTimer.current);pendingTransition.current=undefined;document.removeEventListener('visibilitychange',visible);};
   },[api]);
   useEffect(()=>{if(!plan&&!quitPlan)return;const update=()=>setRemaining(Math.max(0,Math.ceil((expires-Date.now())/1000)));update();const timer=setInterval(update,500);return()=>clearInterval(timer);},[plan,quitPlan,expires]);
 
   async function prepareQuit(instanceId?:string,restart=false){
-    if(!detail||api.preview||operation.current||plan||quitPlan)return;
+    if(!detail||api.preview||operation.current||pendingTransition.current||plan||quitPlan)return;
     if(!instanceId&&multipleGuiInstances){setTab('instances');return;}
     operation.current=true;setBusy(true);setError('');setNotice('');
     try{
@@ -313,20 +380,31 @@ export function App({api,context}:{api:Api;context:Context}) {
   }
   async function executeQuit(){
     if(!quitPlan||remaining<=0||api.preview||operation.current)return;
+    const generation=detailSelection.current.generation,notBefore=Date.now();
     operation.current=true;setBusy(true);setError('');
     try{
-      const result=await api.invoke<{requested:boolean;results:Array<{pid:number;requested:boolean}>;snapshot:Snapshot;refreshError?:string|null;reopened?:boolean;restartError?:string|null}>(
+      const result=await api.invoke<QuitResult>(
         quitPlan.restart?'restart_confirm':'quit_confirm',{token:quitPlan.token,confirmed:true});
       if(alive.current){
-        acceptFull(result.snapshot);setQuitPlan(undefined);
-        if(result.reopened){
-          setSelectedInstance(undefined);setCheckedInstances([]);
-          setNotice('原实例已退出，正在重新打开应用。');
-        }else if(!quitPlan.restart&&result.requested){
-          setNotice('已发送正常退出请求。请在应用中处理可能出现的保存提示；后台服务可能继续运行。');
+        setQuitPlan(undefined);
+        if(generation===detailSelection.current.generation){
+          if(result.requested&&quitPlan.targets.length&&(!quitPlan.restart||result.restartTarget)){
+            const transition={generation,notBefore,targets:quitPlan.targets};
+            if(quitPlan.restart&&result.restartTarget){
+              watchTransition({...transition,kind:'restart',restartTarget:result.restartTarget});
+            }else{
+              const otherMains=detailRef.current?.instances?.filter(instance=>applicationState?.quitInstances?.includes(instance.id))??[];
+              const mainExecutables=new Set([...quitPlan.targets,...otherMains.map(instance=>instance.root)].map(p=>p.executable));
+              watchTransition({...transition,kind:'quit',mainExecutables});
+            }
+            setNotice(quitPlan.restart?'原实例已退出，正在等待新实例采样。':'已发送正常退出请求。请在应用中处理可能出现的保存提示。');
+          }else if(result.reopened){
+            setNotice('应用已重新打开，暂未确认新实例。');
+          }
+          const rejected=result.results.filter(item=>!item.requested);
+          setError([rejected.length?`以下实例未接受退出请求（PID ${rejected.map(item=>item.pid).join('、')}），请从应用菜单退出或处理保存提示。`:'',result.restartError,result.refreshError].filter(Boolean).join(' '));
         }
-        const rejected=result.results.filter(item=>!item.requested);
-        setError([rejected.length?`以下实例未接受退出请求（PID ${rejected.map(item=>item.pid).join('、')}），请从应用菜单退出或处理保存提示。`:'',result.restartError,result.refreshError].filter(Boolean).join(' '));
+        acceptFull(result.snapshot);
       }
     }catch(reason){if(alive.current){setQuitPlan(undefined);setError(displayError(reason));}}
     finally{operation.current=false;if(alive.current)setBusy(false);}
@@ -345,14 +423,25 @@ export function App({api,context}:{api:Api;context:Context}) {
   }
   async function execute(){
     if(!plan||remaining<=0||api.preview||operation.current)return;
+    const {id,generation}=detailSelection.current,notBefore=Date.now();
+    const group=detailRef.current;
+    const instances=group?.instances?.filter(instance=>plan.targets.some(target=>sameInstanceRoot(instance.root,target)))??[];
     operation.current=true;setBusy(true);
     try{
       const result=await api.invoke<TerminateResult>('terminate_confirm',{token:plan.token,confirmed:true,force});
-      if(!alive.current)return;acceptFull(result.snapshot);setPlan(undefined);
+      if(!alive.current)return;
+      setPlan(undefined);
       const exited=result.results.filter(r=>r.exited).length;
       const waiting=result.results.filter(r=>r.sent&&!r.exited).length;
       setNotice(`${exited} 个进程已退出${waiting?`，${waiting} 个已发送信号、等待退出`:''}。`);
       setError([...result.results.filter(r=>r.error).map(r=>`PID ${r.pid}：${r.error}`),result.refreshError].filter(Boolean).join('；'));
+      if(id&&generation===detailSelection.current.generation&&instances.length
+        &&plan.targets.every(target=>result.results.some(row=>row.pid===target.pid&&!row.error&&(row.sent||row.exited)))){
+        const instanceIds=new Set(instances.map(instance=>instance.id));
+        const members=new Set(group?.processes.filter(process=>process.instanceId&&instanceIds.has(process.instanceId)).map(processKey));
+        watchTransition({kind:'stop',generation,notBefore,targets:plan.targets,members});
+      }
+      acceptFull(result.snapshot);
     }catch(e){if(alive.current){setError(displayError(e));setPlan(undefined);}}
     finally{operation.current=false;if(alive.current)setBusy(false);}
   }
@@ -494,7 +583,7 @@ export function App({api,context}:{api:Api;context:Context}) {
     {title:'RSS',key:'memory',...sortable('memory'),width:78,align:'right',render:(_,group)=><span className="numeric" title={group.incomplete?'部分不可读取':undefined}>{bytes(group.memory)}{group.incomplete?' *':''}</span>},
     {title:'CPU',key:'cpu',...sortable('cpu'),width:63,align:'right',render:(_,group)=><span className="numeric">{group.permissionLimited?'—':cpu(group.cpu)}</span>},
   ];
-  const operationsDisabled=api.preview||busy||!!plan||!!quitPlan;
+  const operationsDisabled=api.preview||busy||!!plan||!!quitPlan||!!pendingTransition.current;
   const instanceStopDisabled=operationsDisabled||!controls.canStop;
   const previewInstanceStop=()=>{
     if(detail&&!instanceStopDisabled)void prepare(detail,undefined,controls.stopIds);
@@ -574,7 +663,7 @@ export function App({api,context}:{api:Api;context:Context}) {
     const reason=detail?instanceStopReason(detail,instance):'';
     return <div className="instance-row-actions">
       {instance.count>1?<Button size="sm" className="compact-button" onClick={()=>viewInstanceProcesses(instance)}>查看进程</Button>:null}
-      {canQuit?<DropdownMenu label="更多" ariaLabel={`更多操作 · PID ${instance.root.pid}`} className="compact-button" items={[
+      {canQuit?<DropdownMenu showChevron label="更多" ariaLabel={`更多操作 · PID ${instance.root.pid}`} className="compact-button" items={[
         {id:'quit',label:'退出',disabled:operationsDisabled,onSelect:()=>void prepareQuit(instance.id)},
         {id:'restart',label:'重启',disabled:operationsDisabled,onSelect:()=>void prepareQuit(instance.id,true)},
         {id:'stop',label:'结束实例',danger:true,disabled:stopDisabled,onSelect:stop},
@@ -752,6 +841,8 @@ export function App({api,context}:{api:Api;context:Context}) {
     [detail?.processes,processSort,lockedProcessKeys]);
   const serviceKeys=processFilter==='service'?new Set(orderedProcesses.filter(process=>serviceFor(process)).map(processKey)):undefined;
   const visibleProcesses=filterProcesses(orderedProcesses,{query:processQuery,instanceId:selectedInstance,filter:processFilter,linked:contexts?processLabels:undefined,services:serviceKeys});
+  const processCount=selectedInstance?orderedProcesses.filter(process=>process.instanceId===selectedInstance).length:orderedProcesses.length;
+  const processTabCount=processQuery.trim()||processFilter!=='all'?`${visibleProcesses.length} / ${processCount}`:String(processCount);
   function showUnassigned(){
     setProcessFilter('unmapped');setProcessQuery('');setSelectedInstance(undefined);setTab('processes');
   }
@@ -759,7 +850,7 @@ export function App({api,context}:{api:Api;context:Context}) {
     setContextDetail(linkedRows.find(row=>row.id===id));
   }
   const processTab={
-    key:'processes',label:'进程',
+    key:'processes',label:<>进程 <span className="detail-tab-count">({processTabCount})</span></>,
     children:<>
       {selectedInstance?<div className="detail-toolbar flex flex-wrap items-center gap-1">
         <Tag>{activeInstance?`实例 PID ${activeInstance.root.pid}`:'实例已退出'}</Tag>
@@ -774,7 +865,7 @@ export function App({api,context}:{api:Api;context:Context}) {
   };
   const instanceCount=detail?.instances?.length??0;
   const instanceTab={
-    key:'instances',label:`运行实例 (${instanceCount})`,
+    key:'instances',label:<>运行实例 <span className="detail-tab-count">({instanceCount})</span></>,
     children:<Table<Instance> className="detail-list-table instance-list-table" size="small" rowKey="id" columns={instanceColumns} dataSource={detail?.instances??[]}
       rowClassName={instance=>instanceDetailsSelected(instance)?'row-detail-selected':''}
       rowSelection={{selectedRowKeys:checkedInstances,preserveSelectedRowKeys:true,onChange:keys=>setCheckedInstances(keys.map(String)),
@@ -800,7 +891,14 @@ export function App({api,context}:{api:Api;context:Context}) {
     aria-expanded={!trendCollapsed} aria-controls="process-detail-trend" onClick={toggleTrend}>
     {trendCollapsed?'展开趋势图':'收起趋势图'}
   </Button>;
-  const detailTabs=instanceCount>1?[instanceTab,processTab]:[processTab,instanceTab];
+  const detailTabs:NonNullable<TabsProps['items']>=instanceCount>1?[instanceTab,processTab]:[processTab,instanceTab];
+  const detailActions:DropdownMenuItem[]=[
+    ...(controls.canQuit?[{id:'quit',label:multipleGuiInstances&&!selectedInstance?'选择退出实例':'正常退出',disabled:operationsDisabled,onSelect:()=>void prepareQuit(selectedInstance)}]:[]),
+    {id:'stop',label:controls.stopLabel,danger:true,disabled:instanceStopDisabled,onSelect:previewInstanceStop},
+    ...(detailStartup||detailAppPath?[{id:'startup',label:typeof detailStartup==='string'&&detailStartup.startsWith('homebrew.mxcl.')&&!detailServices.length?'自启动 / 后台服务':'自启动',onSelect:()=>setStartupScope(detailStartup??detailAppPath)}]:[]),
+    ...(detailAppPath||detailServices.length?[{id:'services',label:detailServices.length?`后台服务 (${detailServices.length})`:'后台服务',onSelect:()=>openServices({appPath:detailAppPath,ids:detailServices.map(service=>service.id),name:detailIdentity?.name})}]:[]),
+    ...(detailAppPath?[{id:'finder',label:'访达扩展',onSelect:()=>setFinderScope({appPath:detailAppPath})}]:[]),
+  ];
   if(detail&&controls.contextLabel){
     const unassigned=filterProcesses(detail.processes,{filter:'unmapped',linked:processLabels});
     const contextTab=controls.contextKind==='codex'
@@ -885,7 +983,7 @@ export function App({api,context}:{api:Api;context:Context}) {
         <Button size="sm" className="compact-button" disabled={refreshing} onClick={()=>void refresh(true)}>{refreshing?'刷新中…':'刷新'}</Button>
       </div>
       <div className="monitor-actions">
-        <DropdownMenu label={managementLabel} ariaLabel={helperNeedsAttention?`系统管理 · ${helperLabel}`:'系统管理'}
+        <DropdownMenu showChevron label={managementLabel} ariaLabel={helperNeedsAttention?`系统管理 · ${helperLabel}`:'系统管理'}
           className={`compact-button monitor-management-menu${helperNeedsAttention?' monitor-management-attention':''}`} items={[
             {id:'services',label:`后台服务${pausedServiceCount?` (${pausedServiceCount} 已暂停)`:''}`,onSelect:()=>openServices()},
             {id:'startup',label:'自启动',onSelect:()=>setStartupScope('all')},
@@ -949,35 +1047,24 @@ export function App({api,context}:{api:Api;context:Context}) {
                 <div className="muted text-xs font-normal leading-[14px]">{detail.instances?.length??0} 实例 · {detail.processes.filter(p=>!p.exited&&!p.moved).length} 进程</div>
               </div>
             </div>
-            {detailStartup||detailAppPath||detailServices.length?<div className="detail-management flex flex-wrap items-center gap-1" role="group" aria-label="应用配置">
-              {detailStartup||detailAppPath?<Button size="sm" variant="secondary" className="compact-button"
-                onClick={()=>setStartupScope(detailStartup??detailAppPath)}>{typeof detailStartup==='string'&&detailStartup.startsWith('homebrew.mxcl.')&&!detailServices.length?'自启动 / 后台服务':'自启动'}</Button>:null}
-              {detailAppPath||detailServices.length?<Button size="sm" variant="secondary" className="compact-button"
-                onClick={()=>openServices({appPath:detailAppPath,ids:detailServices.map(service=>service.id),name:detailIdentity?.name})}>{detailServices.length?`后台服务 (${detailServices.length})`:'后台服务'}</Button>:null}
-              {detailAppPath?<Button size="sm" variant="secondary" className="compact-button"
-                onClick={()=>setFinderScope({appPath:detailAppPath})}>访达扩展</Button>:null}
-            </div>:null}
             <div className="detail-lifecycle flex flex-wrap items-center gap-[4px]" role="group" aria-label="应用生命周期">
-              {controls.canOpen?<Button size="sm" className="compact-button" disabled={operationsDisabled||linksBusy}
-                onClick={()=>void openApp(detail)}>打开</Button>:null}
-              {controls.canQuit?<Button size="sm" className="compact-button" disabled={operationsDisabled}
-                onClick={()=>void prepareQuit(selectedInstance)}>{controls.quitLabel}</Button>:null}
+              {controls.canOpen?<Button size="sm" className="compact-button detail-open" disabled={operationsDisabled||linksBusy}
+                onClick={()=>void openApp(detail)}>打开应用</Button>:null}
               {controls.canQuit&&instanceCount>0?<Button size="sm" className="compact-button" disabled={operationsDisabled}
-                onClick={()=>void prepareQuit(selectedInstance,true)}>{!selectedInstance&&multipleGuiInstances?'选择重启':'重启'}</Button>:null}
-              <Button size="sm" variant="danger" className="compact-button detail-stop" disabled={instanceStopDisabled}
-                title={controls.stopHint||undefined} onClick={previewInstanceStop}>{controls.stopLabel}</Button>
+                onClick={()=>void prepareQuit(selectedInstance,true)}>{!selectedInstance&&multipleGuiInstances?'选择重启':selectedInstance?'重启此实例':'重启应用'}</Button>:null}
+              <DropdownMenu showChevron label="更多" ariaLabel="更多应用操作" className="compact-button detail-more" items={detailActions}/>
             </div>
           </>:detailId?<p role="status" className="muted">{error?`详情读取失败：${errorText(error)}`:detailSelection.current.sample?'应用已退出。':'正在读取进程详情…'}</p>:null}
         </div>
         <div className="detail-header-close">
-          <Button size="sm" variant="ghost" aria-label="关闭" className="detail-close-button" onClick={closeDetail}>
+          <Button size="sm" variant="ghost" aria-label="关闭详情" title="关闭详情" className="detail-close-button" onClick={closeDetail}>
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
               <path d="M4 4l8 8m0-8-8 8"/>
             </svg>
           </Button>
         </div>
       </header>
-      {detail?<>
+      {followingRestart?<div className="detail-restart-wait" role="status"><strong>正在等待新实例</strong><p className="muted">旧实例已退出。采集到新进程后会显示它的详情。</p></div>:detail?<>
         <div className={`detail-overview${trendCollapsed?' detail-overview--collapsed':''}`}>
           <div className="detail-summary">
             <div className="detail-summary-tools flex flex-wrap items-center justify-between gap-2">

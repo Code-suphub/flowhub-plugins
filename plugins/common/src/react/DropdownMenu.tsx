@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button';
+import { DisclosureChevron } from './DisclosureChevron';
 import { cx } from './cx';
 import { observePopupOwner } from '../../../../../common-components/packages/frontend/dom/popup';
 
@@ -17,10 +18,11 @@ export interface DropdownMenuProps {
   ariaLabel: string;
   items: readonly DropdownMenuItem[];
   className?: string;
+  showChevron?: boolean;
 }
 
 /** 打开后聚焦可用操作，支持点击外部关闭，并在键盘退出时回焦。 */
-export function DropdownMenu({ label, ariaLabel, items, className }: DropdownMenuProps) {
+export function DropdownMenu({ label, ariaLabel, items, className, showChevron = false }: DropdownMenuProps) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const trigger = useRef<HTMLButtonElement>(null);
@@ -66,7 +68,9 @@ export function DropdownMenu({ label, ariaLabel, items, className }: DropdownMen
   return <>
     <Button ref={trigger} size="sm" variant="ghost" className={className} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={ariaLabel}
       onClick={() => { firstFocus.current = 'first'; setOpen(value => !value); }}
-      onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); firstFocus.current = event.key === 'ArrowUp' ? 'last' : 'first'; setOpen(true); } }}>{label}</Button>
+      onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); firstFocus.current = event.key === 'ArrowUp' ? 'last' : 'first'; setOpen(true); } }}>
+      {label}{showChevron?<DisclosureChevron/>:null}
+    </Button>
     {open ? createPortal(<div ref={menu} id={id} role="menu" tabIndex={-1} aria-label={ariaLabel}
       className="fh-dropdown-menu fixed z-[1000] grid min-w-[136px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] gap-1 overflow-auto rounded-lg border border-[var(--fh-border,#355442)] bg-[var(--fh-surface,#101f17)] p-1 outline-none shadow-[var(--fh-popover-shadow,0_8px_24px_rgba(0,0,0,0.22))]"
       style={position}

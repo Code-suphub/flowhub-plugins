@@ -6,7 +6,7 @@ import {build} from 'esbuild';
 const hookKey=Symbol.for('flowhub.history-hooks');
 const bundled=await build({entryPoints:[new URL('../src/ResourceHistory.tsx',import.meta.url).pathname],bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'history-hooks',setup(build){
  build.onResolve({filter:/^react(?:\/jsx-runtime)?$|^@flowhub\/plugin-common\/react$|^antd$/},args=>({path:args.path,namespace:'history-hooks'}));
- build.onLoad({filter:/.*/,namespace:'history-hooks'},({path})=>({contents:path==='react'?`const hooks=()=>globalThis[Symbol.for('flowhub.history-hooks')];export const memo=component=>component;export const useId=()=>':history-help:';${['useState','useRef','useEffect','useMemo'].map(name=>`export const ${name}=(...args)=>hooks().${name}(...args);`).join('')}`:path==='react/jsx-runtime'?`export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment='Fragment';`:path==='antd'?`export const Modal='Modal',Radio={Group:'RadioGroup'},Segmented='Segmented',Popover='Popover';`:`${['Button','EmptyState','HelpPopover','HistoryChart','Select','Tabs','TabsList','TabsPanel','TabsTrigger'].map(name=>`export const ${name}='${name}';`).join('')}`}));
+ build.onLoad({filter:/.*/,namespace:'history-hooks'},({path})=>({contents:path==='react'?`const hooks=()=>globalThis[Symbol.for('flowhub.history-hooks')];export const memo=component=>component;export const useId=()=>':history-help:';${['useState','useRef','useEffect','useMemo'].map(name=>`export const ${name}=(...args)=>hooks().${name}(...args);`).join('')}`:path==='react/jsx-runtime'?`export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment='Fragment';`:path==='antd'?`export const Modal='Modal',Radio={Group:'RadioGroup'},Segmented='Segmented',Popover='Popover';`:`${['Button','DisclosureChevron','EmptyState','HelpPopover','HistoryChart','Select','Tabs','TabsList','TabsPanel','TabsTrigger'].map(name=>`export const ${name}='${name}';`).join('')}`}));
 }}]});
 const {ResourceHistory}=await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
 const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
@@ -114,12 +114,38 @@ test('history avoids overlapping reads, pauses hidden polling and ignores respon
 });
 test('saving retention cannot be overwritten by an older read and failures remain visible',async t=>{
  const v=fixture(t);v.calls[0].resolve(report());await v.settle();await v.poll();const older=v.calls.at(-1);
- v.nodes('Select')[0].props.onChange('168');v.render();const save=v.calls.at(-1);assert.equal(save.method,'resource_history_settings');assert.deepEqual(save.params,{groupId:'app:first',hours:168});
- save.resolve(report(168));await v.settle();older.resolve(report());await v.settle();assert.equal(v.nodes('Select')[0].props.value,'168');
- v.nodes('Select')[0].props.onChange('48');v.calls.at(-1).reject(Error('磁盘不可写'));await v.settle();assert.equal(v.nodes('Select')[0].props.value,'168');assert.ok(v.nodes('p').some(n=>n.props.role==='alert'&&n.props.children==='磁盘不可写'));
+ const button=()=>v.nodes('Button').find(node=>node.props['aria-haspopup']==='dialog').props;
+ const edit=value=>{
+  button().onClick();v.render();v.nodes('RadioGroup')[0].props.onChange({target:{value}});v.render();
+  return v.nodes('Modal')[0].props.onOk();
+ };
+ const applying=edit('168');const save=v.calls.at(-1);assert.equal(save.method,'resource_history_settings');assert.deepEqual(save.params,{groupId:'app:first',hours:168});
+ save.resolve(report(168));await applying;await v.settle();older.resolve(report());await v.settle();
+ assert.ok(v.nodes('strong').some(n=>n.props.children==='7 天'));
+ const failing=edit('48');v.calls.at(-1).reject(Error('磁盘不可写'));await failing;await v.settle();
+ assert.equal(v.nodes('Modal')[0].props.open,true);
+ assert.ok(v.nodes('strong').some(n=>n.props.children==='7 天'));
+ assert.ok(v.nodes('p').some(n=>n.props.role==='alert'&&n.props.children==='磁盘不可写'));
 });
 test('wrong application report clears the chart and preview cannot write retention',async t=>{
- const v=fixture(t,{preview:true});v.calls[0].resolve(report());await v.settle();assert.equal(v.nodes('Select')[0].props.disabled,true);
- v.nodes('Select')[0].props.onChange('168');assert.equal(v.calls.length,1);
+ const v=fixture(t,{preview:true});v.calls[0].resolve(report());await v.settle();
+ assert.equal(v.nodes('Button').find(node=>node.props['aria-haspopup']==='dialog').props.disabled,true);
+ await v.nodes('Modal')[0].props.onOk();assert.equal(v.calls.length,1);
  await v.poll();v.calls.at(-1).resolve({...report(),groupId:'app:other'});await v.settle();assert.equal(v.nodes('HistoryChart').length,0);assert.ok(v.nodes('p').some(n=>String(n.props.children).includes('不匹配')));
+});
+test('application capacity history follows the viewing interval without clamping the CPU scale',async t=>{
+ const v=fixture(t),hour=3_600_000,to=48*hour,gib=1024**3;
+ v.calls[0].resolve({...report(),to,points:[
+  {at:hour,footprint:7*gib,cpu:1,run:0,segment:0},
+  {at:to-2*hour,footprint:1*gib,cpu:240,run:0,segment:0},
+  {at:to,footprint:2*gib,cpu:5,run:0,segment:0},
+ ]});await v.settle();
+ const chart=label=>v.nodes('HistoryChart').find(node=>node.props.label===label).props;
+ assert.ok(chart('活跃足迹历史曲线').axis.min>0);
+ assert.ok(chart('活跃足迹历史曲线').axis.max<2.2);
+ v.nodes('Segmented')[0].props.onChange(0);v.render();
+ assert.ok(chart('活跃足迹历史曲线').axis.max>7);
+ v.nodes('Tabs')[0].props.onValueChange('cpu');v.render();
+ assert.equal(chart('CPU历史曲线').axis,undefined);
+ assert.equal(chart('CPU历史曲线').max,300);
 });

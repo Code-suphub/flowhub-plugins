@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { cx } from "./cx";
+import { DisclosureChevron } from "./DisclosureChevron";
 import { observePopupOwner } from '../../../../../common-components/packages/frontend/dom/popup';
 
 export interface SelectOption {
@@ -351,17 +352,7 @@ export function Select({
         <span className={cx("truncate", !selectedOption && "text-[var(--fh-muted,#70877a)]")}>
           {selectedOption?.label ?? placeholder}
         </span>
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 12 8"
-          className={cx(
-            "h-2 w-3 shrink-0 text-[var(--fh-muted,#8eaa99)] transition-transform duration-150 motion-reduce:transition-none",
-            open && "rotate-180",
-          )}
-          fill="none"
-        >
-          <path d="m1 1 5 5 5-5" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
+        <DisclosureChevron/>
       </button>
 
       {open ? (

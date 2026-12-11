@@ -112,6 +112,7 @@ export function createApi(host:Window):Api {
       else {context={preview:true,config:{limit:5},snapshot:statusFrom(sampleSnapshot())};listeners.forEach(fn=>fn(context!));}
     },
     navigate(groupId){if(!api.preview&&widget)send({type:'flowhub:widget-navigate',action:'detail',selection:groupId?{groupId}:{}});},
+    closeDetail(){if(surface==='detail'&&!api.preview&&!disposed&&context?.canCloseDetail)send({type:'flowhub:widget-detail-close'});},
     async saveCardConfig(patch){
       if(disposed||api.preview||surface!=='card'||!context?.canSaveConfig)throw Error('当前无法保存卡片设置');
       const result=await widgetRequest<{saved:boolean}>('configureCard',{action:'configureCard',patch});

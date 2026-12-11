@@ -1,0 +1,2 @@
+.fh-disclosure-chevron{display:block;flex:none}
+button[aria-expanded=true]>.fh-disclosure-chevron{transform:rotate(180deg)}

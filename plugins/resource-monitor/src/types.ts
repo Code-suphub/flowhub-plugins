@@ -83,6 +83,7 @@ export type SummaryLayout = 'auto'|'columns'|'compact';
 export interface Config {title?:string;summaryLayout?:SummaryLayout;sort?:Sort;display?:'all'|'top';limit?:number;showFootprint?:boolean;showRss?:boolean;showAccounting?:boolean;groupId?:string;selection?:{groupId?:string};sourceView?:string;scriptEventId?:string}
 export interface ApplicationState {canQuit:boolean;message:string;instances?:number;quitInstances?:string[];contextKind?:'arc'|'codex'|null}
 export interface QuitPlan {token:string;expiresIn:number;name:string;appPath:string;targets:Identity[];instanceId?:string;root?:Identity}
+export interface QuitResult {requested:boolean;results:Array<{pid:number;requested:boolean}>;snapshot:Snapshot;refreshError?:string|null;reopened?:boolean;restartError?:string|null;restartTarget?:Identity}
 export type CodexScope = 'desktop'|'local'|'archived'|'workers'|'owners';
 export interface CodexContextQuery {scope:CodexScope;offset:number;search:string}
 export interface CodexContextPage extends CodexContextQuery {nextOffset:number|null;previousOffset:number|null}
@@ -92,7 +93,7 @@ export interface PageContexts {
   codexPage?:CodexContextPage|null;
   diagnostics?:{state:string;hint:string;at:number;unreadable?:number;writerServers?:number;unmatchedTasks?:number;readTasks?:number;partial?:boolean}|null;
 }
-export interface Context {preview?:boolean;title?:string;config?:Config;snapshot?:StatusSnapshot;canSaveConfig?:boolean}
+export interface Context {preview?:boolean;title?:string;config?:Config;snapshot?:StatusSnapshot;canSaveConfig?:boolean;canCloseDetail?:boolean}
 export interface Plan {token:string;force:boolean;expiresIn:number;targets:Process[];scope?:{kind:'instance'|'instances'|'process';name?:string;instanceId?:string;root?:Identity;instances?:Array<{id:string;root:Identity;count:number}>;webkitMainOnly?:boolean}}
 export interface TerminateResult {results:Array<{pid:number;sent:boolean;exited:boolean;error?:string|null}>;refreshError?:string|null;snapshot:Snapshot}
 export interface Api {
@@ -103,6 +104,7 @@ export interface Api {
   editor(handler:()=>Config):void;
   ready():void;
   navigate(groupId?:string):void;
+  closeDetail?():void;
   saveCardConfig(patch:Partial<Config>):Promise<void>;
   dispose():void;
 }

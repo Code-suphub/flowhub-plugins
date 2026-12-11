@@ -10,7 +10,7 @@ const contents=appPath+'/Contents',executable=contents+'/MacOS/Fixture';
 let backend,helper,sequence=0;const pending=new Map(),apps=[],fixturePids=new Set();
 const bundleId=`local.flowhub.quit-smoke.${process.pid}`;
 function rpc(method,params={}){return new Promise((resolve,reject)=>{
-  const id=++sequence,timer=setTimeout(()=>{pending.delete(id);reject(Error('RPC timeout'));},15000);
+  const id=++sequence,timer=setTimeout(()=>{pending.delete(id);reject(Error('RPC timeout'));},20000);
   pending.set(id,{resolve,reject,timer});backend.stdin.write(JSON.stringify({id,method,params})+'\n');
 });}
 try{
@@ -189,6 +189,7 @@ app.run()
   await assert.rejects(rpc('restart_confirm',{token:restart.token}),/确认/);
   const restarted=await rpc('restart_confirm',{token:restart.token,confirmed:true});
   assert.equal(restarted.reopened,true,JSON.stringify(restarted.restartError));
+  assert.ok(restarted.restartTarget?.pid>0&&restarted.restartTarget.pid!==running.pid&&restarted.restartTarget.pid!==otherPid);
   await assert.rejects(rpc('restart_confirm',{token:restart.token,confirmed:true}),/失效/);
   let guiPids;
   for(let attempt=0;attempt<30;attempt++){
@@ -200,6 +201,8 @@ app.run()
   assert.equal(guiPids.length,2);
   assert.ok(guiPids.includes(otherPid),'the other instance must remain running');
   assert.ok(!guiPids.includes(running.pid),'the original instance must be replaced by a new PID');
+  const observed=group.instances.find(instance=>instance.root.pid===restarted.restartTarget.pid);
+  assert.equal(observed?.root.started,restarted.restartTarget.started);
   console.log('PASS: guarded normal quit, background and source-only processes preserved, reopening a stopped app, cancelled quit never reopens, and selected-instance restart preserves the other instance');
 }finally{
   backend?.stdin.end();for(const item of pending.values())clearTimeout(item.timer);
