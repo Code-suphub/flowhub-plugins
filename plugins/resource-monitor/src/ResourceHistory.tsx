@@ -1,12 +1,15 @@
-import {memo,useEffect,useMemo,useRef,useState} from 'react';
+import {memo,useEffect,useId,useMemo,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
+import {Modal,Radio,Segmented} from 'antd';
 import {Button,EmptyState,HistoryChart,Select,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
 import {InfoPopover} from './InfoPopover';
 import type {Api} from './types';
 import {bytes} from './model';
-import {historyModel,systemHistoryView,systemHistoryViews,type ResourceMetric,type ResourceReport} from './history-model';
+import {historyModel,historyRange,historyStats,systemHistoryView,systemHistoryViews,type ResourceMetric,type ResourceReport} from './history-model';
 const applicationMetrics:[ResourceMetric,string][]=[['cpu','CPU'],['footprint','活跃足迹'],['rss','RSS']];
 const retention=[{value:'48',label:'48 小时'},{value:'168',label:'7 天'}];
+const viewingRanges=[{value:1,label:'1 小时'},{value:24,label:'24 小时'},{value:72,label:'3 天'},{value:0,label:'全部'}];
+const sampleTime=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 
 /** 展示应用或整机指标的历史采样与全局保留设置。 */
 export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAction}:{api:Api;groupId:string;headerAction?:ReactNode}){
@@ -15,6 +18,11 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
  const metrics=systemView?.metrics??applicationMetrics;
  const [stored,setStored]=useState<ResourceReport>();const report=stored?.groupId===groupId?stored:undefined;
  const [metric,setMetric]=useState<ResourceMetric>(systemView?.metrics[0][0]??'footprint'),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [viewHours,setViewHours]=useState(24);
+ const [retentionDraft,setRetentionDraft]=useState<string|null>(null);
+ const retentionLabel=useId();
+ const chartSpace=useRef<HTMLDivElement>(null);
+ const [chartHeight,setChartHeight]=useState(92);
  const live=useRef(true),reading=useRef(false),saving=useRef(false),revision=useRef(0);
  const [reload,setReload]=useState(0);
  useEffect(()=>{
@@ -35,19 +43,107 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
   void read();document.addEventListener('visibilitychange',visible);
   return()=>{disposed=true;live.current=false;clearTimeout(timer);document.removeEventListener('visibilitychange',visible);};
  },[api,groupId,reload]);
+ const hasReport=Boolean(report);
+ useEffect(()=>{
+  const element=chartSpace.current;
+  if(!element||typeof ResizeObserver==='undefined')return;
+  const observer=new ResizeObserver(([entry])=>setChartHeight(Math.max(82,Math.round(entry.contentRect.height)-22)));
+  observer.observe(element);
+  return()=>observer.disconnect();
+ },[hasReport,metric,systemView]);
+
  async function change(hours:number){
-  if(api.preview||saving.current)return;saving.current=true;revision.current++;setBusy(true);setError('');
+  if(api.preview||saving.current)return false;saving.current=true;revision.current++;setBusy(true);setError('');
   try{const next=await api.invoke<ResourceReport>('resource_history_settings',{groupId,hours});if(live.current){
    if(next.groupId!==groupId){setStored(undefined);throw Error('历史记录与当前选择不匹配，已停止显示');}
    setStored(next);
+   if(systemView&&viewHours>next.hours)setViewHours(24);
+   return true;
   }}catch(reason){if(live.current)setError(reason instanceof Error?reason.message:'无法保存保留时间');}
   finally{saving.current=false;if(live.current)setBusy(false);}
+  return false;
  }
- const model=useMemo(()=>report?historyModel(report,metric):undefined,[report,metric]);
+ const selectedHours=report&&viewHours>report.hours?24:viewHours;
+ const visibleReport=useMemo(()=>report&&systemView?historyRange(report,selectedHours):report,[report,systemView,selectedHours]);
+ const model=useMemo(()=>visibleReport?historyModel(visibleReport,metric,{adaptiveCapacity:!!systemView}):undefined,[visibleReport,metric,systemView]);
+ const stats=useMemo(()=>systemView&&visibleReport?historyStats(visibleReport,metric):undefined,[systemView,visibleReport,metric]);
+ const errorNotice=error||report?.error?<div className="flex items-center gap-2 mb-2"><p role="alert" className="danger text-xs">{error||report?.error}</p><Button size="sm" variant="ghost" disabled={busy} onClick={()=>setReload(value=>value+1)}>重新读取</Button></div>:null;
+
+ if(systemView){
+  const storedRetention=retention.find(option=>Number(option.value)===report?.hours);
+  const shrinking=retentionDraft!==null&&!!report&&Number(retentionDraft)<report.hours;
+  const describeMetric=systemView===systemHistoryViews.cpu?'使用率 · 整机上限 100%':startupDisk?'启动磁盘容量': '已用容量';
+  const format=(value:number|undefined)=>value===undefined||!model?'—':startupDisk?`${(value/model.factor).toFixed(2)}${model.unit}`:metric==='cpu'?`${value.toFixed(1)}%`:bytes(value);
+  const metricLabel=metrics.find(([key])=>key===metric)?.[1]??systemView.label;
+  const plot=<div ref={chartSpace} className="system-history-plot">
+   {visibleReport&&model?(stats?.count?<HistoryChart key={selectedHours} height={chartHeight} points={model.points} from={visibleReport.from} to={visibleReport.to}
+    detail fixedRange={selectedHours!==0} max={model.max} axis={model.axis} unit={model.unit} gapMs={95_000}
+    label={metricLabel+'历史曲线'} formatValue={point=>format(point.value!*model.factor)}/>:<EmptyState size="compact"
+    title="所选范围暂无读数" description={selectedHours?'后台会继续采样，可切换到更长的范围。':'后台会继续采样。'}/>)
+    :!error?<p className="muted" role="status">正在读取历史…</p>:null}
+  </div>;
+  const statistics=[
+   {label:'最新采样',value:stats?.latest?.value,detail:stats?.latest?sampleTime.format(stats.latest.at):'暂无读数'},
+   {label:'区间平均',value:stats?.average,detail:stats?`${stats.count.toLocaleString('zh-CN')} 条读数`:'—'},
+   {label:'区间峰值',value:stats?.peak?.value,detail:stats?.peak?sampleTime.format(stats.peak.at):'暂无读数'},
+  ];
+  return <section className="system-history" aria-label={`${systemView.label}历史`} data-history-group={groupId}>
+   <header className="system-history-header">
+    <div><h1>{systemView.label}</h1><p className="muted">{describeMetric}</p></div>
+    <Button variant="secondary" size="sm" className="system-history-retention"
+     aria-haspopup="dialog" disabled={!storedRetention||busy||api.preview} onClick={()=>setRetentionDraft(storedRetention?.value??null)}>
+     <span className="muted">数据保留</span> <strong>{storedRetention?.label??'—'}</strong>
+     <span className="system-history-chevron" aria-hidden="true"/>
+    </Button>
+   </header>
+   <Modal title="历史数据保留" open={retentionDraft!==null} width={360} centered
+    okText="应用" cancelText="取消" confirmLoading={busy} closable={false} keyboard={!busy}
+    mask={{closable:false}} cancelButtonProps={{disabled:busy}}
+    okButtonProps={{disabled:!storedRetention||retentionDraft===storedRetention.value||api.preview}}
+    onCancel={()=>{if(!saving.current)setRetentionDraft(null);}}
+    onOk={async()=>{if(storedRetention&&retentionDraft!==null&&retentionDraft!==storedRetention.value&&await change(Number(retentionDraft)))setRetentionDraft(null);}}>
+    <p className="muted mb-3" id={retentionLabel}>此设置同时用于整机和应用历史。当前保留 {storedRetention?.label??'—'}。</p>
+    <Radio.Group aria-labelledby={retentionLabel} options={retention} value={retentionDraft} disabled={busy}
+     onChange={event=>setRetentionDraft(event.target.value)}/>
+    {shrinking?<p className="system-history-warning warning" role="status">应用后会清理早于 48 小时的历史记录。</p>:null}
+    {error?<p className="danger mt-2" role="alert">{error}</p>:null}
+   </Modal>
+   <dl className="system-history-stats" aria-label="所选范围摘要">
+    {statistics.map(item=><div key={item.label}>
+     <dt>{item.label}</dt>
+     <dd><strong>{format(item.value)}</strong><span>{item.detail}</span></dd>
+    </div>)}
+   </dl>
+   <Tabs className="system-history-body" value={metric} onValueChange={value=>setMetric(value as ResourceMetric)}>
+    <div className="system-history-toolbar">
+     {startupDisk?<TabsList aria-label="资源历史指标" className="resource-history-segments">{metrics.map(([key,label])=><TabsTrigger key={key} value={key} className="resource-history-tab">{label}</TabsTrigger>)}</TabsList>:<h2>{metric==='cpu'?'使用率趋势':'用量趋势'}</h2>}
+     <Segmented aria-label="查看范围" value={selectedHours} onChange={setViewHours}
+      options={viewingRanges.map(option=>({...option,disabled:!!report&&option.value>report.hours}))} disabled={!report}/>
+    </div>
+    {errorNotice}
+    {startupDisk?metrics.map(([key])=><TabsPanel key={key} value={key} className="system-history-panel">{key===metric?plot:null}</TabsPanel>)
+     :<div className="system-history-panel">{plot}</div>}
+   </Tabs>
+   <footer className="system-history-footer muted">
+    <span className="flex items-center gap-1">每 {report?.intervalSeconds??60} 秒采样
+     <InfoPopover label="采样说明" placement="topLeft">
+      <div className="resource-help-list">
+       <div>关闭窗口后继续采样，缺失读数留空。</div>
+       <div>仅保存指标、时间和应用匿名标识。</div>
+      </div>
+     </InfoPopover>
+    </span>
+    {model?.axis?<span>纵轴按区间缩放</span>:null}
+    {startupDisk?<span>已用空间包含 APFS 容器共享占用</span>:null}
+    {report?.truncated?<span>仅显示最近 12000 次采样</span>:null}
+   </footer>
+  </section>;
+ }
+
  return <section className="resource-history" aria-label="资源历史" data-history-group={groupId}>
   <Tabs value={metric} onValueChange={value=>setMetric(value as ResourceMetric)}>
   <div className="resource-history-toolbar">
-   {systemView?null:<strong className="text-xs">历史曲线</strong>}
+   <strong className="text-xs">历史曲线</strong>
    {report&&metrics.length>1?<TabsList aria-label="资源历史指标" className="resource-history-segments">{metrics.map(([key,label])=><TabsTrigger key={key} value={key} className="resource-history-tab">{label}</TabsTrigger>)}</TabsList>:null}
    <div className="resource-history-retention flex items-center gap-1.5">
     <span className="muted text-xs">保留</span>
@@ -56,9 +152,7 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
      <div className="resource-help-list">
       <div><strong>采样频率</strong> 后台每分钟保存一次读数，关闭页面后继续记录。</div>
       <div><strong>保留策略</strong> 对应用和整机指标一起生效，缩短时会清理过期记录。</div>
-      {startupDisk?<div><strong>已用空间</strong> 总容量减去可用空间，包含 APFS 容器中其他共享卷的占用。</div>:null}
-      {systemView===systemHistoryViews.cpu?<div><strong>CPU 口径</strong> 整机上限为 100%，显示采样时刻的使用率。</div>:null}
-      {systemView?null:<div><strong>CPU 口径</strong> 按单核 100% 计，可超过 100%。</div>}
+      <div><strong>CPU 口径</strong> 按单核 100% 计，可超过 100%。</div>
       <div><strong>断点与隐私</strong> 缺失读数留空。仅保存指标、时间和应用匿名标识。</div>
      </div>
     </InfoPopover>
@@ -66,9 +160,9 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
    </div>
   </div>
   {report?.hours===168?<p className="muted text-xs">改回 48 小时会清理更早记录。</p>:null}
-  {error||report?.error?<div className="flex items-center gap-2 mb-2"><p role="alert" className="danger text-xs">{error||report?.error}</p><Button size="sm" variant="ghost" disabled={busy} onClick={()=>setReload(value=>value+1)}>重新读取</Button></div>:null}
+  {errorNotice}
   {report?metrics.map(([key,label])=><TabsPanel key={key} value={key}>
-    <div className="resource-history-plot">{report.points.length&&model?<HistoryChart height={systemView?160:86} points={model.points} from={report.from} to={report.to} max={model.max} unit={model.unit} gapMs={95_000} label={label+'历史曲线'} formatValue={point=>startupDisk?`${point.value!.toFixed(2)}${model.unit}`:key==='cpu'?point.value!.toFixed(1)+'%':bytes(point.value!*model.factor)}/>:<EmptyState size="compact" title={systemView?`暂无${systemView.label}历史记录`:'暂无此应用的历史记录'} description="后台会自动积累，下一分钟继续采样。"/>}</div>
+    <div className="resource-history-plot">{report.points.length&&model?<HistoryChart height={86} points={model.points} from={report.from} to={report.to} max={model.max} unit={model.unit} gapMs={95_000} label={label+'历史曲线'} formatValue={point=>key==='cpu'?point.value!.toFixed(1)+'%':bytes(point.value!*model.factor)}/>:<EmptyState size="compact" title="暂无此应用的历史记录" description="后台会自动积累，下一分钟继续采样。"/>}</div>
    </TabsPanel>):!error?<p role="status" className="muted text-xs py-3">正在读取历史…</p>:null}
   {report?.truncated?<p className="muted text-xs">仅显示最近 12000 次采样</p>:null}
   </Tabs>

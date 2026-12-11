@@ -6,7 +6,7 @@ import {build} from 'esbuild';
 const hookKey=Symbol.for('flowhub.history-hooks');
 const bundled=await build({entryPoints:[new URL('../src/ResourceHistory.tsx',import.meta.url).pathname],bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'history-hooks',setup(build){
  build.onResolve({filter:/^react(?:\/jsx-runtime)?$|^@flowhub\/plugin-common\/react$|^antd$/},args=>({path:args.path,namespace:'history-hooks'}));
- build.onLoad({filter:/.*/,namespace:'history-hooks'},({path})=>({contents:path==='react'?`const hooks=()=>globalThis[Symbol.for('flowhub.history-hooks')];export const memo=component=>component;export const useId=()=>':history-help:';${['useState','useRef','useEffect','useMemo'].map(name=>`export const ${name}=(...args)=>hooks().${name}(...args);`).join('')}`:path==='react/jsx-runtime'?`export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment='Fragment';`:path==='antd'?`export const Popover='Popover';`:`${['Button','EmptyState','HelpPopover','HistoryChart','Select','Tabs','TabsList','TabsPanel','TabsTrigger'].map(name=>`export const ${name}='${name}';`).join('')}`}));
+ build.onLoad({filter:/.*/,namespace:'history-hooks'},({path})=>({contents:path==='react'?`const hooks=()=>globalThis[Symbol.for('flowhub.history-hooks')];export const memo=component=>component;export const useId=()=>':history-help:';${['useState','useRef','useEffect','useMemo'].map(name=>`export const ${name}=(...args)=>hooks().${name}(...args);`).join('')}`:path==='react/jsx-runtime'?`export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment='Fragment';`:path==='antd'?`export const Modal='Modal',Radio={Group:'RadioGroup'},Segmented='Segmented',Popover='Popover';`:`${['Button','EmptyState','HelpPopover','HistoryChart','Select','Tabs','TabsList','TabsPanel','TabsTrigger'].map(name=>`export const ${name}='${name}';`).join('')}`}));
 }}]});
 const {ResourceHistory}=await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
 const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
@@ -56,6 +56,40 @@ test('each host history displays its own metric and preserves a zero reading',as
   assert.equal(chart.props.unit,unit);
   assert.deepEqual(chart.props.points,[{at:60000,value}]);
  });
+});
+test('host viewing range filters the summary and chart without changing retention',async t=>{
+ const groupId='system:cpu',v=fixture(t,{groupId}),hour=3_600_000,to=168*hour;
+ v.calls[0].resolve({...report(168),groupId,to,points:[
+  {at:to-30*hour,cpu:98,run:0,segment:0},
+  {at:to-2*hour,cpu:72,run:0,segment:0},
+  {at:to-60_000,cpu:0,run:0,segment:0},
+  {at:to,cpu:null,run:0,segment:0},
+ ]});await v.settle();
+ const values=()=>v.nodes('dd').map(node=>node.props.children[0].props.children);
+ assert.deepEqual(values(),['0.0%','36.0%','72.0%']);
+ assert.equal(v.nodes('HistoryChart')[0].props.from,to-24*hour);
+ v.nodes('Segmented')[0].props.onChange(1);v.render();
+ assert.deepEqual(values(),['0.0%','0.0%','0.0%']);
+ assert.equal(v.nodes('HistoryChart')[0].props.from,to-hour);
+ assert.equal(v.calls.length,1);
+});
+test('host retention edits can be canceled and shortening requires apply',async t=>{
+ const groupId='system:cpu',v=fixture(t,{groupId});
+ v.calls[0].resolve({...report(168),groupId});await v.settle();
+ const modal=()=>v.nodes('Modal')[0].props;
+ const open=()=>{v.nodes('Button').find(node=>node.props['aria-haspopup']==='dialog').props.onClick();v.render();};
+ const choose48=()=>{v.nodes('RadioGroup')[0].props.onChange({target:{value:'48'}});v.render();};
+ open();choose48();
+ assert.ok(v.nodes('p').some(node=>node.props.children==='应用后会清理早于 48 小时的历史记录。'));
+ modal().onCancel();v.render();assert.equal(modal().open,false);assert.equal(v.calls.length,1);
+ v.nodes('Segmented')[0].props.onChange(72);v.render();
+ open();choose48();
+ const save=modal().onOk();
+ assert.deepEqual(v.calls.at(-1).params,{groupId,hours:48});
+ v.calls.at(-1).resolve({...report(),groupId});await save;await v.settle();
+ assert.equal(modal().open,false);
+ assert.equal(v.nodes('Segmented')[0].props.value,24);
+ assert.equal(v.nodes('Segmented')[0].props.options.find(option=>option.value===72).disabled,true);
 });
 test('history keeps its header action beside retention while loading and groups metric tabs',async t=>{
  const headerAction={type:'Button',props:{children:'收起趋势图'}};

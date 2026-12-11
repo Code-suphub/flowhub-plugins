@@ -9,3 +9,14 @@
 .fh-history-chart output{display:flex;justify-content:space-between;gap:8px;min-height:18px;color:var(--fh-muted,#8195a7);font-size:10px;line-height:1.8}
 .fh-history-chart output strong{color:var(--fh-text,#c7d6cd);font-weight:500;text-align:right}
 .fh-history-chart__empty{display:grid;min-height:132px;place-items:center;color:var(--fh-muted,#8195a7);font-size:11px}
+.fh-history-chart--detail{position:relative}
+.fh-history-chart--detail svg>path{stroke-width:1.3}
+.fh-history-chart__time-tick line{stroke:var(--fh-border,#355442);stroke-width:.6;opacity:.65}
+.fh-history-chart--detail .fh-history-chart__cursor circle{stroke:var(--fh-surface,#141516);stroke-width:1.5}
+.fh-history-chart__hint{min-height:22px;margin:0;padding-inline:5px;color:var(--fh-muted,#8195a7);font-size:10px;line-height:22px}
+.fh-history-chart output.fh-history-chart__readout{
+ position:absolute;z-index:1;display:grid;justify-content:start;gap:0;padding:4px 9px;pointer-events:none;
+ border:1px solid var(--fh-border,#355442);border-radius:7px;background:var(--fh-surface,#141516);
+ box-shadow:var(--fh-popover-shadow);font-size:10px;line-height:14px
+}
+output.fh-history-chart__readout strong{grid-row:1;text-align:start;font-size:12px;font-weight:650;line-height:15px}
