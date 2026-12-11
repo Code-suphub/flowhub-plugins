@@ -164,8 +164,14 @@ const EXPRESSION = `(async () => {
     trigger.click(); await frame();
   }
   if (!document.querySelector('#widget-root > *, #root > *')) throw Error('Widget 未渲染，不能用空页面通过检查');
-  if (location.pathname.includes('detail') && document.querySelectorAll('[role="tabpanel"] .chart-card .fh-time-series svg').length !== 4) throw Error('系统曲线未加载');
-  if (!location.pathname.includes('card') && !trigger) throw Error('Widget 缺少 React 下拉');
+  if (location.pathname.includes('detail')) {
+    for (let attempt=0; attempt<40 && document.querySelectorAll('.history-detail-charts .fh-history-chart svg').length<6; attempt++) await frame();
+    const cards=[...document.querySelectorAll('.history-detail-charts .chart-card')];
+    if(cards.length!==6 || cards.some(card=>!card.querySelector('.fh-history-chart svg'))) throw Error('六项曲线应在同一视图加载');
+    if(new Set(cards.map(card=>Math.round(card.getBoundingClientRect().left))).size !== (innerWidth<=560?1:2)) throw Error('历史曲线列数不符合窗口宽度');
+    if(!document.querySelector('.history-range input:checked')) throw Error('时间范围应保留当前选项');
+  }
+  if (location.pathname.includes('editor') && !trigger) throw Error('Widget 缺少 React 下拉');
   if (document.documentElement.scrollWidth > innerWidth + 1) throw Error('Widget 页面横向溢出');
   stable.remove();
   return out;
@@ -251,50 +257,56 @@ const INTERACTIONS = `(async () => {
     await waitFor(() => calls.length === 7, '应读取机器信息和六项历史指标');
     init({config:{row:'second'},preview:false});
     await waitFor(() => calls.length === 14, '目标更新应重新读取机器信息和历史');
-    calls.slice(7).filter(call=>call.params.action==='history').forEach((call,index) => index === 0 ? call.reject(Error('mock failed')) : call.resolve({data:[[1,22],[2,23]],unit:'%'}));
-    calls.slice(7).find(call=>call.params.action==='detail').resolve({machineId:'actual-host',address:'2001:db8::1234',port:2222,row:{id:'second',name:'Second',source:'SSH',status:'error',statusLabel:'采集失败',error:'<script>untrusted error</script>',at:1700000000000}});
+    const end=Math.floor(Date.now()/1000);
+    const samples=[[end-180,80],[end-120,null],[end-60,84],[end,83]];
+    calls.slice(7).filter(call=>call.params.action==='history').forEach((call,index) => index === 0
+      ? call.reject(Error('mock failed')) : call.resolve({data:samples,unit:call.params.metric==='rx'||call.params.metric==='tx'?'KB/s':'%'}));
+    calls.slice(7).find(call=>call.params.action==='detail').resolve({machineId:'actual-host',address:'2001:db8::1234',port:2222,row:{id:'second',name:'Second',source:'SSH',status:'error',statusLabel:'采集失败',error:'<script>untrusted error</script>',at:1700000000000},
+      collection:{lastAttemptAt:1700000000000,lastSuccessAt:1700000000000}});
     await waitFor(() => [...document.querySelectorAll('[role="alert"]')].some(item=>item.textContent.includes('mock failed')), '错误必须可见，不能丢弃其它成功曲线');
     check(document.querySelector('header code')?.textContent==='2001:db8::1234', '详情应显示连接 IP');
     check(document.querySelector('header [role="alert"]')?.textContent.includes('<script>untrusted error</script>')&&!document.querySelector('header script'), '采集错误应作为文本展示');
     const editLink=document.querySelector('header a');
     check(editLink?.textContent==='编辑机器'&&editLink.getAttribute('href').includes('row=actual-host&machineTab=connection'), '编辑入口必须使用真实机器 ID 和连接页签');
-    const tab = value => document.querySelector('[data-tabs-value="' + value + '"]');
-    const panel = () => document.querySelector('[role="tabpanel"]');
-    const charts = () => panel()?.querySelectorAll('.chart-card .fh-time-series svg').length;
-    check(charts() === 3, '其他系统指标仍应显示');
-    calls.slice(0,7).forEach(call=>call.resolve(call.params.action==='detail'?{machineId:'wrong-host',address:'wrong-address',row:{id:'first'}}:{data:[[1,99]],unit:'%'})); await tick();
+    const panel = document.querySelector('.history-detail-charts');
+    const charts = () => panel.querySelectorAll('.chart-card .fh-history-chart svg');
+    check(charts().length === 5, '单项读取失败时仍应显示其余五项曲线');
+    check(!document.querySelector('.collection-details') && document.querySelectorAll('.machine-detail-meta time').length===1,
+      '尝试和成功时间相同，只显示一个时间');
+    calls.slice(0,7).forEach(call=>call.resolve(call.params.action==='detail'?{machineId:'wrong-host',address:'wrong-address',row:{id:'first'}}:{data:[[end,99]],unit:'%'})); await tick();
     check(document.querySelector('header code')?.textContent==='2001:db8::1234'&&!editLink.href.includes('wrong-host'), '过期机器信息不得替换当前地址或编辑目标');
-    check(!panel()?.textContent.includes('99.00'), '过期请求不得覆盖当前系统指标');
-    tab('system').focus();
-    tab('system').dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true, cancelable:true}));
-    await waitFor(() => tab('network').getAttribute('aria-selected') === 'true' && charts() === 2, '方向键应切换到两项网络曲线');
-    check(document.activeElement === tab('network'), '焦点应跟随页签');
-    check(!panel()?.textContent.includes('99.00'), '过期请求不得覆盖当前网络指标');
-    check(document.documentElement.scrollWidth <= innerWidth + 1, '网络页签不能横向溢出');
-    tab('system').click();
-    await waitFor(() => charts() === 3, '切回系统页签应保留已读取的曲线');
-    check(calls.length === 14, '切换页签无需重新查询历史');
-    const chart = document.querySelectorAll('.chart-card .fh-time-series svg')[0];
+    check(!panel.textContent.includes('99.00'), '过期请求不得覆盖当前指标');
+    const chart = charts()[0];
     const bounds = chart.getBoundingClientRect();
     chart.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: bounds.left + bounds.width * .5, clientY: bounds.top + bounds.height * .5 })); await tick();
-    check(!!document.querySelector('.chart-card .fh-time-series__tooltip time') && !!document.querySelector('.chart-card .fh-time-series__cursor line'), '桌面组件曲线应显示十字线与时间数值');
-    chart.dispatchEvent(new MouseEvent('click', { bubbles: true })); await tick();
+    check(!!panel.querySelector('.fh-history-chart__readout time') && !!panel.querySelector('.fh-history-chart__cursor line'), '曲线应显示十字线与时间数值');
+    const zoomButton=chart.closest('.chart-card').querySelector('button');
+    zoomButton.focus();zoomButton.click();await tick();
     const dialog = document.querySelector('dialog[open]');
     check(dialog && dialog.getBoundingClientRect().width > 0, '放大弹窗应显示');
     check(getComputedStyle(dialog).position === 'fixed', '公共弹窗必须有构建后的定位样式');
     check(dialog.getBoundingClientRect().right <= innerWidth + 1, '放大弹窗不能越界');
-    check(!dialog.querySelector('[data-zoomable]'), '放大的曲线不能重复放大');
+    check(!dialog.querySelector('[aria-haspopup="dialog"]'), '放大的曲线不能重复放大');
     dialog.querySelector('button[aria-label="关闭"]')?.click(); await tick();
     check(!document.querySelector('dialog[open]'), '关闭弹窗');
-    check(document.activeElement === chart.closest('.chart-card').querySelector('button'), '关闭后应恢复放大按钮焦点');
+    check(document.activeElement === zoomButton, '关闭后应恢复放大按钮焦点');
+    const week=document.querySelector('.history-range input[value="604800"]');
+    week.click();
+    await waitFor(()=>calls.length===20,'切换时间范围应刷新六项指标');
+    check(week.checked && calls.slice(14).every(call=>call.params.seconds===604800),'六项指标应共用七天范围');
+    for (const call of calls.slice(14)) call.resolve({data:samples,unit:'%'});
+    await waitFor(()=>charts().length===6,'时间范围切换后六项曲线应显示在同一视图');
+    check(Number.parseFloat(panel.querySelector('[data-metric=memory] .fh-history-chart__grid text').textContent)>0,'内存轴应随读数范围缩放');
     init({config:{row:'failed-only'},preview:false});
-    await waitFor(()=>calls.length===21,'新目标应读取详情和历史');
-    for(const call of calls.slice(14))call.resolve(call.params.action==='detail'
+    await waitFor(()=>calls.length===27,'新目标应读取详情和历史');
+    for(const call of calls.slice(20))call.resolve(call.params.action==='detail'
       ? {machineId:'actual-host',address:'203.0.113.10',row:{id:'failed-only',status:'error'},collection:{lastAttemptAt:1700000000000,lastSuccessAt:1699900000000}}
-      : {data:[[1,null],[2,null]],attempts:94,successfulAttempts:0,validSamples:0});
+      : {data:[[end-60,null],[end,null]],attempts:94,successfulAttempts:0,validSamples:0});
     await waitFor(()=>document.querySelector('.chart-empty')?.textContent.includes('94 次采集均失败'),'失败采集不能显示为没有采集记录');
-    check([...document.querySelectorAll('header dt')].some(node=>node.textContent==='最近尝试'),'采集时间必须标为尝试');
-    check([...document.querySelectorAll('header dt')].some(node=>node.textContent==='最近成功'),'详情必须区分成功时间');
+    const collection=document.querySelector('.collection-details');
+    check(collection && !collection.open && document.querySelector('.machine-detail-meta').textContent.includes('最近成功'),'详情应区分成功和尝试时间');
+    collection.querySelector('summary').click();
+    check(collection.open && collection.textContent.includes('最近尝试') && !collection.textContent.includes('最近成功'),'展开后只显示最近尝试');
   }
   return true;
 })()`;

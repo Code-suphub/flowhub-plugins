@@ -1,9 +1,8 @@
 import './detail-styles.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, DialogShell, Select, Tabs } from '@flowhub/plugin-common/react';
+import { Button, DialogShell, HistoryChart } from '@flowhub/plugin-common/react';
 import type { FlowHubWidgetApi, WidgetContext, WidgetDetail } from './types';
-import { TimeSeriesChart } from '../monitoring/TimeSeriesChart';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from '../monitoring/history-metrics';
 
 type HistoryResult = { unit?: string; data?: Array<[number, number | null]>; error?: string; attempts?: number; successfulAttempts?: number; validSamples?: number };
@@ -14,36 +13,65 @@ function initialRange() {
 }
 
 function sampleTime(at?: string | number | null) {
-  if (at == null) return null;
-  const time = new Date(at);
-  return Number.isFinite(time.getTime()) ? <time dateTime={time.toISOString()}>{time.toLocaleString()}</time> : null;
+  const time = at == null ? NaN : new Date(at).getTime();
+  return Number.isFinite(time) ? new Date(time) : null;
 }
 
-const historyGroups = [
-  { value: 'system', label: '系统', metrics: ['cpu', 'memory', 'disk', 'load'] },
-  { value: 'network', label: '网络', metrics: ['rx', 'tx'] },
-] as const satisfies readonly { value: string; label: string; metrics: readonly HistoryMetric[] }[];
+const shortTime = new Intl.DateTimeFormat('zh-CN', {
+  month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
 
-function Chart({ metric, result, onZoom }: { metric: HistoryMetric; result?: HistoryResult; onZoom?: () => void }) {
-  const zoomButton = useRef<HTMLButtonElement>(null);
+function chartAxis(values: number[], metric: HistoryMetric) {
+  const low = Math.min(...values), high = Math.max(...values);
+  const zoomed = metric === 'memory' || metric === 'disk';
+  const padding = zoomed ? Math.max(1, (high - low) * 0.1) : Math.max(0.1, high * 0.08);
+  const floor = zoomed ? Math.max(0, low - padding) : Math.min(0, low);
+  const ceiling = Math.max(high + padding, floor + padding);
+  const ideal = (ceiling - floor) / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(ideal));
+  const step = ([1, 2, 2.5, 5, 10].find(value => value * magnitude >= ideal) ?? 10) * magnitude;
+  const first = Math.floor(floor / step), last = Math.ceil(ceiling / step);
+  const ticks = Array.from({ length: last - first + 1 }, (_, i) => Number(((first + i) * step).toPrecision(10)));
+  return { min: ticks[0], max: ticks.at(-1)!, ticks };
+}
+
+function Chart({ metric, result, from, to, onZoom }: {
+  metric: HistoryMetric; result?: HistoryResult; from: number; to: number; onZoom?: () => void;
+}) {
   const label = HISTORY_METRICS[metric];
-  const valid = result?.data?.filter((item) => Number.isFinite(item[1])) ?? [];
+  const points = (result?.data ?? []).filter(([at]) => Number.isFinite(at))
+    .map(([at, value]) => ({ at: at * 1000, value })).sort((a, b) => a.at - b.at);
+  const values = points.map(point => point.value).filter((value): value is number => value !== null && Number.isFinite(value));
+  const latest = values.at(-1);
   const empty = !result ? '正在读取历史…' : result.attempts === 0 ? '这个时间范围没有采集记录。' : result.attempts && result.successfulAttempts === 0 ? `这个时间范围的 ${result.attempts} 次采集均失败，没有有效指标。` : '这个时间范围没有这项指标的有效采样。';
-  return <section className="chart-card" data-zoomable={onZoom ? '' : undefined} onClick={onZoom && (() => {
-    zoomButton.current?.focus({ preventScroll: true });
-    onZoom();
-  })}>
+  return <section className="chart-card" data-metric={metric}>
     <div className="chart-head">
-      <h2>{label}</h2>
-      <span>{valid.length ? `最近采样 ${(valid.at(-1)![1] as number).toFixed(2)} ${result?.unit ?? ''}` : '暂无数据'}</span>
-      {onZoom ? <Button ref={zoomButton} size="xs" variant="ghost" aria-label={`放大${label}历史曲线`} aria-haspopup="dialog">放大</Button> : null}
+      <div>
+        <h2><i aria-hidden="true" />{label}</h2>
+        <div className="chart-latest">
+          {latest === undefined ? <span className="chart-missing">暂无数据</span> : <>
+            <span className="sr-only">区间最近读数 </span>{latest.toFixed(2)}<span className="chart-unit">{result?.unit}</span>
+          </>}
+        </div>
+      </div>
+      {onZoom && latest !== undefined ? <Button size="xs" variant="ghost" aria-label={`放大${label}历史曲线`} aria-haspopup="dialog" onClick={onZoom}>放大</Button> : null}
     </div>
-    {valid.length ? <TimeSeriesChart rows={result!.data!} series={[label]} unit={result?.unit} colors={['#f7a454']} label={`${label}历史曲线`} /> : <div className="chart-empty" role={result?.error ? 'alert' : 'status'}>{result?.error || empty}</div>}
+    {latest === undefined
+      ? <div className="chart-empty" role={result?.error ? 'alert' : 'status'}>{result?.error || empty}</div>
+      : <HistoryChart points={points} from={from} to={to} fixedRange detail
+          axis={chartAxis(values, metric)} height={onZoom ? 144 : 256}
+          gapMs={Infinity} unit={result?.unit ?? ''} label={`${label}历史曲线`}
+          formatValue={point => `${point.value!.toFixed(2)}${result?.unit ? ' ' + result.unit : ''}`} />}
   </section>;
 }
 
 function Detail({ context }: { context: WidgetContext }) {
-  const [range, setRange] = useState(initialRange); const [results, setResults] = useState<Record<string, HistoryResult>>({}); const [loading, setLoading] = useState(false); const [zoom, setZoom] = useState<HistoryMetric | null>(null); const row = (context.config?.row as string) || context.snapshot?.rows?.[0]?.id || ''; const name = context.title || context.snapshot?.rows?.find((item) => item.id === row)?.name || '机器详情';
+  const [range, setRange] = useState(initialRange);
+  const [results, setResults] = useState<Record<string, HistoryResult>>({});
+  const [rangeEnd, setRangeEnd] = useState(Date.now);
+  const [loading, setLoading] = useState(false);
+  const [zoom, setZoom] = useState<HistoryMetric | null>(null);
+  const row = (context.config?.row as string) || context.snapshot?.rows?.[0]?.id || ''; const name = context.title || context.snapshot?.rows?.find((item) => item.id === row)?.name || '机器详情';
   const request = useRef(0);
   const detailRequest = useRef(0);
   const selected = context.snapshot?.rows?.find(item => item.id === row);
@@ -68,7 +96,9 @@ function Detail({ context }: { context: WidgetContext }) {
   useEffect(() => { void loadDetail(); return () => { detailRequest.current++; }; }, [loadDetail]);
   const load = useCallback(async () => {
     const token = ++request.current;
+    const end = Date.now();
     setLoading(true);
+    setRangeEnd(end);
     setResults({});
     try {
       const entries = await Promise.all(HISTORY_METRIC_KEYS.map(async (metric): Promise<[string, HistoryResult]> => {
@@ -77,7 +107,7 @@ function Detail({ context }: { context: WidgetContext }) {
           ? {
               unit: metric === 'rx' || metric === 'tx' ? 'KB/s' : metric === 'load' ? '' : '%',
               data: Array.from({ length: 90 }, (_, index) => [
-                Date.now() / 1000 - Number(range) + index * Number(range) / 89,
+                end / 1000 - Number(range) + index * Number(range) / 89,
                 index > 35 && index < 43 ? null : Math.max(0, metric === 'load' ? 1 + Math.sin(index / 8) : 40 + 20 * Math.sin(index / 8)),
               ] as [number, number | null]),
             }
@@ -101,27 +131,68 @@ function Detail({ context }: { context: WidgetContext }) {
   const machineId = removed ? null : info?.machineId;
   const editUrl = machineId ? `machines.html?widgetSettings=1&row=${encodeURIComponent(machineId)}&machineTab=connection&returnRange=${encodeURIComponent(range)}${location.hash}` : null;
   const status = target?.statusLabel || ({ healthy: '采集正常', error: '采集失败', stale: '数据已过期', unknown: '尚未采集' } as Record<string, string>)[target?.status ?? 'unknown'] || '尚未采集';
-  const zoomResult = zoom ? results[zoom] : undefined;
-  return <><header className="mb-5 flex flex-col gap-3">
-    <div className="flex flex-wrap items-center justify-between gap-3"><h1>{name}</h1>{editUrl ? <a href={editUrl} className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--fh-accent)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--fh-accent)]">编辑机器</a> : null}</div>
-    {context.preview ? <p className="m-0 text-xs text-[var(--fh-muted)]">浏览器预览 · 模拟数据</p> : null}
-    <dl className="m-0 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-      <div className="min-w-0"><dt className="text-xs text-[var(--fh-muted)]">IP / 主机</dt><dd className="m-0 break-all"><code>{info?.address || (current?.error ? '读取失败' : info ? '未配置' : '读取中…')}</code>{info?.port ? <span className="ml-2 text-xs text-[var(--fh-muted)]">端口 {info.port}</span> : null}</dd></div>
-      <div><dt className="text-xs text-[var(--fh-muted)]">采集来源</dt><dd className="m-0">{target?.source || '—'}</dd></div>
-      <div><dt className="text-xs text-[var(--fh-muted)]">{info?.collection ? '最近尝试' : '最近采样'}</dt><dd className="m-0">{sampleTime(info?.collection?.lastAttemptAt ?? target?.at) || '尚无记录'}</dd></div>
-      {info?.collection ? <div><dt className="text-xs text-[var(--fh-muted)]">最近成功</dt><dd className="m-0">{sampleTime(info.collection.lastSuccessAt) || '尚无成功记录'}</dd></div> : null}
-    </dl>
-    <div className="border-t border-[var(--fh-border)] pt-3"><p className={`m-0 text-sm ${target?.status === 'error' ? 'text-[var(--fh-danger)]' : 'text-[var(--fh-muted)]'}`}>{status}</p>{collectionError ? <p className="mt-1 mb-0 whitespace-pre-wrap break-words text-sm text-[var(--fh-danger)]" role="alert">{collectionError}</p> : null}{current?.error || info?.connectionError ? <p className="mt-1 mb-0 text-sm text-[var(--fh-danger)]" role="alert">{current?.error || info?.connectionError}</p> : null}{removed ? <p className="mt-1 mb-0 text-sm text-[var(--fh-danger)]" role="alert">目标已移除，请重新选择机器。</p> : null}</div>
-  </header><main><div className="toolbar"><Button size="sm" onClick={() => { void load(); void loadDetail(); }} disabled={loading}>{loading ? '读取中…' : '刷新'}</Button><label>时间范围<Select options={HISTORY_RANGES} value={range} onChange={setRange} ariaLabel="时间范围" /></label></div><Tabs defaultValue="system" className="history-detail-tabs">
-      <Tabs.List aria-label="监控指标" className="history-detail-tablist">
-        {historyGroups.map(({value, label}) => <Tabs.Trigger key={value} value={value}>{label}</Tabs.Trigger>)}
-      </Tabs.List>
-      {historyGroups.map(({value, metrics}) => <Tabs.Panel key={value} value={value}>
-        <div className="history-detail-charts">
-          {metrics.map(metric => <Chart key={metric} metric={metric} result={results[metric]} onZoom={() => setZoom(metric)} />)}
+  const success = sampleTime(info?.collection ? info.collection.lastSuccessAt : target?.at);
+  const attempt = sampleTime(info?.collection?.lastAttemptAt);
+  const separateAttempt = attempt && attempt.getTime() !== success?.getTime() ? attempt : null;
+  const error = current?.error || info?.connectionError;
+  const statusKind = target?.status ?? 'unknown';
+  const end = Math.max(rangeEnd, ...Object.values(results).map(result => (result.data?.at(-1)?.[0] ?? 0) * 1000));
+  const start = Math.min(rangeEnd - Number(range) * 1000, ...Object.values(results).map(result => (result.data?.[0]?.[0] ?? Infinity) * 1000));
+  const statusTimeLabel = info?.collection ? '最近成功' : '最近采样';
+  return <>
+    <header className="machine-detail-header">
+      <div className="machine-detail-heading">
+        <div className="machine-detail-title">
+          <h1>{name}</h1><span className="collection-status" data-status={statusKind}>{status}</span>
         </div>
-      </Tabs.Panel>)}
-    </Tabs><p className="note">显示已保存的监控采样。未采集、FlowHub 未运行的时段保留空档。</p></main><DialogShell open={zoom !== null} onOpenChange={(open) => !open && setZoom(null)} title={zoom ? HISTORY_METRICS[zoom] : ''} contentClassName="zoom-content">{zoom && <Chart metric={zoom} result={zoomResult} />}</DialogShell></>;
+        {editUrl ? <a href={editUrl} className="machine-edit">编辑机器</a> : null}
+      </div>
+      <div className="machine-detail-meta">
+        <span>
+          <code>{info?.address || (current?.error ? '读取失败' : info ? '未配置' : '读取中…')}</code>
+          {info?.port ? <span className="connection-port">端口 {info.port}</span> : null}
+        </span>
+        {target?.source && <span>{target.source}</span>}
+        <span>{statusTimeLabel} {success
+          ? <time dateTime={success.toISOString()} title={success.toLocaleString()}>{shortTime.format(success)}</time>
+          : '暂无记录'}</span>
+      </div>
+      {separateAttempt && <details className="collection-details">
+        <summary>采集详情</summary>
+        <div>最近尝试 <time dateTime={separateAttempt.toISOString()}>{separateAttempt.toLocaleString()}</time></div>
+      </details>}
+      {collectionError && <p className="machine-error" role="alert">{collectionError}</p>}
+      {error && <p className="machine-error" role="alert">{error}</p>}
+      {removed && <p className="machine-error" role="alert">目标已移除，请重新选择机器。</p>}
+    </header>
+    <main>
+      <div className="history-toolbar">
+        <h2>历史趋势</h2>
+        <div className="history-controls">
+          <fieldset className="history-range">
+            <legend className="sr-only">时间范围</legend>
+            {HISTORY_RANGES.map(({ value, label }) => <label key={value} title={label}>
+              <input className="sr-only" type="radio" name="machine-history-range" value={value}
+                checked={range === value} onChange={() => setRange(value)} />
+              <span>{label.replace(/^最近 /, '')}</span>
+            </label>)}
+          </fieldset>
+          <Button size="sm" disabled={loading} onClick={() => { void load(); void loadDetail(); }}>
+            {loading ? '读取中…' : '刷新'}
+          </Button>
+        </div>
+      </div>
+      <div className="history-detail-charts" aria-busy={loading}>
+        {HISTORY_METRIC_KEYS.map(metric =>
+          <Chart key={metric} metric={metric} result={results[metric]} from={start} to={end} onZoom={() => setZoom(metric)} />)}
+      </div>
+      <p className="history-note">{context.preview && '模拟数据 · '}空档表示缺少有效采样。纵轴按指标的读数范围调整。</p>
+    </main>
+    <DialogShell open={zoom !== null} onOpenChange={open => !open && setZoom(null)}
+      title={zoom ? `${HISTORY_METRICS[zoom]}历史曲线` : ''} className="machine-chart-dialog" contentClassName="machine-chart-dialog-content">
+      {zoom && <Chart metric={zoom} result={results[zoom]} from={start} to={end} />}
+    </DialogShell>
+  </>;
 }
 
 const root = document.querySelector('#widget-root');

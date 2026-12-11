@@ -33,6 +33,7 @@ test('common Select contains wheel scrolling and only follows deliberate keyboar
         useState(initial) { const index = cursor++; if (!(index in slots)) slots[index] = initial; return [slots[index], next => { slots[index] = typeof next === 'function' ? next(slots[index]) : next; }]; },
       };
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
+      if (name === './DisclosureChevron') return { DisclosureChevron: () => null };
       if (name === './cx') return { cx: (...args) => args.filter(Boolean).join(' ') };
       throw Error(name);
     },
