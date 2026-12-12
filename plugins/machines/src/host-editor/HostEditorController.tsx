@@ -113,11 +113,19 @@ export const HostEditorController = forwardRef<HostEditorControllerHandle, HostE
   const bastionTarget = useRef('');
   const baseline = useRef(profileSignature(EMPTY_VALUE));
   const loadVersion = useRef(0);
+  const probeVersion = useRef(0);
+  const original = useRef(EMPTY_VALUE);
+  function initialize(next: HostEditorValue) {
+    original.current = next;
+    setValue(next);
+  }
 
   async function readSsh(alias: string, current: HostEditorValue): Promise<HostEditorValue> {
     if (!api) return current;
     setLoadState({ status: 'loading', message: '正在加载这台机器的 SSH 配置…' });
+    const version = loadVersion.current;
     const result = await api('sshRead', { alias }) as SshReadResult;
+    if (version !== loadVersion.current) return current;
     revision.current = result.revision;
     loadedAlias.current = alias;
     const next: HostEditorValue = {
@@ -131,13 +139,16 @@ export const HostEditorController = forwardRef<HostEditorControllerHandle, HostE
 
   async function openEditor(hostId?: string, options?: { copy?: boolean; tab?: HostEditorTab }): Promise<void> {
     const version = ++loadVersion.current;
+    ++probeVersion.current;
+    initialize(EMPTY_VALUE);
+    setLoadState(idle());
     sshAlias.current = `flowhub-${crypto.randomUUID()}`;
     bastionTarget.current = '';
     setOpen(true); setTab(options?.tab ?? 'basic'); setErrors({}); setTestState(idle('尚未测试当前连接')); setOperationState(idle()); setSaving(false);
     revision.current = ''; loadedAlias.current = ''; baseline.current = profileSignature(EMPTY_VALUE);
     const regions = window.FlowHubMachineRegions;
     setResolvedCountryOptions(countryOptions ?? (regions?.length ? [{ value: '', label: '不设置' }, ...regions.map((region) => ({ value: region.code, label: region.label, search: region.search }))] : undefined));
-    if (!api) { setValue({ ...EMPTY_VALUE, alias: sshAlias.current }); return; }
+    if (!api) { initialize({ ...EMPTY_VALUE, alias: sshAlias.current }); return; }
     try {
       const state = await api('state') as MachineState;
       if (version !== loadVersion.current) return;
@@ -155,13 +166,13 @@ export const HostEditorController = forwardRef<HostEditorControllerHandle, HostE
         if (host && !options?.copy) sshAlias.current = host.alias;
         next.alias = sshAlias.current;
       }
-      setValue(next);
+      initialize(next);
       if (host && !host.bastion) {
         try {
           next = await readSsh(host.alias, next);
           if (version !== loadVersion.current) return;
           if (options?.copy) { next = { ...next, id: '', alias: sshAlias.current }; loadedAlias.current = ''; }
-          setValue(next);
+          initialize(next);
         } catch (reason) {
           if (version === loadVersion.current) setLoadState({ status: 'error', message: `配置加载失败：${errorText(reason)}。请重试后保存。` });
         }
@@ -171,10 +182,14 @@ export const HostEditorController = forwardRef<HostEditorControllerHandle, HostE
     }
   }
 
-  function close(): void { ++loadVersion.current; setOpen(false); setValue((current) => ({ ...current, sshPassword: '' })); onClosed?.(); }
+  function close(): void { ++probeVersion.current; ++loadVersion.current; setOpen(false); setValue((current) => ({ ...current, sshPassword: '' })); onClosed?.(); }
   useImperativeHandle(ref, () => ({ open: openEditor, close }));
 
   const change: HostEditorActions['onChange'] = (field, next) => {
+    if (field.startsWith('ssh') || field === 'connectionType') {
+      ++probeVersion.current;
+      setTestState(idle());
+    }
     if (field === 'connectionType') {
       if (value.connectionType === 'ssh') sshAlias.current = value.alias;
       else bastionTarget.current = value.alias;
@@ -220,7 +235,7 @@ export const HostEditorController = forwardRef<HostEditorControllerHandle, HostE
       };
       await api('hosts', { hosts: [...state.config.hosts.filter((item) => item.id !== id), host] });
       const nextValue = { ...value, id, sshPassword: '' };
-      setValue(nextValue); baseline.current = profileSignature(nextValue);
+      initialize(nextValue); baseline.current = profileSignature(nextValue);
       setOperationState({ status: 'success', message: savedSsh ? '机器连接配置已保存。' : '机器已保存。' });
       onSaved?.(host);
       if (!window.machineSettingsReady) setOpen(false);
@@ -233,20 +248,29 @@ export const HostEditorController = forwardRef<HostEditorControllerHandle, HostE
     const changedProfile = !value.id || loadedAlias.current !== value.alias.trim() || profileSignature(value) !== baseline.current;
     const nextErrors = validate(value, changedProfile);
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length) { setTab('connection'); return; }
+    if (Object.keys(nextErrors).length) { setTab(nextErrors.name || nextErrors.group || nextErrors.expiresLocal ? 'basic' : 'connection'); return; }
     if (value.sshPassword || (changedProfile && value.sshAuth === 'password')) { setTestState({ status: 'error', message: '请先保存密码和连接配置，再测试连接。' }); return; }
+    const version = ++probeVersion.current;
     setTestState({ status: 'loading', message: '正在执行 SSH 握手与认证…' });
     try {
       const result = await api('sshProbe', changedProfile ? { alias: value.alias.trim(), profile: profileFrom(value) } : { alias: value.alias.trim() }) as { success: boolean; reason: string; durationMs?: number };
+      if (version !== probeVersion.current) return;
       const duration = typeof result.durationMs === 'number' && Number.isFinite(result.durationMs) && result.durationMs >= 0 ? `（${result.durationMs} ms）` : '';
       setTestState({ status: result.success ? 'success' : 'error', message: `${result.reason || (result.success ? '连接测试成功' : '连接测试失败')}${duration}` });
-    } catch (reason) { setTestState({ status: 'error', message: errorText(reason) }); }
+    } catch (reason) { if (version === probeVersion.current) setTestState({ status: 'error', message: errorText(reason) }); }
   }
 
   const actions: HostEditorActions = {
     onChange: change, onTabChange: setTab, onClose: close, onSave: save, onProbeSsh: probe,
     onRetrySsh: async () => {
-      try { setValue(await readSsh(value.alias.trim(), value)); } catch (reason) { setLoadState({ status: 'error', message: `配置加载失败：${errorText(reason)}。请重试后保存。` }); }
+      const version = loadVersion.current;
+      try {
+        const next = await readSsh(value.alias.trim(), value);
+        if (version !== loadVersion.current) return;
+        const fields = (Object.keys(next) as HostEditorField[]).filter(key => key.startsWith('ssh'));
+        original.current = { ...original.current, ...Object.fromEntries(fields.map(key => [key, next[key]])) };
+        setValue(next);
+      } catch (reason) { if (version === loadVersion.current) setLoadState({ status: 'error', message: `配置加载失败：${errorText(reason)}。请重试后保存。` }); }
     },
     onChooseIdentity: async () => {
       if (!api) return;
@@ -255,7 +279,8 @@ export const HostEditorController = forwardRef<HostEditorControllerHandle, HostE
     },
   };
 
-  return <HostEditor open={open} value={value} activeTab={tab} actions={actions} groups={groups} countryOptions={resolvedCountryOptions} errors={errors} loadState={loadState} testState={testState} operationState={operationState} saving={saving} saved={Boolean(value.id)} monitoringApi={api ?? undefined} />;
+  const dirty = (Object.keys(value) as HostEditorField[]).some(key => value[key] !== original.current[key]);
+  return <HostEditor dirty={dirty} open={open} value={value} activeTab={tab} actions={actions} groups={groups} countryOptions={resolvedCountryOptions} errors={errors} loadState={loadState} testState={testState} operationState={operationState} saving={saving} saved={Boolean(value.id)} monitoringApi={api ?? undefined} />;
 });
 
 declare global {

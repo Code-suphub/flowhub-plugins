@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Field, Input, Select } from '@flowhub/plugin-common/react';
+import { EditorIcon } from './EditorIcon';
 import type { HostEditorMachineApi } from './types';
 
 type Policy = { mode: 'system' | 'direct' | 'proxy'; proxy: string; extraPorts: number[] };
@@ -55,8 +56,14 @@ export function NetworkSettings({ alias, api, saved }: { alias: string; api?: Ho
     finally { if (version === generation.current) setBusy(false); }
   }
 
-  return <section className="host-editor__section">
-    <div className="host-editor__section-head"><h3>网络策略</h3></div>
+  const policyLabel = { system: '跟随系统', direct: 'Clash 直连', proxy: 'Clash 指定代理组' };
+  return <details className="host-editor__network" onToggle={event => {
+    if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'nearest' });
+  }}>
+    <summary><EditorIcon name="right" />网络策略
+      <span>{failed ? '查看错误' : busy ? '读取中…' : snapshot ? policyLabel[snapshot.policy.mode] : '尚未设置'}</span>
+    </summary>
+    <div className="host-editor__network-body">
     {!saved || !api ? <p className="host-editor__locked-note">保存机器后可设置网络策略。</p> : <>
       <p>策略使用已保存的主机地址；修改地址、端口或跳板机前先恢复跟随系统。Clash 策略匹配此目标地址的 SSH 和附加端口，影响访问这些端口的所有程序，并写入当前订阅。</p>
       {snapshot ? <>
@@ -84,5 +91,6 @@ export function NetworkSettings({ alias, api, saved }: { alias: string; api?: Ho
       <Button variant="secondary" disabled={busy} onClick={() => setReload((value) => value + 1)}>{busy ? '正在读取…' : '重新检测'}</Button>
       {notice ? <p role={failed ? 'alert' : 'status'} aria-live="polite">{notice}</p> : null}
     </>}
-  </section>;
+    </div>
+  </details>;
 }

@@ -86,6 +86,7 @@ export interface HostEditorProps {
   loadState?: HostEditorAsyncState;
   testState?: HostEditorAsyncState;
   operationState?: HostEditorAsyncState;
+  dirty?: boolean;
   saving?: boolean;
   saved?: boolean;
   monitoringApi?: HostEditorMachineApi;

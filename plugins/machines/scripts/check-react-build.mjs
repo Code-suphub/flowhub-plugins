@@ -29,7 +29,8 @@ for (const reference of ['react/widget-editor.js', 'react/widget-editor.css']) {
 const bundle = fs.readFileSync(path.join(ui, 'react/widget-editor.js'), 'utf8');
 const machinesHtml = fs.readFileSync(path.join(ui, 'machines.html'), 'utf8');
 for (const reference of ['react/fleet.js', 'react/fleet.css']) {
-  if (!machinesHtml.includes(reference)) throw new Error(`machines 页面未引用 ${reference}`);
+  const hash = createHash('sha256').update(fs.readFileSync(path.join(ui, reference))).digest('hex').slice(0, 12);
+  if (!machinesHtml.includes(reference + '?v=' + hash)) throw new Error(`machines 页面未引用 ${reference}`);
 }
 const fleetBundle = fs.readFileSync(path.join(ui, 'react/fleet.js'), 'utf8');
 if (machinesHtml.includes('machine-tabs.js') || fs.existsSync(path.join(ui, 'machine-tabs.js'))) {
@@ -43,11 +44,11 @@ if (fleetBundle.includes('flowhub:fleet-action') || /\.FlowHubFleet\b/.test(flee
   throw new Error('React 构建不应保留旧列表事件桥接');
 }
 const bundles = [bundle, fleetBundle, ...['card', 'detail'].map(name => fs.readFileSync(path.join(ui, `widget/${name}.js`), 'utf8'))];
-for (const name of ['card', 'detail']) {
+for (const name of ['card', 'detail', 'editor']) {
   const page = fs.readFileSync(path.join(ui, `widget-${name}.html`), 'utf8');
   if (page.includes('data-flowhub-common')) throw new Error(`Widget ${name} 包含未处理的资源占位符`);
   for (const extension of ['js', 'css']) {
-    const asset = `widget/${name}.${extension}`;
+    const asset = name === 'editor' ? `react/widget-editor.${extension}` : `widget/${name}.${extension}`;
     const hash = createHash('sha256').update(fs.readFileSync(path.join(ui, asset))).digest('hex').slice(0, 12);
     if (!page.includes(`${asset}?v=${hash}`)) throw new Error(`Widget ${name} 未引用当前构建产物 ${asset}`);
   }

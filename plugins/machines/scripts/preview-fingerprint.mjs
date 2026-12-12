@@ -226,6 +226,26 @@ const INTERACTIONS = `(async () => {
     check(!document.querySelector('.fh-combobox__menu'), '所属控件隐藏时搜索选项应关闭');
     owner.style.display = ''; await tick();
     check(!document.querySelector('.fh-combobox__menu'), '所属控件重新显示时不能自动复活旧选项');
+    const click = async title => {
+      const button = [...document.querySelectorAll('button')].find(node =>
+        node.textContent.trim() === title || node.getAttribute('aria-label') === title);
+      check(button, '找不到编辑操作 ' + title);
+      button.click(); await tick();
+    };
+    await click('全部');
+    check(window.FlowHubWidget.validate().metrics.length === 8, '全部预设应包含八项指标');
+    await click('调整顺序');
+    await click('上移内存'); await click('上移负载');
+    const saved = window.FlowHubWidget.validate();
+    check(saved.displayOrder[0] === 'memory' && saved.displayOrder[3] === 'load', '两组顺序应独立保存');
+    await click('修改前');
+    check(document.querySelector('.fh-gauge .unit')?.textContent === 'CPU', '修改前应显示初始配置');
+    init({ config: saved, snapshot: { rows: [{id:'netdata-one',name:'同名机器',source:'Netdata'}] } });
+    await tick();
+    check(document.querySelector('.fh-gauge .unit')?.textContent === '内存', '重新打开后仪表顺序丢失');
+    check(document.querySelector('.ordered-metrics > div')?.dataset.metric === 'load', '重新打开后信息顺序丢失');
+    await click('恢复默认');
+    check(!window.FlowHubWidget.validate().displayOrder, '恢复默认应清除自定义排序');
   }
   if (location.pathname.includes('card')) {
     const card = document.querySelector('.card');

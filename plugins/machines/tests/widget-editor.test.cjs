@@ -47,3 +47,16 @@ test('React editor build guard keeps the host bridge and rejects stale editor as
   assert.match(check, /widget\/widget-editor\.js/);
   assert.match(check, /widget\/widget-editor\.css/);
 });
+
+test('display order preserves hidden fields, ignores invalid keys and never crosses areas', () => {
+  const exports = {};
+  const source = fs.readFileSync(path.join(pluginRoot, 'src/widget/order.ts'), 'utf8');
+  vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { exports });
+  const { displayOrder, moveMetric } = exports;
+  const initial = displayOrder(['expiry', 'disk', 'cpu', 'cpu', 'invalid']);
+  assert.deepEqual([...initial], ['disk', 'cpu', 'memory', 'expiry', 'traffic', 'load', 'uptime', 'tx', 'rx']);
+  assert.deepEqual([...moveMetric(initial, 'cpu', 'traffic')], [...initial]);
+  const moved = moveMetric(initial, 'rx', 'traffic');
+  assert.deepEqual([...displayOrder(JSON.parse(JSON.stringify(moved)))], ['disk', 'cpu', 'memory', 'expiry', 'rx', 'traffic', 'load', 'uptime', 'tx']);
+  assert.equal(initial.at(-1), 'rx');
+});

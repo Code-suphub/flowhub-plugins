@@ -11,7 +11,7 @@ export interface DisplayOption {
 }
 
 export const DISPLAY_OPTIONS: readonly DisplayOption[] = [
-  { value: 'traffic', label: '流量（采集量／套餐余量）' },
+  { value: 'traffic', label: '流量用量' },
   { value: 'cpu', label: 'CPU' },
   { value: 'memory', label: '内存' },
   { value: 'disk', label: '磁盘' },
@@ -35,7 +35,7 @@ export const EDITOR_LABELS = {
   loading: '正在读取组件配置…',
   noMachines: '没有可用机器，请先在机器管理中添加机器。',
   selectMachine: '请选择目标机器',
-  selectMetric: '至少选择一个显示指标',
+  selectMetric: '请至少选择一项系统、网络或运行时间指标',
 } as const;
 
 export function machineOptionsFromRows(rows: readonly MachineRow[]) {
@@ -49,7 +49,7 @@ export function machineOptionsFromRows(rows: readonly MachineRow[]) {
 export function selectedOptionsFromConfig(
   config: StoredMachineWidgetConfig | undefined,
 ): DisplayOptionKey[] {
-  const metrics = config?.metrics ?? DEFAULT_METRICS;
+  const metrics = Array.isArray(config?.metrics) ? config.metrics : DEFAULT_METRICS;
 
   return DISPLAY_OPTIONS.flatMap(({ value }) => {
     if (value === 'country') {
@@ -61,3 +61,17 @@ export function selectedOptionsFromConfig(
     return metrics.includes(value) ? [value] : [];
   });
 }
+
+export const optionLabels = Object.fromEntries(DISPLAY_OPTIONS.map(({ value, label }) => [value, label])) as Record<DisplayOptionKey, string>;
+
+export const optionGroups: { title: string; keys: DisplayOptionKey[] }[] = [
+  { title: '系统资源', keys: ['cpu', 'memory', 'disk', 'load'] },
+  { title: '网络与流量', keys: ['rx', 'tx', 'traffic'] },
+  { title: '机器信息', keys: ['uptime', 'expiry', 'country'] },
+];
+
+export const presets: { title: string; keys: DisplayOptionKey[] }[] = [
+  { title: '精简', keys: [...DEFAULT_METRICS, 'country'] },
+  { title: '日常', keys: [...DEFAULT_METRICS, 'rx', 'tx', 'uptime', 'country'] },
+  { title: '全部', keys: DISPLAY_OPTIONS.map(({ value }) => value) },
+];

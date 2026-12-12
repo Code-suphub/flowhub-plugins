@@ -41,7 +41,9 @@ test('SSH identity is automatic, stable on rename, independent on copy and mode 
   await handle.open(); render();
   const alias = props.value.alias;
   assert.match(alias, /^flowhub-[a-f0-9-]+$/);
+  assert.equal(props.dirty, false);
   change('name', '新加坡服务器');
+  assert.equal(props.dirty, true);
   change('sshHostname', 'example.test');
   change('sshUser', 'root');
   change('connectionType', 'bastion');
@@ -50,11 +52,18 @@ test('SSH identity is automatic, stable on rename, independent on copy and mode 
   change('connectionType', 'ssh');
   assert.equal(props.value.alias, alias);
   await props.actions.onSave(); render();
+  assert.equal(props.dirty, false);
   assert.equal(hosts[0].alias, alias);
   assert.deepEqual(writes, [alias]);
   await props.actions.onProbeSsh(); render();
   assert.equal(props.testState.status, 'success');
   assert.equal(props.testState.message, '共享会话 hostname 查询完成');
+  const pending = props.actions.onProbeSsh();
+  change('sshPort', '2200');
+  await pending; render();
+  assert.equal(props.testState.status, 'idle', '上次连接结果不能覆盖新配置');
+  change('sshPort', '22');
+  assert.equal(props.dirty, false);
   probeResult = { success: false, reason: '共享会话 hostname 查询失败', durationMs: 23 };
   await props.actions.onProbeSsh(); render();
   assert.equal(props.testState.status, 'error');
@@ -62,6 +71,7 @@ test('SSH identity is automatic, stable on rename, independent on copy and mode 
   await handle.open(hosts[0].id); render();
   change('name', '改名后');
   await props.actions.onSave(); render();
+  assert.equal(props.dirty, false);
   assert.equal(hosts[0].alias, alias);
   await handle.open(hosts[0].id, { copy: true }); render();
   assert.notEqual(props.value.alias, alias);

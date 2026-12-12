@@ -112,24 +112,24 @@ const VIEWS = [
       if (!connection) throw Error('连接配置页签缺失');
       connection.click();
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-      if (!document.querySelector('#host-editor-connection-type')) throw Error('连接方式下拉框缺失');
+      if (!document.querySelector('#host-editor-connection-type')) throw Error('连接方式分段选择缺失');
       if (document.querySelector('.host-editor__section--connection').textContent.includes('连接类型')) throw Error('连接方式标签重复');
       const footerActions = [...document.querySelectorAll('dialog.host-editor[open] .host-editor__shell > footer button')].map(button => button.textContent.trim());
       if (footerActions.join('|') !== '测试连接|取消|保存') throw Error('连接配置页脚操作异常: ' + footerActions.join('|'));
       if (document.querySelector('.host-editor__test-bar button')) throw Error('连接测试仍留在滚动内容区');
       const authHeading = document.querySelector('.host-editor__section-head--action h3');
-      const authSwitch = document.querySelector('.host-editor__section-head--action .host-editor__auth-switch');
+      const authSwitch = document.querySelector('.host-editor__section-head--action #host-editor-auth');
       if (!authHeading || !authSwitch || document.querySelector('.host-editor__section-head--action p')) throw Error('认证方式切换未移到标题同行或旧说明仍在');
       if (innerWidth > 440 && Math.abs(authHeading.getBoundingClientRect().top + authHeading.getBoundingClientRect().height / 2 - authSwitch.getBoundingClientRect().top - authSwitch.getBoundingClientRect().height / 2) > 3) throw Error('认证方式与私钥／密码切换没有对齐');
-      authSwitch.querySelector('[role="radio"][aria-checked="false"]').click();
+      authSwitch.querySelector('input:not(:checked)').click();
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       if (!document.querySelector('#host-editor-password')) throw Error('密码认证切换失效');
-      document.querySelector('.host-editor__auth-switch [role="radio"][aria-checked="false"]').click();
+      document.querySelector('#host-editor-auth input:not(:checked)').click();
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       if (!['host-editor-hostname','host-editor-user','host-editor-port'].every(id => document.querySelector('label[for="' + id + '"] .fh-field__required') && document.querySelector('#' + id).required)) throw Error('SSH 必填字段缺少标记');
       const hostLabel = document.querySelector('label[for="host-editor-hostname"]').getBoundingClientRect();
       const hostInput = document.querySelector('#host-editor-hostname').getBoundingClientRect();
-      if (innerWidth > 440 ? Math.abs(hostLabel.top + hostLabel.height / 2 - hostInput.top - hostInput.height / 2) > 3 || hostLabel.right >= hostInput.left : hostInput.top < hostLabel.bottom) throw Error('主机地址标签与输入框的响应式排列异常');
+      if (hostInput.top < hostLabel.bottom || Math.abs(hostLabel.left - hostInput.left) > 2) throw Error('主机地址标签与输入框的响应式排列异常');
       const pathLabel = document.querySelector('label[for="host-editor-path"]');
       const pathRect = pathLabel.getBoundingClientRect();
       const pathTarget = document.elementFromPoint(pathRect.left + pathRect.width / 2, pathRect.top + pathRect.height / 2);
@@ -143,18 +143,17 @@ const VIEWS = [
       document.querySelector('#host-editor-path-listbox')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       const connectionInput = document.querySelector('#host-editor-connection-type').getBoundingClientRect();
       const authInput = authSwitch.getBoundingClientRect();
-      if (innerWidth > 440 && (Math.abs(connectionInput.left - hostInput.left) > 2 || Math.abs(authInput.left - hostInput.left) > 2)) throw Error('连接方式或认证方式没有与主机地址输入框左对齐');
-      document.querySelector('#host-editor-connection-type').click();
-      for (let i=0; i<100 && !document.querySelector('#host-editor-connection-type-listbox'); i++) await new Promise(resolve=>setTimeout(resolve,20));
-      [...document.querySelectorAll('#host-editor-connection-type-listbox [role="option"]')].find(option => option.textContent.includes('堡垒机交互会话')).click();
+      if (Math.abs(connectionInput.right - authInput.right) > 2) throw Error('连接方式和身份认证应右对齐');
+      if (!document.querySelector('.host-editor__network:not([open])')) throw Error('网络策略默认应收起');
+      const port = document.querySelector('#host-editor-port').getBoundingClientRect();
+      if (Math.abs(port.top - hostInput.top) > 2 || port.width >= hostInput.width) throw Error('地址与端口排布不符合设计');
+      document.querySelector('#host-editor-connection-type input[value="bastion"]').click();
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       const script = document.querySelector('#host-editor-relay-script')?.getBoundingClientRect();
       const command = document.querySelector('#host-editor-command')?.getBoundingClientRect();
       if (!script || !command || command.top - script.bottom < 8 || Math.abs(command.left - script.left) > 2) throw Error('堡垒机输入控件没有对齐或缺少间距');
       if (innerWidth > 440 && (script.width > 570 || command.width > 340)) throw Error('堡垒机输入控件过宽');
-      document.querySelector('#host-editor-connection-type').click();
-      for (let i=0; i<100 && !document.querySelector('#host-editor-connection-type-listbox'); i++) await new Promise(resolve=>setTimeout(resolve,20));
-      [...document.querySelectorAll('#host-editor-connection-type-listbox [role="option"]')].find(option => option.textContent.includes('普通 SSH')).click();
+      document.querySelector('#host-editor-connection-type input[value="ssh"]').click();
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       [...document.querySelectorAll('dialog.host-editor [role="tab"]')].find(tab => tab.textContent === '基础信息').click();
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -179,9 +178,9 @@ const VIEWS = [
         panelWidth: Math.round(panel.getBoundingClientRect().width), selectWidth: Math.round(trigger.width),
         inline: Math.abs(heading.top + heading.height/2 - trigger.top - trigger.height/2) < 2 };
     })()`,
-    columns: [['宽度',r=>r.width],['弹窗数',r=>r.dialogs],['溢出',r=>r.overflow],['内容宽',r=>r.panelWidth],['下拉宽',r=>r.selectWidth],['同行',r=>r.inline]],
+    columns: [['宽度',r=>r.width],['弹窗数',r=>r.dialogs],['溢出',r=>r.overflow],['内容宽',r=>r.panelWidth],['切换宽',r=>r.selectWidth],['同行',r=>r.inline]],
     check: r => r.dialogs !== 1 || r.overflow > 1 || r.panelOverflow > 1
-      || (r.width > 440 ? r.selectWidth > 280 || !r.inline : r.inline || Math.abs(r.selectWidth - r.panelWidth) > 1)
+      || (r.selectWidth > 200 || r.selectWidth < 100 || !r.inline)
       ? [r.width+'px 连接方式布局异常'] : [],
   },
   ...['netdata', 'traffic'].map(view => ({
@@ -208,9 +207,9 @@ const VIEWS = [
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       await wait('dialog.host-editor[open]');
       const monitoringTab = [...document.querySelectorAll('dialog.host-editor [role="tab"]')].find(el=>el.textContent==='监控与流量');
-      const monitoringHelp = document.querySelector('dialog.host-editor .host-editor__tab-help .fh-help__trigger');
-      if (!monitoringTab || !monitoringHelp || monitoringHelp.getBoundingClientRect().left - monitoringTab.getBoundingClientRect().right > 8) throw Error('监控与流量说明未贴近页签');
-      [...document.querySelectorAll('dialog.host-editor [role="tab"]')].find(el=>el.textContent==='监控与流量').click();
+      monitoringTab.click();
+      await wait('.host-editor__tab-help .fh-help__trigger');
+      if (!document.querySelector('dialog.host-editor header .host-editor__tab-help')) throw Error('监控与流量说明未放在标题栏');
       await wait('.monitor-workspace__sources');
       if (document.querySelector('.monitor-workspace__sources .fh-help')) throw Error('监控说明仍放在数据来源切换栏');
       const sources = [...document.querySelectorAll('.monitor-workspace__sources > button')];
@@ -227,7 +226,7 @@ const VIEWS = [
       if (document.querySelector('.nd-panel .nd-config-actions')) throw Error('Netdata actions remain inside the scrollable panel');
       const completion = [...footer.querySelectorAll('button')].find(button => button.textContent.trim() === '完成').getBoundingClientRect();
       if (innerWidth > 540 && [...footer.querySelectorAll('.host-editor__monitoring-actions button')].some(button => button.getBoundingClientRect().right > completion.left)) throw Error('Netdata actions are not to the left of completion');
-      const body = document.querySelector('dialog.host-editor .fh-dialog-shell__content > div');
+      const body = document.querySelector('dialog.host-editor .host-editor__tab-panel');
       const checkSelect = async id => {
         const trigger = await wait('#' + id);
         trigger.scrollIntoView({ block: 'center' });
@@ -281,11 +280,11 @@ const VIEWS = [
       if (networkControl.getBoundingClientRect().width > 422) throw Error('Netdata network field is too wide');
       const agentLabel = document.querySelector('label[for="nd-name"]').getBoundingClientRect();
       const agentInput = document.querySelector('#nd-name').getBoundingClientRect();
-      if (innerWidth > 440 ? Math.abs(agentLabel.top + agentLabel.height / 2 - agentInput.top - agentInput.height / 2) > 3 || agentLabel.right >= agentInput.left : agentInput.top < agentLabel.bottom) throw Error('Agent 名称标签与输入框的响应式排列异常');
+      if (agentInput.top < agentLabel.bottom || Math.abs(agentLabel.left - agentInput.left) > 2) throw Error('Agent 名称标签与输入框的响应式排列异常');
       if (!['nd-name','nd-url'].every(id => document.querySelector('label[for="' + id + '"] .fh-field__required') && document.querySelector('#' + id).required)) throw Error('Agent 必填字段缺少标记');
       const networkLabel = document.querySelector('label[for="nd-network"]').getBoundingClientRect();
       const networkInput = networkControl.getBoundingClientRect();
-      if (innerWidth > 440 ? Math.abs(networkLabel.top + networkLabel.height / 2 - networkInput.top - networkInput.height / 2) > 3 || networkLabel.right >= networkInput.left : networkInput.top < networkLabel.bottom) throw Error('网速指标标签与下拉框的响应式排列异常');
+      if (networkInput.top < networkLabel.bottom || Math.abs(networkLabel.left - networkInput.left) > 2) throw Error('网速指标标签与下拉框的响应式排列异常');
       if (Math.abs(networkInput.left - agentInput.left) > 2) throw Error('网速指标下拉框未与 Agent 名称输入框对齐');
       if (!networkControl.querySelector('svg')?.getBoundingClientRect().width) throw Error('网速指标下拉框缺少搜索图标');
       const install = document.querySelector('details.nd-install');
@@ -320,9 +319,9 @@ const VIEWS = [
       ${view === 'traffic' ? `
       if ([...footer.querySelectorAll('button')].map(button => button.textContent.trim()).join('|') !== '查询流量|保存配置|完成' || document.querySelector('.ct-panel .ct-actions')) throw Error('Cloud traffic actions are not exclusively in the footer');
       const providerLabel = document.querySelector('label[for="ct-provider"]').getBoundingClientRect();
-      const providerInput = document.querySelector('#ct-provider').getBoundingClientRect();
-      if (innerWidth > 440 ? Math.abs(providerLabel.top + providerLabel.height / 2 - providerInput.top - providerInput.height / 2) > 3 || providerLabel.right >= providerInput.left : providerInput.top < providerLabel.bottom) throw Error('服务商标签与下拉框的响应式排列异常');
-      const providerControl = document.querySelector('.ct-provider .fh-combobox__control').getBoundingClientRect();
+      const providerInput = document.querySelector('#ct-provider');
+      const providerControl = providerInput.closest('.fh-combobox__control').getBoundingClientRect();
+      if (providerControl.top < providerLabel.bottom || Math.abs(providerControl.left - providerLabel.left) > 2) throw Error('服务商标签应位于下拉框上方');
       if (innerWidth > 620 && providerControl.width > 450) throw Error('服务商下拉框过宽');
       const providerHelp = document.querySelector('.ct-provider .fh-help__trigger');
       const providerHelpRect = providerHelp?.getBoundingClientRect();
@@ -350,10 +349,8 @@ const VIEWS = [
           const control = document.getElementById(label.htmlFor);
           if (!control || label.scrollWidth > label.clientWidth + 2) throw Error(name + ' 的字段标签被截断：' + label.textContent.trim());
           const labelRect = label.getBoundingClientRect();
-          const controlRect = control.getBoundingClientRect();
-          if (controlRect.right > grid.right + 2 || (innerWidth > 440
-            ? Math.abs(labelRect.top + labelRect.height / 2 - controlRect.top - controlRect.height / 2) > 3 || labelRect.right >= controlRect.left
-            : controlRect.top < labelRect.bottom)) throw Error(name + ' 的字段排列异常：' + label.textContent.trim());
+          const controlRect = (control.closest('.fh-combobox__control') ?? control).getBoundingClientRect();
+          if (controlRect.right > grid.right + 2 || controlRect.top < labelRect.bottom || Math.abs(controlRect.left - labelRect.left) > 2) throw Error(name + ' 的字段排列异常：' + label.textContent.trim());
         }
         if (name.includes('Netdata 估算')) {
           const limit = document.querySelector('#ct-limitGB').getBoundingClientRect();
@@ -759,6 +756,14 @@ async function main() {
           return {width, height};
         };
         const initialSize = editorSize();
+        const basicPanel = editor.querySelector('.host-editor__tab-panel');
+        if (innerHeight >= 620 && basicPanel.scrollHeight > basicPanel.clientHeight + 1) throw Error('基础信息表单不应超出编辑区');
+        const rail = editor.querySelector('.host-editor__sidebar');
+        const nav = editor.querySelector('[role="tablist"]');
+        const vertical = innerWidth > 524;
+        if (nav.getAttribute('aria-orientation') !== (vertical ? 'vertical' : 'horizontal')) throw Error('机器编辑器导航方向与窗口不匹配');
+        if (vertical && (rail.offsetHeight !== editor.clientHeight || rail.getBoundingClientRect().right > editorHeader.getBoundingClientRect().left + 1)) throw Error('侧栏应独占左侧整列');
+        if (vertical && !rail.querySelector('.host-editor__identity svg')?.getBoundingClientRect().width) throw Error('机器图标未展示');
         for (const name of ['连接配置', '监控与流量', '基础信息']) {
           [...editor.querySelectorAll('[role="tab"]')].find(tab => tab.textContent === name).click();
           await frame();
@@ -773,13 +778,13 @@ async function main() {
         if (!document.querySelector('label[for="host-editor-name"] .fh-field__required') || !document.querySelector('#host-editor-name').required) throw Error('显示名称缺少必填标记');
         const nameLabel = document.querySelector('label[for="host-editor-name"]').getBoundingClientRect();
         const nameInput = document.querySelector('#host-editor-name').getBoundingClientRect();
-        if (innerWidth > 440 ? Math.abs(nameLabel.top + nameLabel.height / 2 - nameInput.top - nameInput.height / 2) > 3 || nameLabel.right >= nameInput.left : nameInput.top < nameLabel.bottom) throw Error('显示名称标签与输入框的响应式排列异常');
+        if (nameInput.top < nameLabel.bottom || Math.abs(nameLabel.left - nameInput.left) > 2) throw Error('显示名称标签与输入框的响应式排列异常');
         const expiryLabel = document.querySelector('label[for="host-editor-expires-local"]').getBoundingClientRect();
         const expiryInput = document.querySelector('#host-editor-expires-local').getBoundingClientRect();
         if (document.querySelector('label[for="host-editor-expires-local"]').textContent.trim() !== '到期时间' || document.querySelector('label[for="host-editor-expires-local"] .fh-field__required') || document.querySelector('#host-editor-expires-local').required) throw Error('到期时间应为无可选后缀的非必填字段');
-        if (innerWidth > 440 ? Math.abs(expiryLabel.top + expiryLabel.height / 2 - expiryInput.top - expiryInput.height / 2) > 3 || expiryLabel.right >= expiryInput.left : expiryInput.top < expiryLabel.bottom) throw Error('到期时间标签与选择器的响应式排列异常');
-        if (!document.querySelector('.host-editor__basic') || document.querySelector('.host-editor__tab-panel h3')) throw Error('Basic tab repeats its title');
-        if ([...editor.querySelectorAll('[role="tab"]')].some(tab => parseFloat(getComputedStyle(tab).fontSize) < 13 || tab.getBoundingClientRect().height < 44)) throw Error('Host editor tabs are too small');
+        if (expiryInput.top < expiryLabel.bottom || Math.abs(expiryLabel.left - expiryInput.left) > 2) throw Error('到期时间标签与选择器的响应式排列异常');
+        if (!document.querySelector('.host-editor__basic') || document.querySelector('.host-editor__tab-panel h3')?.textContent === '基础信息') throw Error('Basic tab repeats its title');
+        if ([...editor.querySelectorAll('[role="tab"]')].some(tab => parseFloat(getComputedStyle(tab).fontSize) < 13 || tab.getBoundingClientRect().height < (innerWidth > 524 ? 39 : 36))) throw Error('Host editor tabs are too small');
         const country = document.querySelector('#host-editor-country');
         if (country?.getAttribute('role') !== 'combobox') throw Error('Country must be searchable');
         if (!country.closest('.fh-combobox').querySelector('.fh-combobox__control > svg')?.getBoundingClientRect().width) throw Error('机器编辑器缺少搜索图标');

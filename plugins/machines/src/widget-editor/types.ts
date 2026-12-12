@@ -1,21 +1,11 @@
-export type MachineMetricKey =
-  | 'traffic'
-  | 'cpu'
-  | 'memory'
-  | 'disk'
-  | 'rx'
-  | 'tx'
-  | 'load'
-  | 'uptime';
+import type { MetricKey as MachineMetricKey, OrderedKey } from '../widget/order';
+import type { WidgetRow } from '../widget/types';
 
+export type { MachineMetricKey };
 export type DisplayOptionKey = MachineMetricKey | 'country' | 'expiry';
 
-export interface MachineRow {
-  id: string;
-  name: string;
+export interface MachineRow extends WidgetRow {
   kind?: string;
-  source?: string;
-  status?: string;
   [key: string]: unknown;
 }
 
@@ -30,6 +20,7 @@ export interface StoredMachineWidgetConfig {
   metrics?: MachineMetricKey[];
   showCountry?: boolean;
   showExpiry?: boolean;
+  displayOrder?: OrderedKey[];
 }
 
 export interface MachineWidgetConfig {
@@ -38,6 +29,7 @@ export interface MachineWidgetConfig {
   metrics: MachineMetricKey[];
   showCountry: boolean;
   showExpiry: boolean;
+  displayOrder?: OrderedKey[];
 }
 
 export interface FlowHubWidgetInitContext {
@@ -58,14 +50,8 @@ export interface EditorState {
   row: string;
   rows: MachineRow[];
   selected: DisplayOptionKey[];
+  order?: OrderedKey[];
   initialized: boolean;
-}
-
-export type EditorStatusTone = 'muted' | 'error';
-
-export interface EditorStatus {
-  message: string;
-  tone: EditorStatusTone;
 }
 
 declare global {
