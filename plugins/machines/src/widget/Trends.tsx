@@ -1,4 +1,5 @@
 import { usageLevel } from './level';
+import { previewHistory } from './preview-history';
 import { useEffect, useId, useState } from 'react';
 import { gauges, orderedKeys, type GaugeKey } from './order';
 import type { WidgetRow } from './types';
@@ -40,7 +41,7 @@ function Sparkline({ points }: { points: Sample[] }) {
   </svg>;
 }
 
-function Trend({ row, metric, read, minute }: { row: WidgetRow; metric: GaugeKey; read: boolean; minute: number }) {
+function Trend({ row, metric, read, minute, preview }: { row: WidgetRow; metric: GaugeKey; read: boolean; minute: number; preview?: boolean }) {
   const [points, setPoints] = useState<Sample[]>([]);
   const sample = row.values?.[metric];
   const value = sample != null && Number.isFinite(sample) ? sample : null;
@@ -49,25 +50,26 @@ function Trend({ row, metric, read, minute }: { row: WidgetRow; metric: GaugeKey
   const status = { missing: '暂无数据', normal: '正常', warning: '占用偏高', critical: '占用过高' }[level];
   // One request per visible series per minute, regardless of canvas snapshot refreshes.
   useEffect(() => {
-    if (!read || document.hidden) return;
+    if (preview || !read || document.hidden) return;
     let current = true;
     window.FlowHubWidget.invoke<{ data?: Sample[] }>({ action: 'history', row: row.id, metric, seconds: 3600 })
       .then(result => { if (current) setPoints(result.data ?? []); })
       .catch(() => { if (current) setPoints([]); });
     return () => { current = false; };
-  }, [row.id, metric, read, minute]);
-  const continuous = points.some(([, v], i) => i > 0 && v != null && points[i - 1][1] != null);
+  }, [row.id, metric, read, minute, preview]);
+  const samples = preview ? previewHistory(row, metric, minute * 60, 3600).data : points;
+  const continuous = samples.some(([, v], i) => i > 0 && v != null && samples[i - 1][1] != null);
   return <div className="trend" data-level={level} role="img" aria-label={`${names[metric]} ${label}，${status}`}
     title={status + ' · ' + (continuous ? '最近 1 小时' : '暂无连续采样')}>
-    <span className="unit">{names[metric]}</span><Sparkline points={points}/><strong>{label}</strong>
+    <span className="unit">{names[metric]}</span><Sparkline points={samples}/><strong>{label}</strong>
   </div>;
 }
 
-export function Trends({ row, metrics, order, read, now }: {
-  row: WidgetRow; metrics: string[]; order?: string[]; read: boolean; now: number;
+export function Trends({ row, metrics, order, read, now, preview }: {
+  row: WidgetRow; metrics: string[]; order?: string[]; read: boolean; now: number; preview?: boolean;
 }) {
   const keys = orderedKeys(gauges, order).filter(key => metrics.includes(key));
   return keys.length ? <div className="trends">{keys.map(metric =>
-    <Trend key={row.id + ':' + metric} row={row} metric={metric} read={read} minute={Math.floor(now / 60000)}/>
+    <Trend key={row.id + ':' + metric} row={row} metric={metric} read={read} minute={Math.floor(now / 60000)} preview={preview}/>
   )}</div> : null;
 }

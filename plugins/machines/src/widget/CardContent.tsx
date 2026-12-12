@@ -79,7 +79,7 @@ export function Card({ context, readHistory = !context.preview }: { context: Wid
       </span>
     </div>
     <div className="card-body">
-      <Trends row={row} metrics={metrics} order={config.displayOrder} read={readHistory} now={now}/>
+      <Trends row={row} metrics={metrics} order={config.displayOrder} read={readHistory} now={now} preview={context.preview}/>
       <MachineMetrics key={row.id} row={row} metrics={metrics} order={config.displayOrder} expiryInfo={expiryInfo} now={now} preview={context.preview}/>
     </div>
   </article>;

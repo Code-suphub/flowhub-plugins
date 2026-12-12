@@ -1,4 +1,5 @@
 import './detail-styles.css';
+import { previewHistory } from './preview-history';
 import { flag } from './metadata.cjs';
 import { usageLevel } from './level';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -140,13 +141,7 @@ function Detail({ context }: { context: WidgetContext }) {
       const entries = await Promise.all(HISTORY_METRIC_KEYS.map(async (metric): Promise<[string, HistoryResult]> => {
         try {
         const result = context.preview
-          ? {
-              unit: metric === 'rx' || metric === 'tx' ? 'KB/s' : metric === 'load' ? '' : '%',
-              data: Array.from({ length: 90 }, (_, index) => [
-                end / 1000 - Number(range) + index * Number(range) / 89,
-                index > 35 && index < 43 ? null : Math.max(0, metric === 'load' ? 1 + Math.sin(index / 8) : 40 + 20 * Math.sin(index / 8)),
-              ] as [number, number | null]),
-            }
+          ? previewHistory(selected, metric, end / 1000, Number(range))
           : await bridge.invoke({ action: 'history', row, metric, seconds: Number(range) });
         return [metric, result as HistoryResult];
         } catch (error) {
@@ -167,7 +162,7 @@ function Detail({ context }: { context: WidgetContext }) {
   const collectionError = target?.status === 'healthy' ? null : selected?.error || ((!selected || selected.at === info?.row.at) ? info?.row.error : null);
   const removed = !!context.snapshot?.rows && !selected;
   const machineId = removed ? null : info?.machineId;
-  const editUrl = machineId ? `machines.html?widgetSettings=1&row=${encodeURIComponent(machineId)}&machineTab=connection&returnRange=${encodeURIComponent(range)}${location.hash}` : null;
+  const editUrl = machineId && !context.preview ? `machines.html?widgetSettings=1&row=${encodeURIComponent(machineId)}&machineTab=connection&returnRange=${encodeURIComponent(range)}${location.hash}` : null;
   const status = target?.statusLabel || ({ healthy: '采集正常', error: '采集失败', stale: '数据已过期', unknown: '尚未采集' } as Record<string, string>)[target?.status ?? 'unknown'] || '尚未采集';
   const success = sampleTime(info?.collection ? info.collection.lastSuccessAt : target?.at);
   const attempt = sampleTime(info?.collection?.lastAttemptAt);
