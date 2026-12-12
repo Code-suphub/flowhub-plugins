@@ -28,6 +28,8 @@ const server=createServer(async(req,res)=>{
   if(url.pathname==='/qa'){
    const card=url.searchParams.get('surface')==='card',editor=url.searchParams.get('surface')==='editor',widget=url.searchParams.get('widget')==='1'||card||editor;
    const context={config:{powerIntervalSeconds:5,limit:3},selection:{deviceId:url.searchParams.get('device')||undefined,view:url.searchParams.get('view')||undefined}};
+   if(card)context.canSaveConfig=true;
+   if(url.searchParams.has('layout'))context.config.deviceLayout=url.searchParams.get('layout');
    context.scenario=url.searchParams.get('scenario')||'';
    if(url.searchParams.has('cards'))context.config.cards=JSON.parse(url.searchParams.get('cards'));
    const source=widget?(card?'widget-card.html':editor?'widget-editor.html':'widget-detail.html')+'#flowhubWidgetToken=qa-token':'index.html';
@@ -53,6 +55,11 @@ const server=createServer(async(req,res)=>{
    window.addEventListener('message',event=>{if(event.source===document.querySelector('iframe').contentWindow&&event.data?.type==='flowhub:widget-config')window.__qa.savedConfig=event.data.config;});
    window.addEventListener('message',event=>{if(event.source===document.querySelector('iframe').contentWindow&&event.data?.type==='flowhub:widget-navigate')window.__qa.navigation=event.data;});
    window.addEventListener('message',event=>{const frame=document.querySelector('iframe');if(event.source!==frame.contentWindow)return;const m=event.data;if(m.type==='flowhub:theme-ready'){frame.contentWindow.postMessage({type:'flowhub:theme',theme:'light'},'*');return;}if(m.type==='flowhub:widget-ready'){frame.contentWindow.postMessage({type:'flowhub:widget-init',token:'qa-token',context:${JSON.stringify(context)}},'*');return;}if(!['flowhub:request','flowhub:widget-rpc'].includes(m.type))return;const widget=m.type==='flowhub:widget-rpc',method=widget?m.params.method:m.method;window.__qa.requests.push(method);const reply={type:widget?'flowhub:widget-result':'flowhub:response',token:widget?'qa-token':undefined,id:m.id};
+   if(widget&&m.params.action==='configureCard'){
+     if(window.__qa.layoutFailure)reply.error='layout rejected';
+     else{window.__qa.patch=m.params.patch;reply.result={saved:true};}
+     frame.contentWindow.postMessage(reply,'*');return;
+   }
    if(method==='open_display_settings'){if(window.__qa.settingsError)reply.error=window.__qa.settingsError;else reply.result={opened:true};if(window.__qa.holdSettings){window.__qa.finishSettings=()=>frame.contentWindow.postMessage(reply,'*');return;}frame.contentWindow.postMessage(reply,'*');return;}
    if(method==='open_device_reference'){window.__qa.reference=widget?m.params.params:m.params;reply.result={opened:true};frame.contentWindow.postMessage(reply,'*');return;}
    if(method.startsWith('phone_')){
@@ -570,6 +577,40 @@ try{
  await navigate('/ui/index.html');await check('document.querySelector(".dc-group-heading .dc-display-settings").disabled','standalone preview disables system settings');
  await click('[data-category=adb]');await check('document.querySelector(".dc-adb-empty").textContent.includes("没有检测到 ADB 设备") && !document.querySelector(".dc-adb-empty").textContent.includes("正在读取")','standalone ADB preview finishes its empty state without native access');await click('[data-category=all]');
  await click('[data-device=dell]');await wait('document.querySelector("dialog").open');await check('document.querySelector("dialog .dc-display-settings").disabled','standalone display detail also remains read-only');
+ // Device layout is per instance, distinct from the shared device ordering.
+ await size(600,300);await navigate('/qa?surface=card&scenario=adb');
+ const axis='document.querySelector(".widget-device-list").dataset.axis';
+ await check(axis+'==="x" && document.querySelector(".widget-device-list").scrollWidth>innerWidth','auto uses one scrollable row on wide widgets');
+ await click('[data-page="1"]');await wait('document.querySelector(".widget-device-list").scrollLeft>100');
+ await click('[data-page="-1"]');await wait('document.querySelector(".widget-device-list").scrollLeft<1');
+ report.checks.push('paging through horizontal devices works without a trackpad');
+ await size(320,320);await wait(axis+'==="y"');
+ await click('[name=deviceLayout][value=horizontal]');
+ await wait(axis+'==="x"');
+ if(JSON.stringify(await parent('window.__qa.patch'))!==JSON.stringify({deviceLayout:'horizontal'}))throw Error('Quick layout control must only patch the layout');
+ await parent('window.__qa.layoutFailure=true');
+ await click('[name=deviceLayout][value=vertical]');
+ await wait('document.querySelector("[role=alert]")?.textContent.includes("排列")');
+ await check(axis+'==="x" && document.querySelector("[name=deviceLayout]:checked").value==="horizontal"','failed save restores layout without affecting device order');
+ await size(600,300);await navigate('/qa?surface=card&scenario=adb&layout=horizontal');
+ await capture('widget-layout-horizontal');
+ await check('document.querySelector(".widget-device-list").clientWidth>500 && document.querySelectorAll(".device-row")[1].getBoundingClientRect().left>160','horizontal widgets use the available width without the legacy 360px cap');
+ const rowIds='[...document.querySelectorAll("[data-device]")].map(e=>e.dataset.device)';
+ const original=await evaluate(rowIds);
+ await evaluate('document.querySelector("[data-order-handle]").focus()');
+ await keyboard('ArrowRight','ArrowRight',39);
+ await wait(rowIds+'[1]==='+JSON.stringify(original[0]));
+ await wait('!document.querySelector("[data-order-handle]").disabled');
+ const layoutPoints=await evaluate(`(()=>{const r=document.querySelectorAll("[data-order-handle]")[1].getBoundingClientRect(),l=document.querySelector(".widget-device-list").getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,left:l.left+40}})()`);
+ await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,x:layoutPoints.x,y:layoutPoints.y});
+ await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,x:layoutPoints.left,y:layoutPoints.y});
+ await wait('!!document.querySelector(".horizontal-ghost")');
+ await check('!!document.querySelector(".horizontal-ghost")','horizontal dragging lifts a device at its displayed size');
+ await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',buttons:0,clickCount:1,x:layoutPoints.left,y:layoutPoints.y});
+ await wait('!document.querySelector("[data-order-handle]").disabled');
+ await check('JSON.stringify('+rowIds+')==='+JSON.stringify(JSON.stringify(original)),'horizontal drag reverses the keyboard move');
+ await navigate('/qa?surface=card&scenario=adb&layout=vertical');
+ await check(axis+'==="y"','forced vertical layout survives reopening at wide width');
  // The legacy limit=3 in the parent config must not truncate existing cards.
  await size(360,320);await navigate('/qa?surface=card&scenario=adb');
  await check('document.querySelectorAll("[data-device]").length===12 && document.querySelector(".widget-device-list").scrollHeight>document.querySelector(".widget-device-list").clientHeight','old three-device cards now have all devices in a bounded scrolling list');
@@ -577,10 +618,17 @@ try{
  await send('Input.dispatchMouseEvent',{type:'mouseWheel',...listPoint,deltaY:650,deltaX:0});await sleep(200);
  await check('document.querySelector(".widget-device-list").scrollTop>0 && document.querySelector("[data-device=adb-offline]").getBoundingClientRect().bottom<=innerHeight+1','wheel scroll reaches devices after the first eight without moving the page');
  await send('Input.dispatchMouseEvent',{type:'mouseWheel',...listPoint,deltaY:-1000,deltaX:0});await wait('document.querySelector(".widget-device-list").scrollTop===0');
- await sleep(150); // Let Chromium finish the wheel gesture before the pointer test.
+ // Wait for the wheel gesture to finish and the compositor to pick up the new hit targets.
+ await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+ await capture('widget-scroll-top');
+ const hoverHandle=async({x,y},id)=>{
+   await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+   await wait('document.querySelector("[data-order-handle='+id+']").matches(":hover")');
+ };
+
  const edgePoints=await evaluate('(()=>{const a=document.querySelector("[data-order-handle=airpods]").getBoundingClientRect(),b=document.querySelector(".widget-device-list").getBoundingClientRect();return {source:{x:a.left+a.width/2,y:a.top+a.height/2},edge:{x:b.right-35,y:b.bottom-8}}})()');
- await send('Input.dispatchMouseEvent',{type:'mouseMoved',...edgePoints.source});await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...edgePoints.source});
- await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...edgePoints.edge});
+ await hoverHandle(edgePoints.source,'airpods');await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...edgePoints.source});
+ await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...edgePoints.edge});
  await wait('document.querySelector(".widget-device-list").scrollTop>35 && document.querySelector(".is-order-dragging")');
  report.checks.push('dragging near the list edge scrolls to devices outside the visible rows');
  await keyboard('Escape','Escape',27);await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',buttons:0,clickCount:1,...edgePoints.edge});
@@ -602,21 +650,22 @@ try{
      target:{x,y:pixel.top+5}
    };
  })()`);
- await send('Input.dispatchMouseEvent',{type:'mouseMoved',...points.source});
+ await hoverHandle(points.source,'iphone');
  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...points.source});
- await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...points.originalGap});
+ await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...points.originalGap});
+ await wait('!!document.querySelector(".is-order-dragging")');
  await check('document.querySelector(".is-order-dragging") && !document.querySelector("[data-drop]")','dragging into the original slot does not suggest a move');
  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',buttons:0,clickCount:1,...points.originalGap});
  if(await parent('window.__qa.requests.includes("widget_order_set")'))throw Error('Dropping into the original slot writes a preference');
  await evaluate('window.__qaPointer=[];for(const type of ["pointerdown","pointermove","pointerup","pointercancel","gotpointercapture","lostpointercapture"])document.addEventListener(type,e=>window.__qaPointer.push({type:e.type,target:e.target.closest?.("[data-order-handle]")?.dataset.orderHandle,id:e.pointerId,primary:e.isPrimary,x:e.clientX,y:e.clientY,buttons:e.buttons}),true)');
- await send('Input.dispatchMouseEvent',{type:'mouseMoved',...points.source});await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...points.source});
- await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...points.belowSsd});
+ await hoverHandle(points.source,'iphone');await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...points.source});
+ await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...points.belowSsd});
  await check('document.querySelector(".widget-drag-ghost")?.getAttribute("aria-hidden")==="true" && document.querySelectorAll("[data-device]").length===4 && document.querySelector("[data-order-item=ssd]").style.getPropertyValue("--drag-shift")==="-42px"','a single floating copy follows the pointer while neighbors slide into the vacated space');
  await sleep(190);await capture('widget-drag-lift');
  await evaluate('window.__qaGapMarker=document.querySelector("[data-drop]");window.__qaGapEdge=window.__qaGapMarker?.dataset.drop');
- await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...points.aboveReader});
+ await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...points.aboveReader});
  await check('window.__qaGapMarker && document.querySelector("[data-drop]")===window.__qaGapMarker && window.__qaGapMarker.dataset.drop===window.__qaGapEdge','both halves of neighboring rows use the same insertion marker for their shared gap');
- await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...points.target});
+ await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...points.target});
  if(!await evaluate('document.querySelectorAll(".is-dragging").length===1 && document.querySelectorAll("[data-drop]").length===1')){report.dragDebug=await evaluate('({events:window.__qaPointer,scrollY,innerHeight,dragging:document.querySelectorAll(".is-dragging").length,drops:document.querySelectorAll("[data-drop]").length})');report.dragPoints=points;report.parentGeometry=await parent('({scrollY,height:innerHeight,frame:document.querySelector("iframe").getBoundingClientRect().toJSON()})');await capture('pointer-debug');throw Error('Pointer drag did not establish a drop target');}
  report.checks.push('pointer capture starts dragging only from the device handle');
  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',buttons:0,clickCount:1,...points.target});
@@ -667,11 +716,12 @@ try{
  report.checks.push('mode refresh follows Windows and unknown readings without reopening details');
  await size(280,420);await navigate('/qa?surface=editor');
  await check('!document.querySelector("[data-order-item=keyboard] input").checked && document.querySelector("[data-order-item=devices] input").checked && document.querySelector("[data-order-item=power] input").checked','existing widget config keeps power and devices with keyboard mode opt-in');
+ await click('[name=deviceLayout][value=horizontal]');
  await click('[data-order-item=keyboard] input');
  const cardPoints=await evaluate(`(()=>{const a=document.querySelector('[data-order-handle=keyboard]').getBoundingClientRect(),b=document.querySelector('[data-order-item=power]').getBoundingClientRect();return {start:{x:a.left+a.width/2,y:a.top+a.height/2},end:{x:a.left+a.width/2,y:b.top+8}};})()`);
  await send('Input.dispatchMouseEvent',{type:'mouseMoved',...cardPoints.start});
  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...cardPoints.start});
- await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...cardPoints.end});
+ await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...cardPoints.end});
  const editorDrag='document.querySelectorAll(".widget-drag-ghost").length===1 && document.querySelectorAll(".editor-cards [data-drop]").length===1';
  if(!await evaluate(editorDrag)){
   report.editorDragDebug={cardPoints,hit:await evaluate(`document.elementFromPoint(${cardPoints.start.x},${cardPoints.start.y})?.outerHTML`),height:await evaluate('innerHeight')};
@@ -687,6 +737,7 @@ try{
  await parent(`document.querySelector('iframe').contentWindow.postMessage({type:'flowhub:widget-save',token:'qa-token',id:'save-cards'},'*')`);
  await wait('document.documentElement.scrollWidth<=innerWidth');
  await sleep(100);
+ if(await parent('window.__qa.savedConfig?.deviceLayout')!=='horizontal')throw Error('Editor lost layout when hiding the list');
  const savedCards=await parent('window.__qa.savedConfig?.cards');
  if(JSON.stringify(savedCards)!==JSON.stringify([{id:'keyboard',visible:true},{id:'devices',visible:false},{id:'power',visible:true}]))throw Error('Saved widget card order or visibility differs from the editor');
  for(const theme of ['light','dark']){

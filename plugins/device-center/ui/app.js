@@ -14,6 +14,49 @@ const pending=new Map();
 let poll=null,modePoll=null,modeRetry=null,modePending=false,modeReading=null;
 let widgetCategory='overview';
 const widgetScroll={};
+const layouts={auto:'自动',horizontal:'横排',vertical:'纵排'};
+const normalizeLayout=value=>typeof value==='string'&&Object.hasOwn(layouts,value)?value:'auto';
+const wideCard=window.matchMedia?.('(min-width: 480px)');
+function deviceAxis(config){
+  const layout=normalizeLayout(config?.deviceLayout);
+  return layout==='horizontal'||(layout==='auto'&&wideCard?.matches)?'x':'y';
+}
+let savingLayout=false,layoutError='';
+function layoutControl(quick){
+  const selected=normalizeLayout(widgetContext.config?.deviceLayout);
+  const options=Object.entries(layouts).map(([value,label])=>
+    `<label><input type="radio" name="deviceLayout" value="${value}" ${selected===value?'checked':''}><span>${label}</span></label>`
+  ).join('');
+  return `<fieldset class="device-layout${quick?' quick':''}" aria-label="设备排列" ${quick&&(!widgetContext.canSaveConfig||savingLayout||preview)?'disabled':''}>${options}</fieldset>`;
+}
+async function changeLayout(event){
+  const deviceLayout=event.target.value;
+  if(preview||!widgetContext.canSaveConfig||savingLayout||!Object.hasOwn(layouts,deviceLayout))return;
+  if(drag)cancelPointer();
+  const previous=widgetContext;
+  savingLayout=true;layoutError='';
+  event.currentTarget.disabled=true;
+  try{
+    const result=await request({action:'configureCard',patch:{deviceLayout}});
+    if(!result?.saved)throw Error('设备排列未保存');
+    // The host may already have sent a newer context while completing the write.
+    if(previous===widgetContext)widgetContext={...previous,config:{...previous.config,deviceLayout}};
+  }catch{
+    // The host can echo an optimistic patch before reporting a failed write.
+    if(widgetContext.config?.deviceLayout===deviceLayout){
+      widgetContext={...widgetContext,config:{...widgetContext.config,deviceLayout:previous.config?.deviceLayout}};
+    }
+    layoutError='未能保存设备排列，请重试。';
+  }finally{
+    savingLayout=false;
+    const restore=document.hasFocus?.()&&document.activeElement===document.body;
+    redraw();
+    if(restore)node.querySelector('[name=deviceLayout]:checked')?.focus({preventScroll:true});
+  }
+}
+function rememberScroll(list){
+  if(list?.dataset?.widgetListCategory)widgetScroll[list.dataset.widgetListCategory]={top:list.scrollTop,left:list.scrollLeft};
+}
 const orderTools=window.FlowHubDeviceOrder;
 let orderDraft=null,orderSaving=false,orderError='',orderNotice='',drag=null,dragFrame=null;
 const powerIntervals=[5,10,30,60];
@@ -129,8 +172,8 @@ function row(d,position,total,parent){
      </span>${reading}
    </button>
    <button class="device-order-handle" type="button" data-order-handle="${safe(d.id)}"
-     aria-label="调整 ${safe(name)} 的顺序" aria-description="拖动排序，也可使用上下方向键移动，Home 和 End 移到首尾"
-     title="拖动排序，或用上下方向键移动"${preview||orderSaving||orderDraft?' disabled':''}>${svg('grip')}</button>
+     aria-label="调整 ${safe(name)} 的顺序" aria-description="拖动排序，或沿排列方向按方向键移动，Home 和 End 移到首尾"
+     title="拖动排序，或沿排列方向按方向键移动"${preview||orderSaving||orderDraft?' disabled':''}>${svg('grip')}</button>
  </div>`;
 }
 function powerValues(power){
@@ -181,6 +224,28 @@ async function refreshKeyboardMode(followUp=false){
   if(mode){const text=modeText();if(text!==mode.textContent)mode.textContent=text;}
   if(followUp&&value?.status==='pending')modeRetry=setTimeout(()=>void refreshKeyboardMode(),400);
 }
+function updatePager(list){
+  const pager=node.querySelector('.device-pager');
+  if(!pager)return;
+  const end=list.scrollWidth-list.clientWidth;
+  pager.hidden=!horizontalList(list)||end<=1;
+  pager.firstElementChild.disabled=list.scrollLeft<=1;
+  pager.lastElementChild.disabled=list.scrollLeft>=end-1;
+}
+function bindPager(list){
+  const pager=node.querySelector('.device-pager');
+  if(!pager)return;
+  pager.addEventListener('click',event=>{
+    const button=event.target.closest('button');
+    if(!button)return;
+    const width=list.querySelector('.device-row')?.getBoundingClientRect().width;
+    if(!width)return;
+    const step=Math.max(1,Math.floor((list.clientWidth+1)/width));
+    list.scrollLeft=(Math.round(list.scrollLeft/width)+Number(button.dataset.page)*step)*width;
+  });
+  list.addEventListener('scroll',()=>updatePager(list),{passive:true});
+  updatePager(list);
+}
 function widgetView(){
   const config=widgetContext?.config||{};
   const devices=orderTools.sort(data.devices.filter(d=>d.category==='adb'||d.status==='connected'),orderDraft||data.widgetOrder?.ids||[]);
@@ -198,13 +263,17 @@ function widgetView(){
   const items=s.length?s.map((d,index)=>row(d,index+1,s.length,deviceById.get(d.usb?.parentId))).join(''):`<p class="empty">${widgetCategory==='overview'?'当前没有检测到已连接设备':'当前分类没有检测到已连接设备'}</p>`;
   const issue=orderError||data.widgetOrder?.error;
   const orderStatus=issue?`<div class="widget-order-error" role="alert">${safe(issue)}${orderDraft&&!orderSaving?'<div><button id="widgetOrderRetry" type="button">重试保存</button><button id="widgetOrderDiscard" type="button">撤销排序</button></div>':''}</div>`:'';
+  const pager=`<span class="device-pager" hidden>
+    <button type="button" data-page="-1" aria-label="上一组设备">${svg('chevron')}</button>
+    <button type="button" data-page="1" aria-label="下一组设备">${svg('chevron')}</button>
+  </span>`;
   const content={
     power:`<section data-widget-card="power" aria-label="供电概览"><button type="button" class="widget-power" id="widgetPower" aria-label="查看供电详情" title="${safe(w.powerUnavailableReason||w.note||'查看输入功率、电池充放电与适配器详情')}"><span class="widget-power-metric"><span>整机耗电</span><strong>${reading.system}</strong></span><span class="widget-power-metric"><span>供电来源</span><span class="widget-source-value" title="${safe(flow.state)}"><strong>${flow.source}</strong>${flow.detail?`<small>${safe(flow.detail)}</small>`:''}</span></span></button>${powerError}</section>`,
-    devices:`<section class="widget-devices" data-widget-card="devices" aria-label="设备列表">${status}<div class="widget-counts">${filters}</div><div class="widget-section"><span>${heading}${shown}</span><span class="widget-order-notice" role="status">${safe(orderNotice)}</span></div>${orderStatus}<div class="widget-device-list" data-widget-list-category="${widgetCategory}" role="list" aria-label="设备列表">${items}</div></section>`,
+    devices:`<section class="widget-devices" data-widget-card="devices" aria-label="设备列表">${status}<div class="widget-counts">${filters}</div><div class="widget-section"><span>${heading}${shown}</span><span class="widget-order-notice" role="status">${safe(orderNotice)}</span>${pager}</div>${orderStatus}<div class="widget-device-list" data-axis="${deviceAxis(config)}" data-widget-list-category="${widgetCategory}" role="list" aria-label="设备列表">${items}</div></section>`,
     keyboard:`<section class="widget-keyboard" data-widget-card="keyboard" aria-label="K75 键位模式">${svg('keyboard')}<span>K75 键位</span><strong id="widgetKeyboardMode" role="status">${modeText()}</strong></section>`
   };
   const visible=cards(config).filter(card=>card.visible);
-  return `<main class="widget"><header class="widget-head"><span class="brand-mark">${svg('overview')}</span><strong>${safe(title)}</strong><button class="icon-control more" id="widgetOpen" type="button" aria-label="打开外设中心">${svg('dots')}</button></header><div class="widget-cards">${visible.map(card=>content[card.id]).join('')||'<p class="empty">可在组件编辑中选择要显示的卡片</p>'}</div></main>${preview?'<span class="preview-tag">演示数据</span>':''}`;
+  return `<main class="widget"><header class="widget-head"><span class="brand-mark">${svg('overview')}</span><strong>${safe(title)}</strong>${visible.some(card=>card.id==='devices')?layoutControl(true):''}<button class="icon-control more" id="widgetOpen" type="button" aria-label="打开外设中心">${svg('dots')}</button></header>${layoutError?'<div class="widget-order-error" role="alert">'+layoutError+'</div>':''}<div class="widget-cards">${visible.map(card=>content[card.id]).join('')||'<p class="empty">可在组件编辑中选择要显示的卡片</p>'}</div></main>${preview?'<span class="preview-tag">演示数据</span>':''}`;
 }
 function editorView(){
   const conf=widgetContext?.config||{};
@@ -215,7 +284,13 @@ function editorView(){
       <button class="device-order-handle" type="button" data-order-handle="${id}" aria-label="调整${label}的顺序" aria-description="拖动排序，也可使用上下方向键移动，Home 和 End 移到首尾" title="拖动排序，或用上下方向键移动">${svg('grip')}</button>
     </div>`;
   }).join('');
-  return `<main class="editor"><h1>桌面组件</h1><label class="editor-field">组件名称<input id="widget-title" maxlength="40" value="${safe(conf.title||'外设中心')}"></label><section aria-labelledby="widget-cards-heading"><h2 id="widget-cards-heading">展示内容</h2><p>勾选要显示的卡片，拖动右侧把手调整顺序。</p><div class="editor-cards" role="list" aria-labelledby="widget-cards-heading">${rows}</div></section><label class="editor-field">功率采样间隔<select id="widget-interval">${powerIntervals.map(n=>`<option value="${n}" ${powerInterval()===n?'selected':''}>${n} 秒</option>`).join('')}</select></label></main>`;
+  return `<main class="editor"><h1>桌面组件</h1><label class="editor-field">组件名称<input id="widget-title" maxlength="40" value="${safe(conf.title||'外设中心')}"></label><section aria-labelledby="widget-cards-heading"><h2 id="widget-cards-heading">展示内容</h2><p>勾选要显示的卡片，拖动右侧把手调整顺序。</p><div class="editor-cards" role="list" aria-labelledby="widget-cards-heading">${rows}</div></section>
+    <section class="layout-field" aria-labelledby="layout-title">
+      <h2 id="layout-title">设备排列</h2>
+      ${layoutControl(false)}
+      <p>自动模式下，宽卡片横排，窄卡片纵排。</p>
+    </section>
+    <label class="editor-field">功率采样间隔<select id="widget-interval">${powerIntervals.map(n=>`<option value="${n}" ${powerInterval()===n?'selected':''}>${n} 秒</option>`).join('')}</select></label></main>`;
 }
 function moveCard(source,target,after,ensureVisible=false){
   const list=node.querySelector('.editor-cards');
@@ -231,15 +306,25 @@ function moveCard(source,target,after,ensureVisible=false){
 }
 function redraw(focusId,ensureVisible=false){
   if(done||drag)return;
-  const previousList=node.querySelector('.widget-device-list');
-  if(previousList?.dataset?.widgetListCategory)widgetScroll[previousList.dataset.widgetListCategory]=previousList.scrollTop;
+  rememberScroll(node.querySelector('.widget-device-list'));
   const active=document.hasFocus?.()?document.activeElement:null;
   const ownFocus=focusId&&(!active||active===document.body||active.dataset?.orderHandle===focusId);
-  const focus=ownFocus?{handle:focusId}:active?.dataset?.orderHandle?{handle:active.dataset.orderHandle}:active?.dataset?.device?{device:active.dataset.device}:active?.dataset?.widgetCategory?{category:active.dataset.widgetCategory}:null;
+  const focus=active?.name==='deviceLayout'?{layout:true}:
+    active?.dataset?.page?{page:active.dataset.page}:
+    ownFocus?{handle:focusId}:
+    active?.dataset?.orderHandle?{handle:active.dataset.orderHandle}:
+    active?.dataset?.device?{device:active.dataset.device}:
+    active?.dataset?.widgetCategory?{category:active.dataset.widgetCategory}:null;
   node.innerHTML=surface==='editor'?editorView():widgetView();
   node.querySelectorAll('[data-widget-category]').forEach(btn=>btn.addEventListener('click',()=>{widgetCategory=btn.dataset.widgetCategory;redraw();}));
-  const widgetList=node.querySelector('.widget-device-list'),category=widgetCategory;
-  if(widgetList){widgetList.scrollTop=widgetScroll[category]||0;widgetList.addEventListener('scroll',()=>{widgetScroll[category]=widgetList.scrollTop;},{passive:true});}
+  node.querySelector('.device-layout.quick')?.addEventListener('change',changeLayout);
+  const widgetList=node.querySelector('.widget-device-list');
+  if(widgetList){
+    const position=widgetScroll[widgetCategory];
+    widgetList.scrollTop=position?.top||0;
+    widgetList.scrollLeft=position?.left||0;
+    bindPager(widgetList);
+  }
   node.querySelectorAll('[data-device]').forEach(btn=>btn.addEventListener('click',()=>{
     const d=data.devices.find(x=>x.id===btn.dataset.device);if(!d)return;
     if(isWidget){if(!preview&&widgetToken)window.parent.postMessage({type:'flowhub:widget-navigate',token:widgetToken,action:'detail',selection:{deviceId:d.id}},'*');}
@@ -248,13 +333,14 @@ function redraw(focusId,ensureVisible=false){
   node.querySelector('#widgetPower')?.addEventListener('click',()=>{if(!preview&&widgetToken)window.parent.postMessage({type:'flowhub:widget-navigate',token:widgetToken,action:'detail',selection:{view:'power'}},'*');});
   node.querySelector('#widgetOrderRetry')?.addEventListener('click',()=>{if(orderDraft)void saveOrder(orderDraft);});
   node.querySelector('#widgetOrderDiscard')?.addEventListener('click',()=>{orderDraft=null;orderError='';orderNotice='';redraw();});
-  bindOrder(widgetList,moveDevice,()=>preview||orderSaving||Boolean(orderDraft));
+  bindOrder(widgetList,moveDevice,()=>preview||orderSaving||savingLayout||Boolean(orderDraft));
   bindOrder(node.querySelector('.editor-cards'),moveCard,()=>false);
   if(focus&&document.hasFocus?.()){
     const selector=focus.handle?'[data-order-handle]':focus.device?'[data-device]':'[data-widget-category]';
-    const target=[...node.querySelectorAll(selector)].find(el=>(el.dataset.orderHandle||el.dataset.device||el.dataset.widgetCategory)===(focus.handle||focus.device||focus.category));
+    const target=focus.layout?node.querySelector('[name=deviceLayout]:checked'):
+      focus.page?node.querySelector(`[data-page="${focus.page}"]`):[...node.querySelectorAll(selector)].find(el=>(el.dataset.orderHandle||el.dataset.device||el.dataset.widgetCategory)===(focus.handle||focus.device||focus.category));
     target?.focus({preventScroll:true});
-    if(ensureVisible&&ownFocus){target?.scrollIntoView({block:'nearest'});if(widgetList)widgetScroll[widgetCategory]=widgetList.scrollTop;}
+    if(ensureVisible&&ownFocus){target?.scrollIntoView({block:'nearest',inline:'nearest'});rememberScroll(widgetList);}
   }
   for(const img of node.querySelectorAll('img'))img.addEventListener('error',()=>{
     if(img.getAttribute('src')!==img.dataset.fallback){
@@ -265,13 +351,15 @@ function redraw(focusId,ensureVisible=false){
   if(isWidget&&widgetToken&&widgetReady){window.parent.postMessage({type:'flowhub:widget-size',token:widgetToken,height:Math.ceil(document.documentElement.scrollHeight)},'*');}
 }
 function rpc(method,extra={}){
+  return request({action:'management',method,params:{...extra,powerIntervalSeconds:powerInterval()}});
+}
+function request(payload){
   if(preview)return Promise.resolve(demo);
   const id='dc-preview-'+Date.now()+'-'+Math.random().toString(16).slice(2);
   return new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>{pending.delete(id);reject(new Error('设备响应超时'));},44000);
     pending.set(id,{resolve,reject,timer});
-    const params={...extra,powerIntervalSeconds:powerInterval()};
-    const msg=isWidget?{type:'flowhub:widget-rpc',id,token:widgetToken,params:{action:'management',method,params}}:{type:'flowhub:request',id,method,params};
+    const msg=isWidget?{type:'flowhub:widget-rpc',id,token:widgetToken,params:payload}:{type:'flowhub:request',id,method:payload.method,params:payload.params};
     window.parent.postMessage(msg,'*');
   });
 }
@@ -311,13 +399,17 @@ function liftRow(active){
   const {list,sourceRow}=active;
   const bounds=list.getBoundingClientRect();
   const origin=sourceRow.getBoundingClientRect();
+  const horizontal=horizontalList(list);
+  active.horizontal=horizontal;
+  active.scrollKey=horizontal?'scrollLeft':'scrollTop';
   active.rows=[...list.querySelectorAll('[data-order-item]')].map(row=>{
     const rect=row.getBoundingClientRect();
-    return {row,midpoint:rect.top-bounds.top+list.scrollTop+rect.height/2};
+    const midpoint=horizontal?rect.left-bounds.left+list.scrollLeft+rect.width/2:rect.top-bounds.top+list.scrollTop+rect.height/2;
+    return {row,midpoint};
   });
   active.sourceIndex=active.rows.findIndex(item=>item.row===sourceRow);
-  active.height=origin.height;
-  active.pointerOffset=active.startY-origin.top;
+  active.extent=horizontal?origin.width:origin.height;
+  active.pointerOffset=horizontal?active.startX-origin.left:active.startY-origin.top;
   const ghost=sourceRow.cloneNode(true);
   ghost.classList.add('widget-drag-ghost');
   ghost.removeAttribute('data-order-item');
@@ -328,7 +420,11 @@ function liftRow(active){
     child.removeAttribute('data-order-handle');
     child.removeAttribute('data-card-visible');
   }
-  ghost.style.left=origin.left+'px';
+  if(horizontal){
+    ghost.classList.add('horizontal-ghost');
+    ghost.style.left='0';
+    ghost.style.top=origin.top+'px';
+  }else ghost.style.left=origin.left+'px';
   ghost.style.width=origin.width+'px';
   ghost.style.height=origin.height+'px';
   document.body.append(ghost);
@@ -340,7 +436,7 @@ function showDropGap(active,gap){
   if(active.gap===gap)return;
   active.gap=gap;
   active.target?.removeAttribute('data-drop');
-  const {rows,sourceIndex,height}=active;
+  const {rows,sourceIndex,extent}=active;
   const moved=gap!==null&&gap!==sourceIndex&&gap!==sourceIndex+1;
   const destination=moved?(gap>sourceIndex?gap-1:gap):sourceIndex;
   active.target=moved?(rows[gap]||rows[rows.length-1]).row:null;
@@ -351,7 +447,7 @@ function showDropGap(active,gap){
     if(index===sourceIndex)shift=destination-sourceIndex;
     else if(destination<sourceIndex&&index>=destination&&index<sourceIndex)shift=1;
     else if(destination>sourceIndex&&index>sourceIndex&&index<=destination)shift=-1;
-    row.style.setProperty('--drag-shift',shift*height+'px');
+    row.style.setProperty('--drag-shift',shift*extent+'px');
   });
 }
 function dragPosition(list,x,y){
@@ -361,17 +457,26 @@ function dragPosition(list,x,y){
   const bounds=list.getBoundingClientRect();
   const inside=x>=bounds.left&&x<=bounds.right&&y>=bounds.top&&y<=bounds.bottom;
   // Use the original row positions so animated neighbors never move the hit targets.
-  const contentY=y-bounds.top+list.scrollTop;
-  const next=inside?drag.rows.findIndex(({midpoint})=>contentY<midpoint):-1;
+  const pointer=drag.horizontal?x:y;
+  const start=drag.horizontal?bounds.left:bounds.top,end=drag.horizontal?bounds.right:bounds.bottom;
+  const offset=pointer-start+list[drag.scrollKey];
+  const next=inside?drag.rows.findIndex(({midpoint})=>offset<midpoint):-1;
   showDropGap(drag,inside?(next===-1?drag.rows.length:next):null);
-  const left=Math.max(-5,Math.min(5,x-drag.startX));
-  const top=Math.max(bounds.top,Math.min(bounds.bottom-drag.height,y-drag.pointerOffset));
+  const along=Math.max(start,Math.min(end-drag.extent,pointer-drag.pointerOffset));
+  const left=drag.horizontal?along:Math.max(-5,Math.min(5,x-drag.startX));
+  const top=drag.horizontal?Math.max(-5,Math.min(5,y-drag.startY)):along;
   drag.ghost.style.transform=`translate3d(${left}px,${top}px,0)`;
-  drag.scroll=!inside?0:y<bounds.top+24?-6:y>bounds.bottom-24?6:0;
+  drag.scroll=!inside?0:pointer<start+24?-6:pointer>end-24?6:0;
 }
 function scrollDrag(list){
   if(dragFrame!==null||!drag?.scroll)return;
-  const scroll=()=>{dragFrame=null;if(!drag?.scroll)return;const before=list.scrollTop;list.scrollTop+=drag.scroll;if(list.scrollTop!==before){dragPosition(list,drag.x,drag.y);if(drag?.scroll)dragFrame=requestAnimationFrame(scroll);}};
+  const scroll=()=>{
+    dragFrame=null;
+    if(!drag?.scroll)return;
+    const key=drag.scrollKey,before=list[key];
+    list[key]+=drag.scroll;
+    if(list[key]!==before){dragPosition(list,drag.x,drag.y);scrollDrag(list);}
+  };
   dragFrame=requestAnimationFrame(scroll);
 }
 function movePointer(event){
@@ -393,18 +498,22 @@ function finishPointer(event){
 }
 function cancelPointer(){if(drag){const {id,list}=drag;endDrag();if(list.matches('.widget-device-list'))redraw(id);}}
 function leaveWidget(event){if(!event.relatedTarget)cancelPointer();}
+function horizontalList(list){
+  return list.dataset.axis==='x';
+}
 function bindOrder(list,move,disabled){
   if(!list)return;
   for(const handle of list.querySelectorAll('[data-order-handle]')){
     handle.addEventListener('keydown',event=>{
       if(event.key==='Escape'&&drag){event.preventDefault();event.stopPropagation();cancelPointer();return;}
       if(disabled()||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
-      if(!['ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
+      const [back,forward]=horizontalList(list)?['ArrowLeft','ArrowRight']:['ArrowUp','ArrowDown'];
+      if(![back,forward,'Home','End'].includes(event.key))return;
       event.preventDefault();event.stopPropagation();
       if(event.repeat)return;
       const keys=[...list.querySelectorAll('[data-order-item]')].map(el=>el.dataset.orderItem),id=handle.dataset.orderHandle,index=keys.indexOf(id);
-      const target=event.key==='Home'?0:event.key==='End'?keys.length-1:event.key==='ArrowUp'?index-1:index+1;
-      if(keys[target])move(id,keys[target],event.key==='ArrowDown'||event.key==='End',true);
+      const target=event.key==='Home'?0:event.key==='End'?keys.length-1:event.key===back?index-1:index+1;
+      if(keys[target])move(id,keys[target],event.key===forward||event.key==='End',true);
     });
     handle.addEventListener('pointerdown',event=>{
       if(disabled()||drag||event.button!==0||!event.isPrimary)return;
@@ -464,7 +573,7 @@ function receive(event){
     const interval=Number(node.querySelector('#widget-interval')?.value||5);
     const rows=[...node.querySelectorAll('[data-order-item]')];
     const selected=rows.length?rows.map(row=>({id:row.dataset.orderItem,visible:row.querySelector('[data-card-visible]').checked})):cards();
-    const config={title:String(node.querySelector('#widget-title')?.value||'外设中心').slice(0,40),limit:'all',powerIntervalSeconds:powerIntervals.includes(interval)?interval:5,cards:selected};
+    const config={deviceLayout:normalizeLayout(node.querySelector('[name=deviceLayout]:checked')?.value??widgetContext.config?.deviceLayout),title:String(node.querySelector('#widget-title')?.value||'外设中心').slice(0,40),limit:'all',powerIntervalSeconds:powerIntervals.includes(interval)?interval:5,cards:selected};
     window.parent.postMessage({type:'flowhub:widget-config',id:msg.id,token:widgetToken,config},'*');return;
   }
   if(msg.type===(isWidget?'flowhub:widget-result':'flowhub:response')){
@@ -478,9 +587,18 @@ document.addEventListener?.('pointermove',movePointer,true);
 document.addEventListener?.('pointerup',finishPointer,true);
 document.addEventListener?.('pointerout',leaveWidget);
 window.addEventListener('blur',cancelPointer);
+function resizeList(){
+  cancelPointer();
+  const list=node.querySelector('.widget-device-list');
+  if(!list)return;
+  list.dataset.axis=deviceAxis(widgetContext.config);
+  updatePager(list);
+  if(list.contains(document.activeElement))document.activeElement.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+window.addEventListener('resize',resizeList);
 redraw();
 if(isWidget&&hostWindow&&widgetToken)window.parent.postMessage({type:'flowhub:widget-ready',token:widgetToken},'*');
 else if(!preview)void refresh();
 if(!isWidget)startPolling();
-window.addEventListener('pagehide',()=>{done=true;endDrag();startPolling();window.removeEventListener('message',receive);window.removeEventListener('blur',cancelPointer);document.removeEventListener?.('pointermove',movePointer,true);document.removeEventListener?.('pointerup',finishPointer,true);document.removeEventListener?.('pointerout',leaveWidget);for(const entry of pending.values()){clearTimeout(entry.timer);entry.reject(Error('页面已关闭'));}pending.clear();},{once:true});
+window.addEventListener('pagehide',()=>{done=true;endDrag();startPolling();window.removeEventListener('message',receive);window.removeEventListener('blur',cancelPointer);window.removeEventListener('resize',resizeList);document.removeEventListener?.('pointermove',movePointer,true);document.removeEventListener?.('pointerup',finishPointer,true);document.removeEventListener?.('pointerout',leaveWidget);for(const entry of pending.values()){clearTimeout(entry.timer);entry.reject(Error('页面已关闭'));}pending.clear();},{once:true});
 })();

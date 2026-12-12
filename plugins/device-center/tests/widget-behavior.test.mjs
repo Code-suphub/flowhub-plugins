@@ -170,3 +170,23 @@ test('sampling interval is configured, saved and sent to the backend with matchi
   const invalid=await mountWidget(snapshot,{powerIntervalSeconds:1});
   assert.deepEqual(invalid.intervals,[5000]);
 });
+
+test('device layout is stored per card and falls back to auto for legacy or invalid input',async()=>{
+  for(const value of [undefined,null,'unknown','constructor',['horizontal']]){
+    const html=await renderWidget(snapshot,{deviceLayout:value});
+    assert.match(html,/name="deviceLayout" value="auto" checked/);
+    assert.match(html,/data-axis="y"/);
+  }
+  const editor=await mountWidget(snapshot,{deviceLayout:'horizontal'},'editor');
+  assert.match(editor.node.innerHTML,/value="horizontal" checked/);
+  editor.controls['[name=deviceLayout]:checked']={value:'vertical'};
+  editor.receive({type:'flowhub:widget-save',id:'layout'});
+  const {config}=editor.sent.find(message=>message.type==='flowhub:widget-config');
+  assert.equal(config.deviceLayout,'vertical');
+  assert.match(await renderWidget(snapshot,config),/data-axis="y"/);
+  const horizontal=await renderWidget(snapshot,{deviceLayout:'horizontal'});
+  assert.match(horizontal,/data-axis="x"/);
+  assert.equal((horizontal.match(/data-device=/g)||[]).length,devices.length);
+  assert.match(horizontal,/class="device-layout quick"[^>]*disabled/);
+  assert.doesNotMatch(await renderWidget(snapshot,{cards:[{id:'devices',visible:false}]}),/name="deviceLayout"/);
+});
