@@ -1,4 +1,6 @@
 import './detail-styles.css';
+import { flag } from './metadata.cjs';
+import { usageLevel } from './level';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button, DialogShell, HistoryChart } from '@flowhub/plugin-common/react';
@@ -35,6 +37,24 @@ function chartAxis(values: number[], metric: HistoryMetric) {
   return { min: ticks[0], max: ticks.at(-1)!, ticks };
 }
 
+const chartOrder: HistoryMetric[] = ['cpu', 'memory', 'disk', 'load', 'rx', 'tx'];
+const icons = {
+  cpu: 'M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+  memory: 'M2 6h20v11H2z M6 10v3m4-3v3m4-3v3m4-3v3 M6 17v2m4-2v2m4-2v2m4-2v2',
+  disk: 'M2 13l3-8h14l3 8v6H2z M2 13h20 M6 16h.5m3.5 0h.5',
+  load: 'M2 12h5l3-8 4 16 3-8h5',
+  rx: 'M12 3v13M6 10l6 6 6-6M4 20h16',
+  tx: 'M12 16V3M6 9l6-6 6 6M4 20h16',
+  expand: 'M4 10V4h6m4 0h6v6m0 4v6h-6M4 14v6h6',
+  edit: 'M14 5l5 5m-3-7 5 5L9 20l-6 1 1-6z',
+  refresh: 'M20 5v6h-6M20 11a8 8 0 1 0-1.5 6',
+};
+
+function Icon({ name }: { name: keyof typeof icons }) {
+  return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]}/></svg>;
+}
+
 function Chart({ metric, result, from, to, onZoom }: {
   metric: HistoryMetric; result?: HistoryResult; from: number; to: number; onZoom?: () => void;
 }) {
@@ -44,24 +64,40 @@ function Chart({ metric, result, from, to, onZoom }: {
   const values = points.map(point => point.value).filter((value): value is number => value !== null && Number.isFinite(value));
   const latest = values.at(-1);
   const empty = !result ? '正在读取历史…' : result.attempts === 0 ? '这个时间范围没有采集记录。' : result.attempts && result.successfulAttempts === 0 ? `这个时间范围的 ${result.attempts} 次采集均失败，没有有效指标。` : '这个时间范围没有这项指标的有效采样。';
-  return <section className="chart-card" data-metric={metric}>
+  const unit = result?.unit ?? '';
+  const level = metric === 'cpu' || metric === 'memory' || metric === 'disk' ? usageLevel(latest) : 'normal';
+  const plot = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(onZoom ? 108 : 260);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.height) setHeight(Math.round(entry.contentRect.height));
+    });
+    observer.observe(plot.current!);
+    return () => observer.disconnect();
+  }, []);
+  const reading = (value: number) => <>{value.toFixed(2)}{unit && <span className="chart-unit">{unit}</span>}</>;
+  return <section className="chart-card" data-metric={metric} data-level={level}>
     <div className="chart-head">
-      <div>
-        <h2><i aria-hidden="true" />{label}</h2>
-        <div className="chart-latest">
-          {latest === undefined ? <span className="chart-missing">暂无数据</span> : <>
-            <span className="sr-only">区间最近读数 </span>{latest.toFixed(2)}<span className="chart-unit">{result?.unit}</span>
-          </>}
-        </div>
-      </div>
-      {onZoom && latest !== undefined ? <Button size="xs" variant="ghost" aria-label={`放大${label}历史曲线`} aria-haspopup="dialog" onClick={onZoom}>放大</Button> : null}
+      {onZoom && <h2><Icon name={metric}/>{label}</h2>}
+      {latest !== undefined && <>
+        <div className="chart-latest">{onZoom ? <span className="sr-only">区间最近读数 </span> : <small>最近读数</small>}{reading(latest)}</div>
+        {onZoom ? <Button size="xs" variant="ghost" aria-label={`放大${label}历史曲线`} aria-haspopup="dialog" title="放大查看" onClick={onZoom}>
+          <Icon name="expand"/>
+        </Button> : <div className="chart-summary">
+          <span>最低 <b>{reading(Math.min(...values))}</b></span>
+          <span>平均 <b>{reading(values.reduce((sum, v) => sum + v, 0) / values.length)}</b></span>
+          <span>最高 <b>{reading(Math.max(...values))}</b></span>
+        </div>}
+      </>}
     </div>
-    {latest === undefined
-      ? <div className="chart-empty" role={result?.error ? 'alert' : 'status'}>{result?.error || empty}</div>
-      : <HistoryChart points={points} from={from} to={to} fixedRange detail
-          axis={chartAxis(values, metric)} height={onZoom ? 144 : 256}
-          gapMs={Infinity} unit={result?.unit ?? ''} label={`${label}历史曲线`}
-          formatValue={point => `${point.value!.toFixed(2)}${result?.unit ? ' ' + result.unit : ''}`} />}
+    <div className="chart-plot" ref={plot}>
+      {latest === undefined
+        ? <div className="chart-empty" role={result?.error ? 'alert' : 'status'}>{result?.error || empty}</div>
+        : <HistoryChart points={points} from={from} to={to} fixedRange detail
+            axis={chartAxis(values, metric)} height={height}
+            gapMs={Infinity} unit={unit} label={`${label}历史曲线`}
+            formatValue={point => `${point.value!.toFixed(2)}${unit ? ' ' + unit : ''}`} />}
+    </div>
   </section>;
 }
 
@@ -71,7 +107,7 @@ function Detail({ context }: { context: WidgetContext }) {
   const [rangeEnd, setRangeEnd] = useState(Date.now);
   const [loading, setLoading] = useState(false);
   const [zoom, setZoom] = useState<HistoryMetric | null>(null);
-  const row = (context.config?.row as string) || context.snapshot?.rows?.[0]?.id || ''; const name = context.title || context.snapshot?.rows?.find((item) => item.id === row)?.name || '机器详情';
+  const row = (context.config?.row as string) || context.snapshot?.rows?.[0]?.id || '';
   const request = useRef(0);
   const detailRequest = useRef(0);
   const selected = context.snapshot?.rows?.find(item => item.id === row);
@@ -126,6 +162,8 @@ function Detail({ context }: { context: WidgetContext }) {
   const current = detail?.key === row ? detail : null;
   const info = current?.value;
   const target = selected ?? info?.row;
+  const name = (context.title !== '机器管理' && context.title) || target?.name || '机器详情';
+  const country = context.config?.showCountry !== false && flag(target?.countryCode);
   const collectionError = target?.status === 'healthy' ? null : selected?.error || ((!selected || selected.at === info?.row.at) ? info?.row.error : null);
   const removed = !!context.snapshot?.rows && !selected;
   const machineId = removed ? null : info?.machineId;
@@ -143,9 +181,13 @@ function Detail({ context }: { context: WidgetContext }) {
     <header className="machine-detail-header">
       <div className="machine-detail-heading">
         <div className="machine-detail-title">
-          <h1>{name}</h1><span className="collection-status" data-status={statusKind}>{status}</span>
+          <h1>{country && <span aria-hidden="true">{country}</span>}{name}</h1><span className="collection-status" data-status={statusKind}>{status}</span>
         </div>
-        {editUrl ? <a href={editUrl} className="machine-edit">编辑机器</a> : null}
+        <div className="machine-actions">
+          <Button size="xs" variant="ghost" title="刷新数据" aria-label="刷新数据" disabled={loading}
+            onClick={() => { void load(); void loadDetail(); }}><Icon name="refresh"/></Button>
+          {editUrl && <a href={editUrl} className="machine-edit"><Icon name="edit"/>编辑机器</a>}
+        </div>
       </div>
       <div className="machine-detail-meta">
         <span>
@@ -177,16 +219,13 @@ function Detail({ context }: { context: WidgetContext }) {
               <span>{label.replace(/^最近 /, '')}</span>
             </label>)}
           </fieldset>
-          <Button size="sm" disabled={loading} onClick={() => { void load(); void loadDetail(); }}>
-            {loading ? '读取中…' : '刷新'}
-          </Button>
         </div>
       </div>
       <div className="history-detail-charts" aria-busy={loading}>
-        {HISTORY_METRIC_KEYS.map(metric =>
+        {chartOrder.map(metric =>
           <Chart key={metric} metric={metric} result={results[metric]} from={start} to={end} onZoom={() => setZoom(metric)} />)}
       </div>
-      <p className="history-note">{context.preview && '模拟数据 · '}空档表示缺少有效采样。纵轴按指标的读数范围调整。</p>
+      <p className="history-note">{context.preview && '模拟数据 · '}读数取自区间内最后一次有效采样，曲线断开处缺少数据。</p>
     </main>
     <DialogShell open={zoom !== null} onOpenChange={open => !open && setZoom(null)}
       title={zoom ? `${HISTORY_METRICS[zoom]}历史曲线` : ''} className="machine-chart-dialog" contentClassName="machine-chart-dialog-content">
@@ -198,6 +237,7 @@ function Detail({ context }: { context: WidgetContext }) {
 const root = document.querySelector('#widget-root');
 const bridge = (window as Window & { FlowHubWidget: FlowHubWidgetApi }).FlowHubWidget;
 if (root) {
+  document.body.classList.add('machine-detail');
   const app = createRoot(root);
   bridge.onInit((context) => app.render(<Detail context={context} />));
 }

@@ -6,12 +6,13 @@ import type { DisplayOptionKey } from './types';
 
 interface Props {
   order: OrderedKey[];
+  sample(key: OrderedKey): string;
   selected: DisplayOptionKey[];
   onMove: (order: OrderedKey[]) => void;
   onToggle: (key: DisplayOptionKey, checked: boolean) => void;
 }
 
-export function MetricOrder({ order, selected, onMove, onToggle }: Props) {
+export function MetricOrder({ order, selected, onMove, onToggle, sample }: Props) {
   const dragging = useRef<OrderedKey | null>(null);
   const [target, setTarget] = useState<OrderedKey | null>(null);
   const [notice, setNotice] = useState('');
@@ -27,7 +28,7 @@ export function MetricOrder({ order, selected, onMove, onToggle }: Props) {
     const visible = order.filter(key => keys.includes(key) && selected.includes(key));
     const hidden = keys.filter(key => !selected.includes(key));
     return <fieldset className="order-group">
-      <legend>{label}</legend>
+      <legend>{label}<small>{keys === gauges ? '上下排列' : '从左到右排列'}</small></legend>
       {visible.map((key, i) => {
         const name = optionLabels[key];
         return <div key={key} className="order-row" draggable data-key={key} data-target={target === key}
@@ -55,7 +56,7 @@ export function MetricOrder({ order, selected, onMove, onToggle }: Props) {
           <svg width="13" height="18" aria-hidden="true" fill="currentColor" className="grip">
             {[5, 9, 13].map(y => <g key={y}><circle cx="4" cy={y} r="1.1" /><circle cx="9" cy={y} r="1.1" /></g>)}
           </svg>
-          <span className="mr-auto">{name}</span>
+          <span className="mr-auto">{name}</span><small>{sample(key)}</small>
           {([-1, 1] as const).map(step => {
             const action = (step === -1 ? '上移' : '下移') + name;
             const to = visible[i + step];
@@ -75,7 +76,7 @@ export function MetricOrder({ order, selected, onMove, onToggle }: Props) {
   }
 
   return <div className="grid gap-2">
-    {group('仪表区', gauges)}
+    {group('趋势区', gauges)}
     {group('信息区', details)}
     <span className="sr-only" role="status">{notice}</span>
   </div>;

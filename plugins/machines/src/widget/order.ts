@@ -1,5 +1,5 @@
 export const gauges = ['cpu', 'memory', 'disk'] as const;
-export const details = ['traffic', 'load', 'uptime', 'tx', 'rx', 'expiry'] as const;
+export const details = ['traffic', 'load', 'rx', 'tx', 'uptime', 'expiry'] as const;
 export type GaugeKey = typeof gauges[number];
 export type DetailKey = typeof details[number];
 export type OrderedKey = GaugeKey | DetailKey;

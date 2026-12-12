@@ -194,6 +194,7 @@ const INTERACTIONS = `(async () => {
       {id:'netdata-one',name:'同名机器',source:'Netdata',status:'error'},
       {id:'ssh-two',name:'mac-mini',source:'SSH',status:'healthy'}
     ]}}); await tick();
+    await waitFor(() => document.querySelector('.machine-selection strong')?.textContent === '同名机器', '目标选择器未完成初始化');
     const input = document.querySelector('#machine-row');
     const query = async value => {
       input.focus();
@@ -202,7 +203,7 @@ const INTERACTIONS = `(async () => {
     };
     const key = async value => { input.dispatchEvent(new KeyboardEvent('keydown',{key:value,bubbles:true,cancelable:true})); await tick(); };
     await query('采集失败');
-    check(document.querySelectorAll('[role="option"]').length === 1, '应按采集状态过滤机器');
+    await waitFor(() => document.querySelectorAll('[role="option"]').length === 1, '应按采集状态过滤机器');
     check(document.querySelector('[role="option"]').textContent.includes('Netdata'), '同名机器应按来源区分');
     check(window.FlowHubWidget.validate().row === 'ssh-one', '输入检索不应修改已选机器');
     await key('Enter');
@@ -234,26 +235,52 @@ const INTERACTIONS = `(async () => {
     };
     await click('全部');
     check(window.FlowHubWidget.validate().metrics.length === 8, '全部预设应包含八项指标');
+    const tabs = [...document.querySelectorAll('.option-layout [role="tab"]')];
+    check(tabs.length === 2 && tabs[1].textContent === '调整顺序' && tabs[1].offsetWidth > 60, '调整顺序必须是独立可见的标签页');
+    check(getComputedStyle(document.querySelector('.fh-combobox__control > svg')).visibility === 'hidden', '选中时国旗不能与搜索图标叠加');
     await click('调整顺序');
+    check(tabs[1].getAttribute('aria-selected') === 'true' && !!document.querySelector('.order-row'), '切换后应进入排序模式');
     await click('上移内存'); await click('上移负载');
     const saved = window.FlowHubWidget.validate();
     check(saved.displayOrder[0] === 'memory' && saved.displayOrder[3] === 'load', '两组顺序应独立保存');
     await click('修改前');
-    check(document.querySelector('.fh-gauge .unit')?.textContent === 'CPU', '修改前应显示初始配置');
+    check(document.querySelector('.trend .unit')?.textContent === 'CPU', '修改前应显示初始配置');
     init({ config: saved, snapshot: { rows: [{id:'netdata-one',name:'同名机器',source:'Netdata'}] } });
     await tick();
-    check(document.querySelector('.fh-gauge .unit')?.textContent === '内存', '重新打开后仪表顺序丢失');
-    check(document.querySelector('.ordered-metrics > div')?.dataset.metric === 'load', '重新打开后信息顺序丢失');
+    check(document.querySelector('.trend .unit')?.textContent === '内存', '重新打开后趋势顺序丢失');
+    check(document.querySelector('.ordered-metrics [data-metric]')?.dataset.metric === 'load', '重新打开后信息顺序丢失');
     await click('恢复默认');
     check(!window.FlowHubWidget.validate().displayOrder, '恢复默认应清除自定义排序');
   }
   if (location.pathname.includes('card')) {
     const card = document.querySelector('.card');
+    const pending = [];
+    window.FlowHubWidget.invoke = params => new Promise(resolve => pending.push({params,resolve}));
     const snapshot = {rows:[{id:'a',name:'A',status:'healthy',values:{cpu:25}}]};
     init({config:{view:'widget',row:'a'},title:'自定义标题',snapshot}); await tick();
     check(document.querySelector('.card') === card, '重复初始化不能重复创建 React root');
     check(document.querySelector('h2')?.textContent.includes('自定义标题'), '宿主标题必须保留');
-    check(document.querySelector('.gauges svg'), '兼容旧 widget 视图');
+    check(document.querySelectorAll('.trend svg').length === 3, '兼容旧 widget 视图');
+    await waitFor(() => pending.length === 3, '每个趋势应读取一次历史');
+    for (const {params, resolve} of pending) {
+      check(params.row === 'a' && params.seconds === 3600 && params.action === 'history', '历史目标或范围错误');
+      resolve({data:[[1,2],[2,3],[3,null],[4,2],[5,5]]});
+    }
+    await waitFor(() => document.querySelectorAll('.trend svg g').length === 6, '缺失样本必须断开折线');
+    init({config:{row:'a'},snapshot}); await tick();
+    check(pending.length === 3, '快照刷新不应重复读取历史');
+    const color = selector => getComputedStyle(document.querySelector(selector)).color;
+    for (const [cpu,memory,disk,levels] of [
+      [79,80,95,'normal,warning,critical'], [null,94,100,'missing,warning,critical']
+    ]) {
+      init({config:{row:'a'},snapshot:{rows:[{id:'a',name:'A',status:'healthy',values:{cpu,memory,disk}}]}});
+      await waitFor(() => [...document.querySelectorAll('.trend')].map(node => node.dataset.level).join() === levels,
+        '占用等级应区分无数据、正常、80% 预警和 95% 告警');
+      check(new Set([...document.querySelectorAll('.trend strong')].map(node => getComputedStyle(node).color)).size === 3,
+        '指标数值应按等级分色');
+      check(color('.trend[data-level=warning] strong') === color('.trend[data-level=warning]') &&
+        color('.trend[data-level=critical] strong') === color('.trend[data-level=critical]'), '高占用的折线与读数颜色应一致');
+    }
     for (const [traffic,label] of [
       [{source:'localSsh',mode:'usage',partial:true,used:540123828605,total:536870912000},'已采集 503.03/500 GiB'],
       [{remaining:499.92*1073741824,total:500*1073741824},'剩余 499.92/500 GiB'],
@@ -307,6 +334,7 @@ const INTERACTIONS = `(async () => {
     check(getComputedStyle(dialog).position === 'fixed', '公共弹窗必须有构建后的定位样式');
     check(dialog.getBoundingClientRect().right <= innerWidth + 1, '放大弹窗不能越界');
     check(!dialog.querySelector('[aria-haspopup="dialog"]'), '放大的曲线不能重复放大');
+    check(dialog.querySelectorAll('.chart-summary b').length === 3 && dialog.querySelector('.chart-summary').textContent.includes('82.33'), '放大后应展示有效采样的最低、平均和最高值，空档不算零');
     dialog.querySelector('button[aria-label="关闭"]')?.click(); await tick();
     check(!document.querySelector('dialog[open]'), '关闭弹窗');
     check(document.activeElement === zoomButton, '关闭后应恢复放大按钮焦点');
@@ -368,7 +396,7 @@ async function main() {
         if (interaction.exceptionDetails) throw Error(`${page} @${width}: ${interaction.exceptionDetails.exception?.description || interaction.exceptionDetails.text}`);
       }
     }
-    for (const theme of ['light','dark']) for (const [width,height] of [[160,140],[220,130],[184,184],[320,184]]) {
+    for (const theme of ['light','dark']) for (const [width,height] of [[160,140],[218,128],[220,130],[184,184],[240,218],[320,184]]) {
       await client.send('Emulation.setDeviceMetricsOverride', {width,height,deviceScaleFactor:1,mobile:false});
       await client.load(`http://127.0.0.1:${port}/widget-card.html`);
       const compact = await client.send('Runtime.evaluate', {awaitPromise:true,returnByValue:true,expression:`(async () => {
@@ -381,20 +409,22 @@ async function main() {
         }}, '*');
         await new Promise(resolve=>setTimeout(resolve,80));
         const body=document.querySelector('.card-body');
-        const footer=document.querySelector('.widget-foot');
-        const gauge=document.querySelector('.fh-gauge svg');
-        if(!document.querySelector('.network-row .bottom-metrics')?.textContent.includes('运行') || !footer.querySelector('.expiry'))throw Error('底部内容缺失');
-        const rates=document.querySelector('.network-rates'),countdown=footer.querySelector('.expiry');
+        const footer=document.querySelector('.ordered-metrics');
+        const rates=footer.querySelector('[data-metric=rx]'),countdown=footer.querySelector('.expiry');
+        const ink = query => getComputedStyle(footer.querySelector(query)).color;
+        if(new Set(['[data-metric=rx]', '[data-metric=tx]', '.traffic-metric b', '[data-metric=load]', '.metric-label'].map(ink)).size !== 5)throw Error('下载、上传、流量、普通读数和标签应分色');
+        if(!footer.querySelector('[data-metric=uptime]')?.textContent.includes('运行') || !countdown)throw Error('底部内容缺失');
         if(getComputedStyle(rates).fontFamily!==getComputedStyle(countdown).fontFamily || getComputedStyle(rates).fontSize!==getComputedStyle(countdown).fontSize)throw Error('网速和其他元数据字体不统一');
-        if(innerWidth>=220 && Math.abs(rates.getBoundingClientRect().top-countdown.getBoundingClientRect().top)>1)throw Error('正常宽度下网速和倒计时仍换行');
         const traffic=document.querySelector('.traffic-metric b');
-        if(traffic.textContent!=='剩余 247.66/300 GB'||traffic.getBoundingClientRect().height>15)throw Error('流量含义、数值或单位错误，或被拆行');
-        if(document.querySelector('.network-rates').getBoundingClientRect().top<document.querySelector('.network-row').getBoundingClientRect().bottom)throw Error('网速未放到用量下一行');
-        for(const node of document.querySelectorAll('.network-row,.traffic-metric,.bottom-metrics,.network-rates,.network-rates span')){
-          const rect=node.getBoundingClientRect();if(rect.left<0||rect.right>innerWidth)throw Error('指标横向溢出');
+        // The muted label and the value may produce separate inline fragments on one line.
+        const fragments = [...traffic.getClientRects()];
+        if(traffic.textContent!=='剩余 247.66/300 GB'||!fragments.length||fragments.some(rect=>Math.abs(rect.top-fragments[0].top)>1))throw Error('流量含义、数值或单位错误，或被拆行');
+        if(rates.getBoundingClientRect().top<traffic.getBoundingClientRect().bottom)throw Error('网速未放到用量下一行');
+        for(const node of document.querySelectorAll('.metric-pair,.traffic-metric,[data-metric],.trend')){
+          const rect=node.getBoundingClientRect();if(rect.left<0||rect.right>innerWidth||node.scrollWidth>node.clientWidth+1)throw Error('指标横向溢出 '+node.textContent);
         }
         if(body.scrollHeight>body.clientHeight+1 || footer.getBoundingClientRect().bottom>innerHeight-3)throw Error('小卡片内容被裁切');
-        if(gauge.getBoundingClientRect().height<32)throw Error('仪表图被过度压缩: '+JSON.stringify([...document.querySelectorAll('.card-head,.card-body,.gauges,.network-row,.widget-foot')].map(e=>[e.className,e.getBoundingClientRect().height])));
+        if(document.querySelectorAll('.trend').length!==3 || document.querySelector('.trend svg').getBoundingClientRect().height<10)throw Error('趋势图被过度压缩');
         return true;
       })()`});
       if(compact.exceptionDetails)throw Error(`${theme} ${width}×${height}: ${compact.exceptionDetails.exception?.description}`);
@@ -402,9 +432,8 @@ async function main() {
         const merged=await client.send('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{
           window.postMessage({type:'flowhub:widget-init',token:null,context:{title:'compact',config:{row:'a',showExpiry:false,metrics:['cpu','memory','disk','tx','rx','load','uptime']},snapshot:{rows:[{id:'a',status:'healthy',values:{cpu:10,memory:76,disk:92,tx:${tx},rx:${rx},load:1.5,uptime:${uptime}*86400}}]}}},'*');
           await new Promise(resolve=>setTimeout(resolve,80));
-          const meta=document.querySelector('.network-row--compact'),rates=meta?.querySelector('.network-rates'),summary=meta?.querySelector('.bottom-metrics');
-          if(!rates||!summary||document.querySelector('.widget-foot'))throw Error('精简指标没有合并');
-          if(innerWidth>=220&&Math.abs(rates.getBoundingClientRect().top-summary.getBoundingClientRect().top)>1)throw Error('可容纳的精简指标仍占两行');
+          const meta=document.querySelector('.ordered-metrics');
+          if(meta.children.length!==2||meta.querySelectorAll('[data-metric]').length!==4)throw Error('精简指标没有两两排列');
           for(const node of meta.querySelectorAll('span')){const rect=node.getBoundingClientRect();if(rect.left<0||rect.right>innerWidth)throw Error('精简指标横向溢出');}
           const body=document.querySelector('.card-body');if(body.scrollHeight>body.clientHeight+1)throw Error('精简卡片内容被裁切');
           return true;
@@ -418,22 +447,18 @@ async function main() {
         const metrics=['cpu','memory','disk',...(enabled.includes(0)?['traffic']:[]),...(enabled.includes(1)?['tx','rx']:[]),...(enabled.includes(2)?['load','uptime']:[])];
         window.postMessage({type:'flowhub:widget-init',token:null,context:{title:'counts',config:{row:'a',metrics,showExpiry:enabled.includes(3)},snapshot:{rows:[{id:'a',status:'healthy',expiresAt:Date.now()+336*86400000,traffic:{remaining:247.66e9,total:300e9,divisor:1e9,at:new Date().toISOString()},values:{cpu:10,memory:76,disk:92,tx:85.4,rx:17.4,load:1.5,uptime:20.3*86400}}]}}},'*');
         await new Promise(resolve=>setTimeout(resolve,80));
-        const compact=document.querySelector('.network-row--compact');
-        if(enabled.length===2){
-          if(!compact||compact.children.length!==2)throw Error('两个展示块未合并: '+enabled);
-          const children=[...compact.children];if(Math.abs(children[0].getBoundingClientRect().top-children[1].getBoundingClientRect().top)>1)throw Error('两个展示块不在同一行: '+enabled);
-        }else{
-          if(compact)throw Error('超过两个展示块仍被合并: '+enabled);
-          if(enabled.includes(0)&&!document.querySelector('.network-row .traffic-metric'))throw Error('用量位置变化');
-          if(enabled.includes(2)&&!document.querySelector('.network-row .bottom-metrics'))throw Error('负载运行位置变化');
-          if(enabled.includes(1)&&!document.querySelector('.widget-foot .network-rates'))throw Error('网速位置变化');
-          if(enabled.includes(3)&&!document.querySelector('.widget-foot .expiry'))throw Error('倒计时位置变化');
+        const expected=['traffic','load','rx','tx','uptime','expiry'].filter(key=>metrics.includes(key)||(key==='expiry'&&enabled.includes(3)));
+        const items=[...document.querySelectorAll('.metric-pair [data-metric]')];
+        if(items.map(item=>item.dataset.metric).join()!==expected.join())throw Error('展示项顺序错误: '+enabled);
+        for(let i=1;i<items.length;i+=2){
+          const left=items[i-1].getBoundingClientRect(),right=items[i].getBoundingClientRect();
+          if(Math.abs(left.top-right.top)>1||left.right>right.left)throw Error('同排指标未对齐: '+enabled);
         }
       }
       return true;
     })()`});
     if(counts.exceptionDetails)throw Error(counts.exceptionDetails.exception?.description);
-    console.log('PASS: 四档宽度深浅主题完整展示；六种双指标组合合并一行，三指标保留既定位置');
+    console.log('PASS: 六档尺寸深浅主题完整展示，趋势、信息分组与排序一致');
   } finally {
     await client.close();
     instance.close();

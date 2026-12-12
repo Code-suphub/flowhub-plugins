@@ -1,0 +1,18 @@
+:is(.card--machine, .machine-detail) {
+  --fh-surface: #fff;
+  --fh-text: #152c2a;
+  --fh-muted: #596e6b;
+  --fh-border: #dbe5e2;
+  --fh-accent: #087569;
+  --fh-warning: #b45714;
+  --fh-danger: #c23f43;
+  --fh-download: #2d659f;
+  --fh-upload: #74539c;
+  --fh-reading: #364744;
+  --fh-positive: #098066;
+}
+:root[data-theme="dark"] :is(.card--machine, .machine-detail) {
+  --fh-surface: #182221; --fh-text: #e6f2f0; --fh-muted: #a6bcb8; --fh-border: #364744;
+  --fh-accent: #72dac5; --fh-warning: #ffb46e; --fh-positive: #69d7ae;
+  --fh-danger: #ff918d; --fh-download: #8ebff2; --fh-upload: #c6a9ef; --fh-reading: #d4dfdd;
+}

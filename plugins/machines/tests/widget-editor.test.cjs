@@ -54,9 +54,9 @@ test('display order preserves hidden fields, ignores invalid keys and never cros
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { exports });
   const { displayOrder, moveMetric } = exports;
   const initial = displayOrder(['expiry', 'disk', 'cpu', 'cpu', 'invalid']);
-  assert.deepEqual([...initial], ['disk', 'cpu', 'memory', 'expiry', 'traffic', 'load', 'uptime', 'tx', 'rx']);
+  assert.deepEqual([...initial], ['disk', 'cpu', 'memory', 'expiry', 'traffic', 'load', 'rx', 'tx', 'uptime']);
   assert.deepEqual([...moveMetric(initial, 'cpu', 'traffic')], [...initial]);
   const moved = moveMetric(initial, 'rx', 'traffic');
-  assert.deepEqual([...displayOrder(JSON.parse(JSON.stringify(moved)))], ['disk', 'cpu', 'memory', 'expiry', 'rx', 'traffic', 'load', 'uptime', 'tx']);
-  assert.equal(initial.at(-1), 'rx');
+  assert.deepEqual([...displayOrder(JSON.parse(JSON.stringify(moved)))], ['disk', 'cpu', 'memory', 'expiry', 'rx', 'traffic', 'load', 'tx', 'uptime']);
+  assert.equal(initial.indexOf('rx'), 6, 'moving an item must not mutate the original order');
 });

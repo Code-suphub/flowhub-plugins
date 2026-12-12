@@ -29,6 +29,7 @@ export interface MachineWidgetConfig {
   metrics: MachineMetricKey[];
   showCountry: boolean;
   showExpiry: boolean;
+  useStandardSize?: boolean;
   displayOrder?: OrderedKey[];
 }
 
@@ -37,6 +38,7 @@ export interface FlowHubWidgetInitContext {
   snapshot?: MachineSnapshot;
   title?: string;
   preview?: boolean;
+  cardSize?: { width: number; height: number };
 }
 
 export interface FlowHubWidgetBridge {
@@ -52,6 +54,7 @@ export interface EditorState {
   selected: DisplayOptionKey[];
   order?: OrderedKey[];
   initialized: boolean;
+  useStandardSize?: boolean;
 }
 
 declare global {

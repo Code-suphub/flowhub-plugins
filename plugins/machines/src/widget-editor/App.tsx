@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Checkbox, Combobox, DisclosureChevron, Field } from '@flowhub/plugin-common/react';
+import { Button, Checkbox, Combobox, DisclosureChevron, Field, Tabs } from '@flowhub/plugin-common/react';
 import { Card } from '../widget/CardContent';
 import { expiry, flag, traffic } from '../widget/metadata.cjs';
 import { displayOrder } from '../widget/order';
@@ -13,12 +13,13 @@ import type {
 
 const INITIAL_STATE: EditorState = { row: '', rows: [], selected: [], initialized: false };
 
-function widgetConfig({ row, selected, order }: EditorState): MachineWidgetConfig {
+function widgetConfig({ row, selected, order, useStandardSize }: EditorState): MachineWidgetConfig {
   const metrics = selected.filter((key): key is MachineMetricKey => key !== 'expiry' && key !== 'country');
   return {
     view: 'machine', row, metrics,
     showCountry: selected.includes('country'),
     showExpiry: selected.includes('expiry'),
+    ...(useStandardSize && { useStandardSize }),
     ...(order && { displayOrder: order }),
   };
 }
@@ -39,7 +40,10 @@ function sample(row: MachineRow | undefined, key: DisplayOptionKey) {
     if (info.expired) return '已过期';
     return info.text.replace(/^剩余 (\d+ \S+).*$/, '$1');
   }
-  if (key === 'traffic') return traffic(row.traffic, Date.now(), row.status).label;
+  if (key === 'traffic') {
+    const { label } = traffic(row.traffic, Date.now(), row.status);
+    return label.replace(/^(已采集|估算已用|共享剩余|剩余) ([\d.,]+)(?:\/[\d.,]+)? (GiB|GB)$/, '$2 $3');
+  }
   const value = row.values?.[key];
   if (value == null || !Number.isFinite(value)) return '—';
   if (key === 'load') return value.toFixed(1);
@@ -51,7 +55,10 @@ function sample(row: MachineRow | undefined, key: DisplayOptionKey) {
 export function App() {
   const [state, setState] = useState(INITIAL_STATE);
   const [sorting, setSorting] = useState(false);
-  const [expanded, setExpanded] = useState(true);
+  const [hostSize, setHostSize] = useState<{ width: number; height: number }>();
+  const [readHistory, setReadHistory] = useState(false);
+  const [folded, setFolded] = useState(false);
+  const initialTitle = useRef('');
   const [compare, setCompare] = useState(false);
   const [title, setTitle] = useState('');
   const original = useRef(INITIAL_STATE);
@@ -59,7 +66,7 @@ export function App() {
   current.current = state;
 
   useEffect(() => {
-    window.FlowHubWidget.onInit(({ snapshot, config, title }) => {
+    window.FlowHubWidget.onInit(({ snapshot, config, title, preview, cardSize }) => {
       const rows = snapshot?.rows ?? [];
       const requested = config?.row || rows[0]?.id || '';
       const initial: EditorState = {
@@ -69,7 +76,10 @@ export function App() {
       };
       original.current = initial;
       setState(initial);
-      setTitle(title || '');
+      setHostSize(cardSize);
+      setReadHistory(!preview);
+      initialTitle.current = title || '';
+      setTitle(initialTitle.current);
       setSorting(false);
       setCompare(false);
     });
@@ -78,7 +88,22 @@ export function App() {
       if (error) throw new Error(error);
       return widgetConfig(current.current);
     });
+    const token = new URLSearchParams(location.hash.slice(1)).get('flowhubWidgetToken');
+    const receive = (event: MessageEvent) => {
+      if (event.source !== parent || !token || event.data?.token !== token || event.data.type !== 'flowhub:widget-editor-change') return;
+      const change = event.data.change;
+      if (change?.reset) reset();
+      if (typeof change?.title === 'string') setTitle(change.title);
+    };
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
   }, []);
+
+  function reset() {
+    setCompare(false);
+    setFolded(false);
+    setState(prev => ({ ...prev, selected: selectedOptionsFromConfig(undefined), order: undefined, useStandardSize: false }));
+  }
 
   if (!state.initialized) return <p role="status">{EDITOR_LABELS.loading}</p>;
   const error = errorFor(state);
@@ -93,62 +118,93 @@ export function App() {
   const toggle = (key: DisplayOptionKey, checked: boolean) => {
     change({ selected: checked ? [...selected, key] : selected.filter(item => item !== key) });
   };
-  // In the original two-block layout, rates precede the load/uptime summary.
-  const compactRates = !selected.includes('traffic') && !(selected.includes('expiry') && expiry(row?.expiresAt))
-    && (selected.includes('tx') || selected.includes('rx')) && (selected.includes('load') || selected.includes('uptime'));
-  const order = state.order ?? displayOrder(compactRates ? ['tx', 'rx'] : undefined);
+  const order = state.order ?? displayOrder();
+  const customSize = hostSize && (hostSize.width !== 240 || hostSize.height !== 218);
+  const compact = customSize && !preview.useStandardSize && hostSize.width <= 280 && hostSize.height <= 340;
+  const size = compact ? hostSize : { width: 240, height: 218 };
+  const options = machineOptionsFromRows(state.rows);
+  const region = row?.countryCode && /^[A-Z]{2}$/.test(row.countryCode)
+    ? new Intl.DisplayNames(['zh-CN'], { type: 'region' }).of(row.countryCode) : '';
+  const description = options.find(o => o.value === row?.id)?.label.slice((row?.name.length ?? 0) + 3);
+  const choice = (key: DisplayOptionKey) => {
+    const value = sample(row, key);
+    return <Checkbox key={key} checked={selected.includes(key)} aria-label={optionLabels[key]}
+      label={<>{optionLabels[key]}<small aria-hidden="true" title={value}>{value}</small></>}
+      onChange={checked => toggle(key, checked)} />;
+  };
 
   return <main className="widget-editor">
-    <Field label={EDITOR_LABELS.machine} htmlFor="machine-row">
-      <Combobox id="machine-row" value={state.row} options={machineOptionsFromRows(state.rows)}
-        onChange={value => change({ row: value })} placeholder="输入机器名称、来源或状态"
-        emptyMessage="没有匹配的机器" ariaLabel={EDITOR_LABELS.machine} disabled={!state.rows.length} />
-    </Field>
     <section className="editor-preview" aria-label="卡片预览">
       <div className="preview-toolbar">
-        <div className="flex">
-          <Button size="xs" variant="ghost" aria-pressed={!compare} onClick={() => { setCompare(false); setExpanded(true); }}>实时预览</Button>
-          <Button size="xs" variant="ghost" aria-pressed={compare} onClick={() => { setCompare(true); setExpanded(true); }}>修改前</Button>
-        </div>
-        <Button size="xs" variant="ghost" aria-expanded={expanded} aria-controls="card-preview"
-          aria-label={expanded ? '收起预览' : '展开预览'} onClick={() => setExpanded(!expanded)}>
-          {expanded ? '220 × 130' : '展开'}<DisclosureChevron />
-        </Button>
+        <Button size="xs" variant="ghost" aria-pressed={!compare} onClick={() => setCompare(false)}>实时预览</Button>
+        <Button size="xs" variant="ghost" aria-pressed={compare} onClick={() => setCompare(true)}>修改前</Button>
       </div>
-      <div className="preview-card" id="card-preview" hidden={!expanded}>
-        {preview.row ? <Card context={{ config: widgetConfig(preview), title, snapshot: { rows: preview.rows }, preview: true }} />
-          : <span className="m-auto">{EDITOR_LABELS.selectMachine}</span>}
+      <div className="preview-card" style={{ width: size.width, height: size.height }} data-folded={folded}
+        data-compact={size.width < 220 || size.height <= 178}>
+        {preview.row ? <Card readHistory={readHistory} context={{ config: widgetConfig(preview), title: compare ? initialTitle.current : title,
+          snapshot: { rows: preview.rows }, preview: true }} /> : <span className="m-auto">{EDITOR_LABELS.selectMachine}</span>}
+        {preview.row && <div className="preview-tools">
+          <Button variant="ghost" aria-label={folded ? '展开预览' : '收起预览'} aria-expanded={!folded} onClick={() => setFolded(!folded)}><DisclosureChevron /></Button>
+          <Button variant="ghost" aria-label="选择目标机器" onClick={() => document.getElementById('machine-row')?.focus()}>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
+              <path d="M1 4h4m3 0h7M1 12h7m3 0h4"/><circle cx="6.5" cy="4" r="1.5"/><circle cx="9.5" cy="12" r="1.5"/>
+            </svg>
+          </Button>
+        </div>}
+      </div>
+      <div className="preview-size">
+        <span>{customSize && !compact && !preview.useStandardSize ? '预览尺寸' : '卡片尺寸'}　{size.width} × {size.height} px</span>
+        {customSize && <Button size="xs" variant="ghost"
+          onClick={() => change({ useStandardSize: !state.useStandardSize })}>
+          {state.useStandardSize ? `保留原尺寸 ${hostSize.width} × ${hostSize.height}` : '改用标准尺寸 240 × 218'}
+        </Button>}
       </div>
     </section>
     <div className="editor-controls">
+      <Field label={EDITOR_LABELS.machine} htmlFor="machine-row">
+        <div className="machine-choice">
+          <Combobox id="machine-row" value={state.row} options={options}
+            onChange={value => change({ row: value })} placeholder="输入机器名称、来源或状态"
+            emptyMessage="没有匹配的机器" ariaLabel={EDITOR_LABELS.machine} disabled={!state.rows.length} />
+          {row && <div className="machine-selection" aria-hidden="true">
+            {flag(row.countryCode) && <span>{flag(row.countryCode)}</span>}
+            <strong>{row.name}</strong><small>{[region, description].filter(Boolean).join(' · ')}</small>
+          </div>}
+        </div>
+      </Field>
       <div className="editor-actions">
         <b>显示预设</b><small>{preset ? '' : '自定义 · '}已选 {selected.length} 项</small>
-        <Button variant="ghost" size="xs" onClick={() => change({ selected: selectedOptionsFromConfig(undefined), order: undefined })}>恢复默认</Button>
       </div>
       <div className="presets grid grid-cols-3 gap-2">
-        {presets.map(item => <Button size="xs" key={item.title} aria-pressed={preset === item}
-          onClick={() => change({ selected: item.keys })}>{item.title}</Button>)}
+        {presets.map((item, i) => <Button size="xs" key={item.title} aria-pressed={preset === item}
+          onClick={() => change({ selected: item.keys })}>
+          <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" fill="none" strokeLinecap="round" aria-hidden="true">
+            <path d="M1.5 2.5h13v11h-13z"/><path d={['M4 6h8M4 9h4','M4 5h8M4 8h8M4 11h5','M4 5h8M4 8h3m2 0h3M4 11h3m2 0h3'][i]}/>
+          </svg>{item.title}</Button>)}
       </div>
-      <div className="editor-actions">
-        <b>{sorting ? '卡片顺序' : EDITOR_LABELS.metrics}</b>
-        <Button variant="ghost" size="xs" aria-pressed={sorting} onClick={() => setSorting(!sorting)}>
-          {sorting ? '完成排序' : '调整顺序'}
-        </Button>
-      </div>
-      {error && <p className="widget-editor__status" data-tone="error" role="alert">{error}</p>}
-      {sorting ? <MetricOrder order={order} selected={selected} onMove={order => change({ order })} onToggle={toggle} />
-        : optionGroups.map(({ title, keys }) => <fieldset className="option-group" key={title}>
-            <legend>{title}</legend>
-            <div className="widget-editor__metric-grid">
-              {keys.map(key => {
-                const value = sample(row, key);
-                return <Checkbox key={key} checked={selected.includes(key)} aria-label={optionLabels[key]}
-                  containerClassName={key === 'traffic' ? 'traffic-option' : ''}
-                  label={<>{optionLabels[key]}<small aria-hidden="true" title={value}>{value}</small></>}
-                  onChange={checked => toggle(key, checked)} />;
-              })}
-            </div>
-          </fieldset>)}
+      <Tabs className="option-layout" value={sorting ? 'order' : 'select'} onValueChange={value => setSorting(value === 'order')}>
+        <Tabs.List aria-label="指标编辑方式">
+          <Tabs.Trigger value="select">
+            <svg aria-hidden="true" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="3"/><path d="m5 8 2 2 4-4"/></svg>
+            分组勾选
+          </Tabs.Trigger>
+          <Tabs.Trigger value="order">
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 13V3m-3 3 3-3 3 3m5-3v10m-3-3 3 3 3-3"/></svg>
+            调整顺序
+          </Tabs.Trigger>
+        </Tabs.List>
+        {error && <p className="widget-editor__status" data-tone="error" role="alert">{error}</p>}
+        <Tabs.Panel value="order">
+          <div className="order-flag">{choice('country')}</div>
+          <MetricOrder order={order} selected={selected} sample={key => sample(row, key)} onMove={order => change({ order })} onToggle={toggle} />
+        </Tabs.Panel>
+        <Tabs.Panel value="select">{optionGroups.map(({ title, keys }) => <fieldset className="option-group" key={title}>
+          <legend>{title}</legend>
+          <div className="widget-editor__metric-grid">{keys.map(choice)}</div>
+        </fieldset>)}</Tabs.Panel>
+      </Tabs>
+      {!hostSize && !new URLSearchParams(location.hash.slice(1)).has('flowhubWidgetToken') &&
+        <Button variant="ghost" onClick={reset}>恢复默认</Button>}
     </div>
   </main>;
 }
