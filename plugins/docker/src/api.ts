@@ -42,7 +42,7 @@ export type Selection =
   | {kind: 'images'};
 export interface HostContext {
   preview?: boolean; title?: string; snapshot?: unknown;
-  config?: {type?: string; project?: string; selection?: Selection & {context?: string}};
+  config?: {type?: string; project?: string; onlyIssues?: boolean; order?: string; showFilters?: boolean; selection?: Selection & {context?: string}};
 }
 export interface ManagementApi {
   preview: boolean;
@@ -54,6 +54,8 @@ declare global {
   interface Window {
     FlowHubPlugin?: {invoke<T>(method: string, params?: Record<string, unknown>): Promise<T>};
     FlowHubWidget?: {
+      editor(read: () => object, reset: () => void): void;
+      draft(config: object): void;
       onInit(handler: (context: HostContext) => void): void;
       invoke<T>(params: {action: string; method?: string; params?: Record<string, unknown>}): Promise<T>;
     };

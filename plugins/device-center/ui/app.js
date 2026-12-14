@@ -203,13 +203,14 @@ function modeText(){
   const candidates=keyboardCandidates();
   if(candidates.length>1)return '有多把候选键盘';
   if(!candidates.length)return data.at?'未检测到有线 K75':'正在检测…';
+  if(widgetContext.editorPreview)return '保存后读取';
   const reading=modeReading?.id===candidates[0].id?modeReading.value:null;
   if(reading?.status==='unavailable')return '无法读取';
   if(reading?.status!=='read')return '正在读取…';
   return reading.mode==='mac'?'Mac 模式':reading.mode==='windows'?'Windows 模式':'模式未知';
 }
 async function refreshKeyboardMode(followUp=false){
-  if(done||preview||!widgetActive||document.hidden||modePending||!cards().some(card=>card.id==='keyboard'&&card.visible))return;
+  if(done||preview||widgetContext.editorPreview||!widgetActive||document.hidden||modePending||!cards().some(card=>card.id==='keyboard'&&card.visible))return;
   const candidates=keyboardCandidates();
   if(candidates.length!==1){modeReading=null;return;}
   const {id}=candidates[0];
@@ -251,7 +252,7 @@ function widgetView(){
   const devices=orderTools.sort(data.devices.filter(d=>d.category==='adb'||d.status==='connected'),orderDraft||data.widgetOrder?.ids||[]);
   const filtered=widgetCategory==='overview'?devices:devices.filter(d=>d.category===widgetCategory);
   const s=filtered,w=data.power||{};
-  const title=String(config.title||'外设中心').slice(0,40),stale=widgetCategory==='adb'?(!data.adb?.at||data.adb.stale||Boolean(data.adb.error)):data.stale||Boolean(data.error),error=widgetCategory==='adb'?data.adb?.error:data.error;
+  const title=String(config.title||widgetContext.title||'外设中心').slice(0,40),stale=widgetCategory==='adb'?(!data.adb?.at||data.adb.stale||Boolean(data.adb.error)):data.stale||Boolean(data.error),error=widgetCategory==='adb'?data.adb?.error:data.error;
   const status=!preview&&stale?`<p class="warning-message" role="status">${error?'设备读取失败：'+safe(error):'设备状态已过期'}，以下为上次采集结果。</p>`:'';
   const heading=(stale?'上次':'当前')+(filtered.some(d=>d.category==='adb')?'设备记录':'连接设备')+(widgetCategory==='overview'?'':` · ${label[widgetCategory]}`);
   const shown=` · ${filtered.length} 个`;
@@ -281,16 +282,39 @@ function editorView(){
     const {label,description,icon}=cardDefinitions[id];
     return `<div class="editor-card" role="listitem" data-order-item="${id}">
       <label><input type="checkbox" data-card-visible aria-label="显示${label}" ${visible?'checked':''}><span class="brand-mark">${svg(icon)}</span><span><strong>${label}</strong><small>${description}</small></span></label>
+      <button type="button" data-shift="-1" aria-label="上移${label}">${svg('chevron')}</button>
+      <button type="button" data-shift="1" aria-label="下移${label}">${svg('chevron')}</button>
       <button class="device-order-handle" type="button" data-order-handle="${id}" aria-label="调整${label}的顺序" aria-description="拖动排序，也可使用上下方向键移动，Home 和 End 移到首尾" title="拖动排序，或用上下方向键移动">${svg('grip')}</button>
     </div>`;
   }).join('');
-  return `<main class="editor"><h1>桌面组件</h1><label class="editor-field">组件名称<input id="widget-title" maxlength="40" value="${safe(conf.title||'外设中心')}"></label><section aria-labelledby="widget-cards-heading"><h2 id="widget-cards-heading">展示内容</h2><p>勾选要显示的卡片，拖动右侧把手调整顺序。</p><div class="editor-cards" role="list" aria-labelledby="widget-cards-heading">${rows}</div></section>
+  return `<main class="editor"><section aria-labelledby="widget-cards-heading"><h2 id="widget-cards-heading">展示内容 <small id="editor-count"></small></h2><p>拖动或点击箭头调整顺序，至少保留一项。</p><div class="editor-cards" role="list" aria-labelledby="widget-cards-heading">${rows}</div></section>
     <section class="layout-field" aria-labelledby="layout-title">
       <h2 id="layout-title">设备排列</h2>
       ${layoutControl(false)}
       <p>自动模式下，宽卡片横排，窄卡片纵排。</p>
     </section>
     <label class="editor-field">功率采样间隔<select id="widget-interval">${powerIntervals.map(n=>`<option value="${n}" ${powerInterval()===n?'selected':''}>${n} 秒</option>`).join('')}</select></label></main>`;
+}
+function editorConfig(){
+  const interval=Number(node.querySelector('#widget-interval')?.value||5);
+  const rows=[...node.querySelectorAll('[data-order-item]')];
+  const selected=rows.length?rows.map(row=>({id:row.dataset.orderItem,visible:row.querySelector('[data-card-visible]').checked})):cards();
+  return {deviceLayout:normalizeLayout(node.querySelector('[name=deviceLayout]:checked')?.value??widgetContext.config?.deviceLayout),
+    title:String(widgetContext.config?.title||widgetContext.title||'外设中心').slice(0,40),limit:'all',
+    powerIntervalSeconds:powerIntervals.includes(interval)?interval:5,cards:selected};
+}
+function updateEditor(){
+  const config=editorConfig();
+  const visible=config.cards.filter(item=>item.visible).length;
+  const count=node.querySelector('#editor-count');
+  if(count)count.textContent='已选 '+visible+' 项';
+  node.querySelectorAll('[data-order-item]').forEach((row,index)=>{
+    const check=row.querySelector('[data-card-visible]');
+    check.disabled=check.checked&&visible===1;
+    row.querySelector('[data-shift="-1"]').disabled=index===0;
+    row.querySelector('[data-shift="1"]').disabled=index===config.cards.length-1;
+  });
+  if(widgetToken&&widgetReady)window.parent.postMessage({type:'flowhub:widget-draft',token:widgetToken,config},'*');
 }
 function moveCard(source,target,after,ensureVisible=false){
   const list=node.querySelector('.editor-cards');
@@ -299,6 +323,7 @@ function moveCard(source,target,after,ensureVisible=false){
   const destination=rows.find(row=>row.dataset.orderItem===target);
   if(!moved||!destination||moved===destination)return false;
   list.insertBefore(moved,after?destination.nextSibling:destination);
+  updateEditor();
   const handle=moved.querySelector('[data-order-handle]');
   handle.focus({preventScroll:true});
   if(ensureVisible)handle.scrollIntoView({block:'nearest'});
@@ -335,6 +360,16 @@ function redraw(focusId,ensureVisible=false){
   node.querySelector('#widgetOrderDiscard')?.addEventListener('click',()=>{orderDraft=null;orderError='';orderNotice='';redraw();});
   bindOrder(widgetList,moveDevice,()=>preview||orderSaving||savingLayout||Boolean(orderDraft));
   bindOrder(node.querySelector('.editor-cards'),moveCard,()=>false);
+  if(surface==='editor'){
+    updateEditor();
+    node.querySelector('.editor')?.addEventListener('change',updateEditor);
+    node.querySelectorAll('[data-shift]').forEach(button=>button.addEventListener('click',()=>{
+      const row=button.closest('[data-order-item]');
+      const down=button.dataset.shift==='1';
+      const other=down?row.nextElementSibling:row.previousElementSibling;
+      if(other)moveCard(row.dataset.orderItem,other.dataset.orderItem,down,true);
+    }));
+  }
   if(focus&&document.hasFocus?.()){
     const selector=focus.handle?'[data-order-handle]':focus.device?'[data-device]':'[data-widget-category]';
     const target=focus.layout?node.querySelector('[name=deviceLayout]:checked'):
@@ -547,7 +582,7 @@ function startPolling(){
   clearTimeout(modeRetry);
   if(done||surface==='editor'||preview||!widgetActive)return;
   poll=setInterval(()=>{if(!document.hidden&&(!isWidget||widgetReady))void refresh();},powerInterval()*1000);
-  if(surface==='card'&&cards().some(card=>card.id==='keyboard'&&card.visible))modePoll=setInterval(()=>void refreshKeyboardMode(),3000);
+  if(surface==='card'&&!widgetContext.editorPreview&&cards().some(card=>card.id==='keyboard'&&card.visible))modePoll=setInterval(()=>void refreshKeyboardMode(),3000);
 }
 function receive(event){
   if(done||event.source!==window.parent)return;
@@ -559,7 +594,9 @@ function receive(event){
     return;
   }
   if(isWidget&&msg.type==='flowhub:widget-init'){
+    const editing=widgetReady&&msg.context?.editorPreview===true;
     widgetReady=true;widgetContext=msg.context||{};
+    if(editing){redraw();return;}
     if(!cards().some(card=>card.id==='keyboard'&&card.visible))modeReading=null;
     redraw();startPolling();
     if(surface!=='editor')void refresh();
@@ -569,11 +606,21 @@ function receive(event){
     }
     return;
   }
+  if(surface==='editor'&&widgetReady&&msg.type==='flowhub:widget-editor-change'){
+    if(msg.change?.reset){
+      widgetContext={...widgetContext,config:{title:widgetContext.config?.title}};
+      redraw();
+    }else if(typeof msg.change?.title==='string'&&msg.change.title!==(widgetContext.title||'')){
+      widgetContext={...widgetContext,title:msg.change.title,config:{...widgetContext.config,title:msg.change.title}};
+      updateEditor();
+    }
+    return;
+  }
   if(surface==='editor'&&msg.type==='flowhub:widget-save'){
-    const interval=Number(node.querySelector('#widget-interval')?.value||5);
-    const rows=[...node.querySelectorAll('[data-order-item]')];
-    const selected=rows.length?rows.map(row=>({id:row.dataset.orderItem,visible:row.querySelector('[data-card-visible]').checked})):cards();
-    const config={deviceLayout:normalizeLayout(node.querySelector('[name=deviceLayout]:checked')?.value??widgetContext.config?.deviceLayout),title:String(node.querySelector('#widget-title')?.value||'外设中心').slice(0,40),limit:'all',powerIntervalSeconds:powerIntervals.includes(interval)?interval:5,cards:selected};
+    const config=editorConfig();
+    if(!config.cards.some(card=>card.visible)){
+      window.parent.postMessage({type:'flowhub:widget-config',id:msg.id,token:widgetToken,error:'请至少选择一项展示内容'},'*');return;
+    }
     window.parent.postMessage({type:'flowhub:widget-config',id:msg.id,token:widgetToken,config},'*');return;
   }
   if(msg.type===(isWidget?'flowhub:widget-result':'flowhub:response')){

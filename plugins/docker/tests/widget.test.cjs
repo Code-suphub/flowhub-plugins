@@ -9,6 +9,17 @@ test('project filtering, unhealthy running count and stopped state remain distin
   const v=view(snapshot,{project:'app',onlyIssues:true});assert.equal(v.running,2);assert.equal(v.issues,1);assert.equal(v.stopped,0);assert.equal(v.visible.length,1);
   assert.equal(view(snapshot,{project:''}).stopped,1);assert.equal(view(snapshot,{project:'removed'}).rows.length,0);
 });
+
+test('card ordering preserves counts and does not mutate the shared snapshot',()=>{
+  const data={rows:[{name:'worker-11',status:'healthy',state:'running'},{name:'worker-2',status:'error',state:'running'}]};
+  for(const order of ['issues','name']){
+    const result=view(data,{order});
+    assert.equal(result.visible[0].name,'worker-2');
+    assert.equal(result.running,2);
+    assert.equal(result.issues,1);
+    assert.equal(data.rows[0].name,'worker-11');
+  }
+});
 test('missing and expired snapshots cannot imply healthy live data',()=>{
   assert.ok(view(null).pending);assert.ok(view({...snapshot,at:Date.now()-61000}).error);assert.equal(view({...snapshot,error:'offline'}).error,'offline');
 });

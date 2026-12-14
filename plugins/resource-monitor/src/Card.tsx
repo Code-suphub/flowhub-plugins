@@ -7,7 +7,7 @@ import {displayError,errorText} from './errors';
 import type {DisplayError} from './errors';
 import {accountingDisplay,bytes,cpu,defaultRankingOrder,newerSnapshot,widgetRows} from './model';
 import {AppMark,applicationIdentity,useApplications} from './applications';
-import {cardLimitOptions,cardMetricFields,cardPreferences,cardRowLimit,cardSortOptions} from './card-preferences';
+import {cardLimitOptions,cardMetricFields,cardPreferences,cardRowLimit,cardSortOptions,visibleMetrics} from './card-preferences';
 import type {Api,Config,Context,Sort,StatusSnapshot} from './types';
 
 export function Card({api,context}:{api:Api;context:Context}) {
@@ -41,7 +41,7 @@ export function Card({api,context}:{api:Api;context:Context}) {
   const {showAccounting}=preferences;
   const sorting=snapshot?.sorting??{...defaultRankingOrder,key:preferences.sort};
   const arrow=sorting.order==='ascend'?'↑':'↓';
-  const metrics=cardSortOptions.filter(({value})=>value==='cpu'||preferences[cardMetricFields[value]]);
+  const metrics=visibleMetrics(preferences);
   const hiddenSort=metrics.some(metric=>metric.value===sorting.key)?undefined:sorting.key==='processCount'?'进程数':cardSortOptions.find(metric=>metric.value===sorting.key)?.label;
   const rows=widgetRows(snapshot,{...config,sort:preferences.sort});
   const applications=useApplications(api,rows);
@@ -70,8 +70,6 @@ export function Card({api,context}:{api:Api;context:Context}) {
     }catch(error){setSortingError(displayError(error));}
     finally{setSortingSaving(false);}
   }
-  const rowLimit=cardRowLimit(config.limit);
-  const limit=config.display==='top'?rowLimit:'all';
   const style={'--widget-metrics':metrics.length} as CSSProperties;
 
   return <main className="widget widget--card p-3" style={style}>
@@ -134,13 +132,24 @@ export function Card({api,context}:{api:Api;context:Context}) {
             checked={preferences[cardMetricFields[value]]} disabled={!canSave} onChange={checked=>change({[cardMetricFields[value]]:checked})} containerClassName="widget-setting-checkbox"/>)}
         </div>
       </fieldset>
-      <fieldset className="widget-settings-group">
-        <legend>显示范围</legend>
-        <div className="widget-setting-options widget-setting-range" role="group" aria-label="显示范围">{(['all',...cardLimitOptions(rowLimit)] as const).map(value=><Button key={value} size="sm" className="compact-button"
-          variant={value===limit?'primary':'secondary'} aria-pressed={value===limit} disabled={!canSave} onClick={()=>change(value==='all'?{display:'all'}:{display:'top',limit:value})}>
-          {value==='all'?'完整列表':`前 ${value}`}
-        </Button>)}</div>
-      </fieldset>
+      <CardRangePicker config={config} disabled={!canSave} onChange={change}/>
     </DialogShell>
   </main>;
+}
+
+export function CardRangePicker({config,disabled=false,onChange}:{
+  config:Config; disabled?:boolean; onChange:(patch:Partial<Config>)=>void;
+}) {
+  const rowLimit=cardRowLimit(config.limit);
+  const limit=config.display==='top'?rowLimit:'all';
+  return <fieldset className="widget-settings-group">
+    <legend>显示范围</legend>
+    <div className="widget-setting-options widget-setting-range" role="group" aria-label="显示范围">
+      {(['all',...cardLimitOptions(rowLimit)] as const).map(value=><Button key={value} size="sm" className="compact-button"
+        variant={value===limit?'primary':'secondary'} aria-pressed={value===limit} disabled={disabled}
+        onClick={()=>onChange(value==='all'?{display:'all'}:{display:'top',limit:value})}>
+        {value==='all'?'完整列表':`前 ${value}`}
+      </Button>)}
+    </div>
+  </fieldset>;
 }

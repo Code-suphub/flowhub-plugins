@@ -579,9 +579,13 @@
     await wait(()=>doc(editor).querySelector('.editor input')?.value==='Saved title','editor context missing');
     const previewTitle=()=>doc(editor).querySelector('.monitor-preview-card[inert] .widget-header strong')?.textContent;
     await wait(()=>previewTitle()==='Saved title','editor preview did not mirror the draft');
+    const metricHeader=()=>doc(editor).querySelector('.monitor-preview-card .widget-sort')?.getAttribute('aria-label');
+    doc(editor).querySelector('.metric-editor-row [aria-label="上移活跃足迹"]').click();
+    await wait(()=>metricHeader()==='按活跃足迹排序','preview failed to reorder the resource columns');
     editor.send({type:'flowhub:widget-save',id:'configured'});
     await wait(()=>editor.messages.some(message=>message.id==='configured'),'configured editor save missing');
     const saved=editor.messages.find(message=>message.id==='configured').config;
+    assert(saved.metricOrder.join(',')==='footprint,cpu,memory,accounting','metric order not saved');
     assert(saved.title==='Saved title'&&saved.summaryLayout==='compact'&&saved.sort==='cpu'&&saved.display==='top'&&saved.limit===3&&saved.showFootprint&&saved.showRss&&saved.showAccounting&&saved.groupId==='app:5','saved configuration changed');
     checks.push('editor early save registration and initialized configuration');
     editor.send({type:'flowhub:widget-editor-change',change:{title:'New title'}});

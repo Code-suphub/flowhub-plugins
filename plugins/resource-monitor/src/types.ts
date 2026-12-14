@@ -80,7 +80,7 @@ export type SortOrder = 'ascend'|'descend';
 export interface RankingOrder {key:RankingSort;order:SortOrder}
 export interface ViewPreferences {includeSystem:boolean;sorting:RankingOrder}
 export type SummaryLayout = 'auto'|'columns'|'compact';
-export interface Config {title?:string;summaryLayout?:SummaryLayout;sort?:Sort;display?:'all'|'top';limit?:number;showFootprint?:boolean;showRss?:boolean;showAccounting?:boolean;groupId?:string;selection?:{groupId?:string};sourceView?:string;scriptEventId?:string}
+export interface Config {title?:string;metricOrder?:Sort[];summaryLayout?:SummaryLayout;sort?:Sort;display?:'all'|'top';limit?:number;showFootprint?:boolean;showRss?:boolean;showAccounting?:boolean;groupId?:string;selection?:{groupId?:string};sourceView?:string;scriptEventId?:string}
 export interface ApplicationState {canQuit:boolean;message:string;instances?:number;quitInstances?:string[];contextKind?:'arc'|'codex'|null}
 export interface QuitPlan {token:string;expiresIn:number;name:string;appPath:string;targets:Identity[];instanceId?:string;root?:Identity}
 export interface QuitResult {requested:boolean;results:Array<{pid:number;requested:boolean}>;snapshot:Snapshot;refreshError?:string|null;reopened?:boolean;restartError?:string|null;restartTarget?:Identity}

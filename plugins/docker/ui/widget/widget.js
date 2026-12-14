@@ -23,6 +23,8 @@
   function render(snapshot){
     if(pending||operating)return;
     renderStopResult(snapshot);
+    const filters=$('.type-filter');
+    if(filters)filters.hidden=context.config?.showFilters===false;
     const v=DockerWidgetModel.view(snapshot,{...context.config,type:filterType??context.config?.type});
     document.querySelectorAll('[data-type]').forEach(b=>{const selected=b.dataset.type===(filterType??context.config?.type??'all');b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',selected);});
     $('#title').textContent=context.title||(v.project==='*'?'Docker 容器':v.project||'独立容器');
@@ -65,6 +67,6 @@
   }
   $('#content').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled||pending||operating)return;if(b.dataset.stop)prepare({scope:'container',id:b.dataset.stop});else if(b.dataset.project)prepare({scope:'project',project:b.dataset.project});else if(b.dataset.openContainer)navigate({kind:'container',id:b.dataset.openContainer});else if(b.dataset.openProject)navigate({kind:'project',project:b.dataset.openProject});else if(b.dataset.fold){collapsed.has(b.dataset.fold)?collapsed.delete(b.dataset.fold):collapsed.add(b.dataset.fold);render(context.snapshot);}};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&pending&&!operating){e.preventDefault();dismiss();}});
-  FlowHubWidget.onInit(data=>{const previous=context?.snapshot;context={...data,snapshot:previous?.at>data.snapshot?.at?previous:data.snapshot};render(context.snapshot);refresh();});
+  FlowHubWidget.onInit(data=>{const previous=context?.snapshot;context={...data,snapshot:previous?.at>data.snapshot?.at?previous:data.snapshot};render(context.snapshot);if(!data.editorPreview||!previous)refresh();});
   setInterval(()=>{if(!document.hidden)refresh();},5000);
 })();

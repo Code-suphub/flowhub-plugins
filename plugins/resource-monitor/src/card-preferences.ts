@@ -11,15 +11,23 @@ export const summaryLayouts = [{value:'auto',label:'自动'},{value:'columns',la
 export const cardMetricFields = {footprint:'showFootprint',memory:'showRss',accounting:'showAccounting'} as const;
 
 export function cardPreferences(config: Config = {}) {
+  const keys = cardSortOptions.map(item=>item.value);
+  const saved = Array.isArray(config.metricOrder) ? config.metricOrder.filter(key=>keys.includes(key)) : [];
   const savedSort = cardSortOptions.find(option=>option.value===config.sort)?.value??'cpu';
   const sort = savedSort!=='cpu'&&config[cardMetricFields[savedSort]]===false?'cpu':savedSort;
   return {
+    metricOrder: [...new Set([...saved,...keys])],
     summaryLayout: summaryLayouts.find(option=>option.value===config.summaryLayout)?.value??'auto',
     sort,
     showFootprint: config.showFootprint ?? (sort === 'footprint'),
     showRss: config.showRss ?? (sort === 'memory'),
     showAccounting: config.showAccounting ?? (sort === 'accounting'),
   };
+}
+
+export function visibleMetrics(preferences: ReturnType<typeof cardPreferences>) {
+  return preferences.metricOrder.filter(key=>key==='cpu'||preferences[cardMetricFields[key]])
+    .map(key=>cardSortOptions.find(option=>option.value===key)!);
 }
 
 export function cardRowLimit(limit: number | undefined) {
