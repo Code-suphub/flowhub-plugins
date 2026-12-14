@@ -45,7 +45,8 @@ export function Theme({children}:{children:React.ReactNode}) {
     modal={{classNames:{container:'resource-panel',close:'resource-panel-close',mask:'resource-panel-mask'}}}
     theme={{...shared,token:{...shared.token,fontSize:12},algorithm:dark?theme.darkAlgorithm:theme.defaultAlgorithm,
       components:{
-        Table:{fontSize:12,cellPaddingBlockSM:7,cellPaddingInlineSM:10,headerBg:color('--fh-surface-soft')},
+        Table:{fontSize:12,cellPaddingBlockSM:7,cellPaddingInlineSM:10,headerBg:color('--fh-surface-soft'),
+          headerSortActiveBg:color('--fh-surface-soft'),bodySortBg:'transparent'},
         Modal:{titleFontSize:14,contentBg:color('--fh-surface'),headerBg:'transparent'},
         Drawer:{colorBgElevated:color('--fh-surface'),fontSizeLG:14},
       }}}>{children}</ConfigProvider></StyleProvider>;
@@ -987,8 +988,8 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     <div className="monitor-toolbar">
       {api.widget?<h1 className="monitor-heading">资源监控</h1>:null}
       <div className="monitor-sample">
-        <span aria-hidden="true" className={`live-dot ${stale?'stale':!data?.at?'waiting':''}`}/>
-        <span className="muted text-xs">{api.preview?'只读预览 · 模拟数据':data?.at?`本机 · ${new Date(data.at).toLocaleTimeString()} 更新 · ${stale?'采样已过期':data.sampling?'采样中':`每 ${data.interval||5} 秒采样`}`:'正在等待首次采样'}</span>
+        {!api.preview&&<span aria-hidden="true" className={`live-dot ${stale?'stale':!data?.at?'waiting':''}`}/>}
+        <span className="muted text-xs">{api.preview?'只读模拟数据，结束与应用跳转已禁用。':data?.at?`本机 · ${new Date(data.at).toLocaleTimeString()} 更新 · ${stale?'采样已过期':data.sampling?'采样中':`每 ${data.interval||5} 秒采样`}`:'正在等待首次采样'}</span>
         <Button size="sm" className="compact-button" disabled={refreshing} onClick={()=>void refresh(true)}>{refreshing?'刷新中…':'刷新'}</Button>
       </div>
       <div className="monitor-actions">
@@ -1019,7 +1020,6 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
       <p role="status">{privilegedWarning instanceof Error?'授权状态暂未更新，稍后会自动重试。':''}{errorText(privilegedWarning)}</p>
       <RequestDetails error={privilegedWarning}/>
     </div></div>:null}
-    {api.preview?<Alert type="info" showIcon title="只读模拟数据，结束与应用跳转已禁用。" className="mb-3"/>:null}
     {error?<Alert type="error" showIcon title={errorText(error)} description={error instanceof RequestError?<RequestDetails error={error}/>:undefined} className="mb-3"/>:null}
     {actionNotice?<Alert type="success" showIcon title={actionNotice} className="mb-3"/>:null}
     {stale?<Alert type="warning" showIcon title="数据已过期，请刷新后再操作。" className="mb-3"/>:null}

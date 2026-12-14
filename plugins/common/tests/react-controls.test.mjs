@@ -51,7 +51,7 @@ test("SearchInput 转发原生属性与 ref，优先调用 onClear 并回焦", a
   function Search() {
     const [value, setValue] = useState("机器");
     return h(SearchInput, {
-      value, ref, id: "keyword", name: "q", type: "search", className: "caller-class",
+      value, ref, containerClassName: "filter-layout", id: "keyword", name: "q", type: "search", className: "caller-class",
       "aria-label": "搜索机器", onChange: () => assert.fail("显式清除由 onClear 处理"),
       onClear: () => { clears++; setValue(""); },
     });
@@ -63,6 +63,9 @@ test("SearchInput 转发原生属性与 ref，优先调用 onClear 并回焦", a
   assert.equal(input.name, "q");
   assert.equal(input.getAttribute("aria-label"), "搜索机器");
   assert(input.classList.contains("caller-class"));
+  assert(input.parentElement.classList.contains("filter-layout"));
+  assert(!input.parentElement.classList.contains("w-full"));
+  assert(!input.hasAttribute("containerclassname"));
   const clear = clearButton();
   assert.equal(clear.type, "button");
   await act(() => clear.focus());

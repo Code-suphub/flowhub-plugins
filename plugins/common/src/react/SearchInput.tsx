@@ -5,13 +5,15 @@ import { Input, type InputProps } from "./Input";
 import { cx } from "./cx";
 
 export interface SearchInputProps extends InputProps {
+  /** 替换默认的 inline-block 和全宽布局。className 仍传给原生输入框。 */
+  containerClassName?: string;
   /** 传入时由调用方处理受控值，省略时通过输入框的 onChange 通知。 */
   onClear?: () => void;
 }
 
 /** 为输入框提供清除按钮，原生属性和 ref 均指向输入框。 */
 export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(function SearchInput(
-  { className, defaultValue, value, disabled, readOnly, onInput, onClear, ...props },
+  { className, containerClassName, defaultValue, value, disabled, readOnly, onInput, onClear, ...props },
   ref,
 ) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -60,7 +62,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
   }
 
   return (
-    <span className="fh-search-input relative inline-block w-full min-w-0 align-middle">
+    <span className={cx("fh-search-input relative min-w-0 align-middle", containerClassName ?? "inline-block w-full")}>
       <Input
         {...props}
         ref={inputRef}
@@ -78,7 +80,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
         <Button
           size="xs"
           variant="ghost"
-          className="absolute inset-y-0 right-1.5 my-auto h-8 w-8 p-0 text-lg"
+          className="fh-search-clear absolute inset-y-0 right-1.5 my-auto h-8 w-8 p-0 text-lg"
           aria-label="清除搜索"
           disabled={readOnly}
           onClick={clear}

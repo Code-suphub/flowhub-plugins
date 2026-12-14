@@ -14,7 +14,7 @@ const bundle=await build({
         export const useRef=(value)=>hooks().useRef(value);
         export const useEffect=(fn)=>hooks().useEffect(fn);`,
       'react/jsx-runtime':`export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment='Fragment';`,
-      '@flowhub/plugin-common/react':`export const Input='Input',Button='Button';`,
+      '@flowhub/plugin-common/react':`export const SearchInput='SharedSearchInput',Button='Button';`,
     };
     build.onResolve({filter:/^react(?:\/jsx-runtime)?$|^@flowhub\/plugin-common\/react$/},args=>({path:args.path,namespace:'ui-controls'}));
     build.onLoad({filter:/.*/,namespace:'ui-controls'},({path})=>({contents:mocks[path]}));
@@ -34,24 +34,16 @@ function mount(t,Component,props){
   return (current=props)=>{index=0;return Component(current);};
 }
 
-test('search preserves native input props, clears once and restores input focus',t=>{
-  const onClear=t.mock.fn();
-  const focus=t.mock.fn(()=>assert.equal(onClear.mock.callCount(),1));
+test('search delegates input and clear handling to the shared control, keeping layout on the wrapper',t=>{
   const props={className:'drawer-search',style:{width:180},'aria-label':'搜索后台服务',placeholder:'服务名称',maxLength:200,
-    disabled:false,value:'postgres',onChange:t.mock.fn(),onClear};
+    disabled:false,value:'postgres',onChange:t.mock.fn(),onClear:t.mock.fn()};
   const render=mount(t,SearchInput,props);
-  const tree=render();
-  const [input,clear]=tree.props.children;
-  assert.equal(tree.props.className,'search-field drawer-search');
-  assert.equal(input.type,'Input');
-  for(const key of ['style','aria-label','placeholder','maxLength','disabled','value','onChange'])assert.equal(input.props[key],props[key]);
-  assert.equal(clear.props.type,'button');
-  assert.equal(clear.props['aria-label'],'清除搜索');
-  input.props.ref.current={focus};
-  clear.props.onClick();
-  assert.equal(focus.mock.callCount(),1);
-  assert.equal(render({...props,value:''}).props.children[1],null);
-  assert.equal(render({...props,disabled:true}).props.children[1],null);
+  for(const overrides of [{},{value:''},{disabled:true}]){
+    const {className,...attributes}={...props,...overrides};
+    const tree=render({className,...attributes});
+    assert.equal(tree.type,'SharedSearchInput');
+    assert.deepEqual(tree.props,{...attributes,containerClassName:'search-field drawer-search'});
+  }
 });
 
 function copyFixture(t,{clipboard,execCommand=()=>true}={}){

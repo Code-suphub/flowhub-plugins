@@ -611,6 +611,12 @@
 
     const main=await frame('index.html');
     await wait(()=>doc(main).querySelector('.ant-table-row'),'management preview failed');
+    const ranking=doc(main).querySelector('.ranking-table');
+    const sortedCell=ranking.querySelector('tr.ant-table-row td.ant-table-column-sort');
+    const plainCell=ranking.querySelector('tr.ant-table-row td:not(.ant-table-column-sort):not(.ant-table-cell-fix)');
+    const bgOf=element=>doc(main).defaultView.getComputedStyle(element).backgroundColor;
+    assert(sortedCell&&plainCell&&bgOf(sortedCell)===bgOf(plainCell),'sorting must not paint a separate column background');
+    const searchField=doc(main).querySelector('.monitor .fh-search-input.search-input input');
     const sampleBar=doc(main).querySelector('.monitor-sample');
     const rankingHelp=doc(main).querySelector('[aria-label="统计口径与监控范围"]');
     assert(rankingHelp&&!sampleBar.contains(rankingHelp)&&doc(main).defaultView.getComputedStyle(rankingHelp).borderTopWidth==='0px','ranking help should be a borderless icon outside the sample bar');
@@ -687,6 +693,9 @@
       doc(main).documentElement.dataset.theme=theme;
       mainWindow.dispatchEvent(new Event('flowhub-theme-change'));
       await wait(()=>mainWindow.innerWidth===width,'management menu viewport did not resize');
+      const fieldWidth=searchField.getBoundingClientRect().width;
+      assert(width>520?Math.abs(fieldWidth-330)<=1:Math.abs(fieldWidth-searchField.parentElement.parentElement.clientWidth)<=1,
+        `ranking search width ${fieldWidth} does not match the ${width}px layout`);
       const toolbar=managementTrigger.closest('.monitor-toolbar');
       const {left,right}=toolbar.getBoundingClientRect();
       assert(toolbar.scrollWidth<=toolbar.clientWidth+1&&[...toolbar.querySelectorAll('button')].every(button=>{
