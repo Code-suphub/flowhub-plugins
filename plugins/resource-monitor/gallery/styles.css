@@ -25,3 +25,4 @@
 .sample-body .fh-toolbar { justify-content: space-between; }
 .sample-body .fh-search-input { flex: 1 1 150px; max-width: 320px; }
 .sample-body .fh-segments button { padding-inline: 12px; }
+.sample-status { display: inline-flex; gap: 6px; align-items: center; color: var(--fh-muted); font-size: var(--fh-size-caption); }

@@ -4,7 +4,7 @@ import { flag } from './metadata.cjs';
 import { usageLevel } from './level';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, DialogShell, HistoryChart } from '@flowhub/plugin-common/react';
+import { Button, DialogShell, HistoryChart, PageHeader, SegmentedControl, StatusDot, Toolbar } from '@flowhub/plugin-common/react';
 import type { FlowHubWidgetApi, WidgetContext, WidgetDetail } from './types';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from '../monitoring/history-metrics';
 
@@ -173,10 +173,12 @@ function Detail({ context }: { context: WidgetContext }) {
   const start = Math.min(rangeEnd - Number(range) * 1000, ...Object.values(results).map(result => (result.data?.[0]?.[0] ?? Infinity) * 1000));
   const statusTimeLabel = info?.collection ? '最近成功' : '最近采样';
   return <>
-    <header className="machine-detail-header">
+    <PageHeader className="machine-detail-header">
       <div className="machine-detail-heading">
         <div className="machine-detail-title">
-          <h1>{country && <span aria-hidden="true">{country}</span>}{name}</h1><span className="collection-status" data-status={statusKind}>{status}</span>
+          <h1>{country && <span aria-hidden="true">{country}</span>}{name}</h1><span className="collection-status" data-status={statusKind}>
+            <StatusDot tone={statusKind==='healthy'?'positive':statusKind==='error'?'danger':statusKind==='stale'?'warning':'neutral'}/>
+            {status}</span>
         </div>
         <div className="machine-actions">
           <Button size="xs" variant="ghost" title="刷新数据" aria-label="刷新数据" disabled={loading}
@@ -201,21 +203,16 @@ function Detail({ context }: { context: WidgetContext }) {
       {collectionError && <p className="machine-error" role="alert">{collectionError}</p>}
       {error && <p className="machine-error" role="alert">{error}</p>}
       {removed && <p className="machine-error" role="alert">目标已移除，请重新选择机器。</p>}
-    </header>
+    </PageHeader>
     <main>
-      <div className="history-toolbar">
+      <Toolbar appearance="plain" className="history-toolbar" label="历史趋势范围">
         <h2>历史趋势</h2>
         <div className="history-controls">
-          <fieldset className="history-range">
-            <legend className="sr-only">时间范围</legend>
-            {HISTORY_RANGES.map(({ value, label }) => <label key={value} title={label}>
-              <input className="sr-only" type="radio" name="machine-history-range" value={value}
-                checked={range === value} onChange={() => setRange(value)} />
-              <span>{label.replace(/^最近 /, '')}</span>
-            </label>)}
-          </fieldset>
+          <SegmentedControl className="history-range" radioName="machine-history-range" label="时间范围"
+            options={HISTORY_RANGES.map(({value, label}) => ({value, label: label.replace(/^最近 /, '')}))}
+            value={range} onChange={setRange} />
         </div>
-      </div>
+      </Toolbar>
       <div className="history-detail-charts" aria-busy={loading}>
         {chartOrder.map(metric =>
           <Chart key={metric} metric={metric} result={results[metric]} from={start} to={end} onZoom={() => setZoom(metric)} />)}

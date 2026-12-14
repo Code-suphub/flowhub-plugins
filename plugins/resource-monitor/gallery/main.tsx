@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Modal, Table} from 'antd';
-import {Button, DataTable, DialogShell, PageHeader, SearchInput, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import {Button, DataTable, DialogShell, ItemCount, StatusDot, PageHeader, SearchInput, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
 import '../src/styles.css';
@@ -46,7 +46,10 @@ function Sample() {
   const [query,setQuery] = useState('');
   const [table,setTable] = useState('antd');
   const close = () => setOverlay('');
-  const visible = rows.filter(row=>row.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const [scope,setScope] = useState('all');
+  const matched = rows.filter(row=>row.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const busy = matched.filter(row=>row.cpu >= 2);
+  const visible = scope==='all' ? matched : busy;
   const options = <SegmentedControl label="表格类型" value={table} onChange={setTable}
     options={[{value:'antd',label:'固定列'},{value:'plain',label:'基础表格'}]}/>;
   return <Theme>
@@ -62,6 +65,13 @@ function Sample() {
         <SearchInput aria-label="搜索应用" placeholder="搜索应用" value={query}
           onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>
         {options}
+      </Toolbar>
+      <Toolbar label="采样状态与筛选" appearance="plain">
+        <SegmentedControl label="CPU 筛选" radioName="cpu-filter" value={scope} onChange={setScope} options={[
+          {value:'all',label:<>全部 <ItemCount value={matched.length}/></>},
+          {value:'busy',label:<>CPU ≥ 2% <ItemCount value={busy.length}/></>},
+        ]}/>
+        <span className="sample-status"><StatusDot tone="positive"/>采样正常</span>
       </Toolbar>
       {table==='antd'?<Table size="small" pagination={false} rowKey="name" dataSource={visible}
         scroll={{x:530}} locale={{emptyText:'没有匹配的应用'}} showSorterTooltip={false}
@@ -83,9 +93,16 @@ function Sample() {
       <div className="p-4">{options}</div>
     </DialogShell>
     <Modal title="恢复默认显示？" open={overlay==='modal'} onCancel={close} cancelText="取消" okText="恢复默认"
-      onOk={()=>{setTable('antd');setQuery('');close();}}>恢复固定列并清空搜索条件。</Modal>
+      onOk={()=>{setTable('antd');setQuery('');setScope('all');close();}}>恢复固定列并清空搜索和筛选条件。</Modal>
     <ResourceDrawer title="显示设置" open={overlay==='drawer'} onClose={close}>
-      <div className="sample-body"><strong>表格类型</strong>{options}</div>
+      <div className="sample-body">
+        <strong>表格类型</strong>{options}
+        <strong>状态标记示例</strong>
+        <span className="sample-status"><StatusDot/>等待采样</span>
+        <span className="sample-status"><StatusDot tone="positive"/>采样正常</span>
+        <span className="sample-status"><StatusDot tone="warning"/>数据已过期</span>
+        <span className="sample-status"><StatusDot tone="danger"/>采样失败</span>
+      </div>
     </ResourceDrawer>
   </Theme>;
 }

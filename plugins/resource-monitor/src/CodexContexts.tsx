@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Button,Pagination,Select} from '@flowhub/plugin-common/react';
+import {Button,Pagination,Select,StatusDot} from '@flowhub/plugin-common/react';
 import {CopyAction} from './CopyAction';
 import {InfoPopover} from './InfoPopover';
 import {SearchInput} from './SearchInput';
@@ -153,7 +153,7 @@ export function CodexContexts({contexts,rows,unassigned,busy,canOpen,read,inspec
                 <div className="codex-worker-state">
                   {row.liveProcesses.length
                     ? <Button size="sm" variant="ghost" className="compact-button codex-worker-link" onClick={()=>inspect(row.id)}>
-                        <span className="live-dot" aria-hidden="true"/>{row.liveProcesses.length} 个进程
+                        <StatusDot className="live-dot" tone="positive"/>{row.liveProcesses.length} 个进程
                       </Button>
                     : !liveOwners.length?<span className="muted">{expired||row.expired?'关联已过期':row.processes.length||row.owners?.length?'已不在当前采样':'未观察到'}</span>:null}
                   {liveOwners.length?<div className="muted codex-owner-state">

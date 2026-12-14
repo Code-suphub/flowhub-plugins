@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -308,4 +308,24 @@ test("header and filters keep accessible labels and typed, controlled selections
   await render(panel(3, true));
   assert.equal(query("button[aria-pressed=true]").textContent, "前三");
   assert.equal(query("button:enabled"), null);
+});
+
+test("counts distinguish zero from missing values and indicators stay decorative", async () => {
+  await render(h("div", null, h(ItemCount,{value:0}),h(ItemCount,{value:null,parentheses:true}),h(ItemCount,{value:0,total:12,parentheses:true}),
+    h(StatusDot,{tone:"warning"})));
+  assert.equal(query("#root").textContent, "0(—)(0 / 12)");
+  assert.ok(query('.fh-status-dot[data-tone=warning][aria-hidden=true]'));
+});
+
+test("single-choice segments preserve native radio semantics and numeric values", async () => {
+  const changes = [];
+  await render(h(SegmentedControl, { label:"时间范围", radioName:"time", value:1,
+    options:[{label:"一天",value:1},{label:"一周",value:7},{label:"一个月",value:30,disabled:true}],
+    onChange: value => changes.push(value) }));
+  assert.equal(query("legend").textContent, "时间范围");
+  assert.equal(query("input:checked").name, "time");
+  await click(query('input[value="30"]'));
+  await click(query('input[value="7"]'));
+  assert.deepEqual(changes, [7]);
+  assert.equal(query("input:checked").value, "1");
 });

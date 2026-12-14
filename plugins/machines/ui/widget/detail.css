@@ -16,6 +16,7 @@
 }
 #widget-root { display: flex; flex-direction: column; min-height: 100dvh; }
 .machine-detail-header {
+  display: block;
   padding: 16px 20px 13px;
   background: var(--fh-surface);
   border-bottom: 1px solid var(--fh-border);
@@ -30,7 +31,6 @@
 .machine-detail-title h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .machine-detail-title h1 span { margin-right: 9px; font-size: 17px; }
 .collection-status { display: inline-flex; align-items: center; gap: 5px; color: var(--fh-muted); font-size: 12px; font-weight: 500; }
-.collection-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .collection-status[data-status=healthy] { color: var(--fh-positive); }
 .collection-status[data-status=stale] { color: var(--fh-warning); }
 .collection-status[data-status=error] { color: var(--fh-danger); }
@@ -45,7 +45,7 @@
 .machine-edit { padding: 0 11px; gap: 6px; text-decoration: none; }
 .machine-edit svg { width: 14px; height: 14px; }
 .machine-actions button:hover, .machine-edit:hover, .chart-head button:hover { background: var(--fh-surface-soft); color: var(--fh-accent); }
-.machine-edit:focus-visible, .collection-details summary:focus-visible, .history-range input:focus-visible + span {
+.machine-edit:focus-visible, .collection-details summary:focus-visible {
   outline: 2px solid var(--fh-accent); outline-offset: 2px;
 }
 .machine-detail-meta { margin-top: 4px; flex-wrap: wrap; gap: 2px 9px; color: var(--fh-muted); font-size: 12px; }
@@ -60,18 +60,6 @@
 .machine-detail main { flex: 1; display: flex; flex-direction: column; padding: 0 18px; }
 .history-toolbar { flex-wrap: wrap; padding: 11px 0; }
 .history-toolbar h2 { margin: 0; font-size: 14px; font-weight: 650; }
-.history-range {
-  padding: 3px; margin: 0; min-width: 0; gap: 2px;
-  border: 0; border-radius: 9px; background: color-mix(in srgb, var(--fh-divider) 45%, transparent);
-}
-.history-range label { position: relative; flex: 1; }
-.history-range label span {
-  display: block; padding: 5px 11px; line-height: 16px; text-align: center;
-  border-radius: 6px; color: var(--fh-muted); font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer;
-}
-.history-range label:hover span { color: var(--fh-text); }
-.history-range input:checked + span { color: var(--fh-accent); background: var(--fh-surface); box-shadow: 0 1px 4px #0e302218; font-weight: 650; }
-
 .history-detail-charts { flex: 1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-rows: 1fr; gap: 10px; }
 .chart-card {
   --metric-color: var(--fh-accent);

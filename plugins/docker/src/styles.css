@@ -31,13 +31,12 @@
 .docker-brand>span {color:var(--docker-accent)}
 .docker-environment {display:flex;align-items:center;gap:6px;margin:18px 8px 24px;padding:8px;border:1px solid var(--docker-line);border-radius:8px;color:var(--docker-muted);font-size:11px;line-height:1.5}
 .docker-environment>span:nth-child(2) {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.docker-live-dot {width:6px;height:6px;flex-shrink:0;border-radius:50%;background:var(--fh-muted)}
 .docker-scope-nav {display:flex;flex-direction:column;gap:5px}
 .docker-scope-nav button {display:flex;align-items:center;gap:10px;min-height:42px;border:0;border-radius:8px;background:transparent;padding:8px 12px;color:var(--docker-muted);font-size:12px;text-align:left}
 .docker-scope-nav button:hover {background:var(--docker-panel);color:var(--docker-ink)}
 .docker-scope-nav button.is-active {background:color-mix(in srgb,var(--docker-accent) 10%,var(--docker-panel));color:var(--docker-accent);font-weight:650}
 .docker-scope-nav button:focus-visible,.docker-resource-row:focus-visible,.docker-project-link:focus-visible,.docker-fold:focus-visible,.docker-table-project:focus-visible,.docker-member-row:focus-visible {outline:2px solid var(--docker-accent);outline-offset:2px}
-.docker-scope-nav__count {margin-left:auto;font-size:11px;font-variant-numeric:tabular-nums;opacity:.8}
+.docker-scope-nav__count {margin-left:auto}
 .docker-nav-icon {width:18px;text-align:center;font-size:15px}
 .docker-nav-footer {display:flex;flex-direction:column;gap:5px;margin-top:auto;padding-top:24px}
 .docker-main {min-width:0;padding:clamp(18px,2.5vw,32px)}
@@ -93,9 +92,6 @@
 .docker-fold[aria-expanded="false"] svg {transform:rotate(-90deg)}
 .docker-project-link {border:0;background:transparent;color:var(--docker-ink);font-size:14px;font-weight:600;padding:8px 0}
 .docker-resource-group>.docker-resource-row {margin-left:40px;max-width:calc(100% - 40px);padding:12px 8px}
-.docker-status-dot {width:6px;height:6px;border-radius:50%;background:var(--docker-muted)}
-.docker-status-dot.running {background:var(--docker-accent)}
-.docker-status-dot.restarting,.docker-status-dot.unhealthy,.docker-status-dot.dead {background:var(--fh-warning)}
 .docker-group-drag {cursor:grab;touch-action:none;font-size:17px}
 .docker-detail {min-width:0;max-height:calc(100dvh - 150px);overflow:auto;padding:0 2px 12px}
 .docker-navigation {display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-bottom:20px;color:var(--docker-muted)}

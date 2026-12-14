@@ -16,6 +16,20 @@
     background: var(--fh-card-rest, color-mix(in srgb, var(--fh-text) 6%, transparent));
   }
 }
+.fh-segments--radio { margin: 0; border: 0; }
+.fh-segments--radio label { position: relative; flex: 1; }
+.fh-segments--radio label > span {
+  display: block;
+  padding: 5px 11px;
+  color: var(--fh-muted);
+  border-radius: 6px;
+  text-align: center;
+  line-height: 16px;
+  font-size: var(--fh-size-caption, 12px);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fh-segments--radio input:disabled + span { opacity: .55; cursor: default; }
 .fh-segments > button {
   flex: 1 0 auto;
   min-width: 32px;
@@ -32,15 +46,20 @@
   cursor: pointer;
 }
 .fh-segments > button:disabled { opacity: .55; cursor: default; }
+.fh-segments--radio label:hover input:enabled:not(:checked) + span,
 .fh-segments > button[aria-pressed=false]:hover:enabled {
   background: var(--fh-card-hover, var(--fh-surface-soft));
 }
+.fh-segments--radio input:checked + span,
 .fh-segments > button[aria-pressed=true] {
+  color: var(--fh-text);
   background: var(--fh-card-pressed, var(--fh-border));
   font-weight: 650;
   box-shadow: inset 0 0 0 1px var(--fh-card-line, var(--fh-control-border));
 }
+.fh-segments--radio input:focus-visible + span,
 .fh-segments > button:focus-visible { outline: 2px solid var(--fh-accent); outline-offset: -2px; }
 @media (forced-colors: active) {
+  .fh-segments--radio input:checked + span,
   .fh-segments > button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px; }
 }

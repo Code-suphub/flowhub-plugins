@@ -3,7 +3,7 @@ import {Alert,ConfigProvider,Descriptions,Drawer,Modal,Switch,Table,Tabs,Tag,the
 import type {TableColumnsType,TableProps,TabsProps} from 'antd';
 import {StyleProvider} from '@ant-design/cssinjs';
 import {createCommonAntdTheme} from '@local/common-components/react/antd';
-import {Button,DropdownMenu,Select,PageHeader,Toolbar} from '@flowhub/plugin-common/react';
+import {Button,DropdownMenu,Select,PageHeader,Toolbar,StatusDot,ItemCount} from '@flowhub/plugin-common/react';
 import type {DropdownMenuItem} from '@flowhub/plugin-common/react';
 import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailControls,detailFrom,filterProcesses,filterRanking,instanceStopReason,matchesProcess,newerSnapshot,rankingFrom,processKey,processName,sortProcesses,updateDetail} from './model';
 import {AppMark,applicationIdentity,useApplications} from './applications';
@@ -851,7 +851,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
   const serviceKeys=processFilter==='service'?new Set(orderedProcesses.filter(process=>serviceFor(process)).map(processKey)):undefined;
   const visibleProcesses=filterProcesses(orderedProcesses,{query:processQuery,instanceId:selectedInstance,filter:processFilter,linked:contexts?processLabels:undefined,services:serviceKeys});
   const processCount=selectedInstance?orderedProcesses.filter(process=>process.instanceId===selectedInstance).length:orderedProcesses.length;
-  const processTabCount=processQuery.trim()||processFilter!=='all'?`${visibleProcesses.length} / ${processCount}`:String(processCount);
+  const filteringProcesses=!!processQuery.trim()||processFilter!=='all';
   function showUnassigned(){
     setProcessFilter('unmapped');setProcessQuery('');setSelectedInstance(undefined);setTab('processes');
   }
@@ -859,7 +859,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     setContextDetail(linkedRows.find(row=>row.id===id));
   }
   const processTab={
-    key:'processes',label:<>进程 <span className="detail-tab-count">({processTabCount})</span></>,
+    key:'processes',label:<>进程 <ItemCount parentheses value={filteringProcesses?visibleProcesses.length:processCount} total={filteringProcesses?processCount:undefined}/></>,
     children:<>
       {selectedInstance?<div className="detail-toolbar flex flex-wrap items-center gap-1">
         <Tag>{activeInstance?`实例 PID ${activeInstance.root.pid}`:'实例已退出'}</Tag>
@@ -874,7 +874,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
   };
   const instanceCount=detail?.instances?.length??0;
   const instanceTab={
-    key:'instances',label:<>运行实例 <span className="detail-tab-count">({instanceCount})</span></>,
+    key:'instances',label:<>运行实例 <ItemCount parentheses value={instanceCount}/></>,
     children:<Table<Instance> className="detail-list-table instance-list-table" size="small" rowKey="id" columns={instanceColumns} dataSource={detail?.instances??[]}
       rowClassName={instance=>instanceDetailsSelected(instance)?'row-detail-selected':''}
       rowSelection={{selectedRowKeys:checkedInstances,preserveSelectedRowKeys:true,onChange:keys=>setCheckedInstances(keys.map(String)),
@@ -988,7 +988,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     <PageHeader className="monitor-toolbar">
       {api.widget?<h1 className="monitor-heading">资源监控</h1>:null}
       <div className="monitor-sample">
-        {!api.preview&&<span aria-hidden="true" className={`live-dot ${stale?'stale':!data?.at?'waiting':''}`}/>}
+        {!api.preview&&<StatusDot className="live-dot" tone={stale?'warning':!data?.at?'neutral':'positive'}/>}
         <span className="muted text-xs">{api.preview?'只读模拟数据，结束与应用跳转已禁用。':data?.at?`本机 · ${new Date(data.at).toLocaleTimeString()} 更新 · ${stale?'采样已过期':data.sampling?'采样中':`每 ${data.interval||5} 秒采样`}`:'正在等待首次采样'}</span>
         <Button size="sm" className="compact-button" disabled={refreshing} onClick={()=>void refresh(true)}>{refreshing?'刷新中…':'刷新'}</Button>
       </div>

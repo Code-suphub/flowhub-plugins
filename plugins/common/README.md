@@ -65,6 +65,8 @@ pnpm --filter @flowhub/plugin-common run test
 
 - PageHeader 直接排列标题、children 和 actions。Toolbar 的 plain 模式不增加一层背景，允许搜索与筛选在窄窗换行。
 - SegmentedControl 的选项值支持字符串或数字。使用 Tab、空格和回车操作，当前值以 aria-pressed 标识，组和单项均可禁用。
+- 时间范围等互斥选择可为 SegmentedControl 指定唯一的 radioName，沿用原生单选和方向键操作。选项只放文字或非交互标记。
+- ItemCount 使用等宽数字，0 会显示为 0，只有缺失值显示为长横线。StatusDot 支持 neutral、positive、warning、danger。状态含义由调用页的相邻文本提供，圆点只用作装饰。
 - 保留 DataTable 或 Ant Design Table 的表头和全部列，在表格内部横向滚动。宿主通过 hosted.css 统一表格、标题、工具栏、弹层和关闭按钮的视觉样式。
 - 原生对话框使用 DialogShell。使用 Ant Design 的入口通过 ConfigProvider 的 classNames 将容器、遮罩和关闭按钮分别映射至 fh-panel、fh-panel-mask 和 fh-panel-close，保留原控件的焦点管理。
 

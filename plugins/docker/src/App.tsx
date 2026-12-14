@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent} from 'react';
 import {
   Button, Checkbox, DialogShell, EmptyState, Field, FormSection, HelpPopover, Input,
-  PageHeader, SearchInput, Select, Tabs,
+  ItemCount, StatusDot, PageHeader, SearchInput, Select, Tabs,
 } from '@flowhub/plugin-common/react';
 import type {
   Container, ContainerDetail, HostContext, ImageDetail, ImageSummary, ListResult,
@@ -62,7 +62,7 @@ const scopeTabs = [
 
 function ScopeNav({scope, counts, onChange, disabled}: {scope: Scope; counts: ScopeCounts; onChange(value: Scope): void; disabled: boolean}) {
   return <nav className="docker-scope-nav" aria-label="资源类型">
-    {scopeTabs.map(([value, label]) => <button key={value} type="button" className={scope === value ? 'is-active' : ''} aria-current={scope===value?'page':undefined} aria-pressed={scope === value} disabled={disabled} onClick={() => onChange(value)}><span className="docker-nav-icon"><ResourceIcon kind={value}/></span><span>{label}</span>{value !== 'settings' ? <span className="docker-scope-nav__count">{counts[value] ?? '—'}</span> : null}</button>)}
+    {scopeTabs.map(([value, label]) => <button key={value} type="button" className={scope === value ? 'is-active' : ''} aria-current={scope===value?'page':undefined} aria-pressed={scope === value} disabled={disabled} onClick={() => onChange(value)}><span className="docker-nav-icon"><ResourceIcon kind={value}/></span><span>{label}</span>{value !== 'settings' ? <ItemCount className="docker-scope-nav__count" value={counts[value]}/> : null}</button>)}
   </nav>;
 }
 
@@ -122,7 +122,8 @@ function ResourceList({containers, images, scope, query, onlyIssues, selected, c
         <small>{rows.filter((row) => row.state === 'running').length}/{rows.length} 运行</small>
       </div>
       {!isCollapsed && rows.map((row) => <button type="button" key={row.id} data-docker-select={resourceKey({kind:'container',id:row.id})} className={'docker-resource-row ' + (selected?.kind === 'container' && selected.id === row.id ? 'is-selected' : '')} onClick={event => onSelect({kind: 'container', id: row.id},event.currentTarget)}>
-        <span className={'docker-status-dot ' + (row.status.includes('unhealthy') ? 'unhealthy' : row.state)} aria-hidden="true"/>
+        <StatusDot tone={row.status.includes('unhealthy') || ['dead','restarting'].includes(row.state)
+          ? 'warning' : row.state === 'running' ? 'positive' : 'neutral'}/>
         <span className="docker-resource-copy"><strong>{row.name}</strong><small>{statusLabels[row.state] || row.state} · {row.image}</small></span>
       </button>)}
     </div>;
@@ -349,7 +350,7 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
   };
 
   return <main className="docker-page docker-shell">
-    <aside className="docker-navigation-sidebar"><div className="docker-brand"><ResourceIcon kind="all"/> Docker</div><div className="docker-environment"><span className="docker-live-dot" aria-hidden="true"/><span>{data.context || '正在连接'}</span><HelpPopover label="管理页说明">当前环境：{data.context || '正在连接'}。连接当前本机 Docker 环境，管理项目、容器、镜像、卷和网络。列表每 {settings.refreshSeconds} 秒刷新；删除需核对对象并确认。</HelpPopover></div>
+    <aside className="docker-navigation-sidebar"><div className="docker-brand"><ResourceIcon kind="all"/> Docker</div><div className="docker-environment"><StatusDot/><span>{data.context || '正在连接'}</span><HelpPopover label="管理页说明">当前环境：{data.context || '正在连接'}。连接当前本机 Docker 环境，管理项目、容器、镜像、卷和网络。列表每 {settings.refreshSeconds} 秒刷新；删除需核对对象并确认。</HelpPopover></div>
       <ScopeNav scope={scope} counts={counts} onChange={changeScope} disabled={operationBusy || Boolean(confirm) || Boolean(creating)}/>
       <div className="docker-nav-footer"><Button size="sm" variant="ghost" hidden={isWidget} disabled={readOnly} onClick={()=>void activeApi.invoke('flowhub_status').catch(reason=>setError(noticeText(reason)))}>桌面悬浮窗</Button><Button size="sm" variant="ghost" hidden={Boolean(window.FlowHubTheme?.hosted)} onClick={()=>window.FlowHubTheme?.set(document.documentElement.dataset.theme==='dark'?'light':'dark')}>切换外观</Button></div>
     </aside>
