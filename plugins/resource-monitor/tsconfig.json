@@ -6,5 +6,5 @@
     "noEmit": true, "jsx": "react-jsx",
     "typeRoots": ["./node_modules/@types"], "types": ["react", "react-dom"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "../common/src/**/*.ts", "../common/src/**/*.tsx"]
+  "include": ["gallery/**/*.tsx", "src/**/*.ts", "src/**/*.tsx", "../common/src/**/*.ts", "../common/src/**/*.tsx"]
 }

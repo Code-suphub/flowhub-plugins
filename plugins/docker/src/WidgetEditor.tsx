@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {Button, Checkbox, Select} from '@flowhub/plugin-common/react';
+import {SegmentedControl, Checkbox, Select} from '@flowhub/plugin-common/react';
 import type {HostContext} from './api';
 
 interface Snapshot {rows?: Array<{project?: string}>; error?: string}
@@ -29,19 +29,14 @@ export function WidgetEditor({context}: {context: HostContext}) {
   if (config.type === 'all') groups.push({value:'',label:'独立容器'});
   return <main className="docker-widget-editor">
     <fieldset><legend>容器类型</legend>
-      <div className="docker-widget-segments">{types.map(({value,label}) =>
-        <Button key={value} size="sm" variant="ghost" aria-pressed={config.type===value} onClick={() =>
-          setConfig({...config,type:value,project:value==='standalone'||(value==='compose'&&!config.project)?'*':config.project})}>{label}</Button>
-      )}</div>
+      <SegmentedControl label="容器类型" options={types} value={config.type} onChange={type =>
+        setConfig({...config,type,project:type==='standalone'||(type==='compose'&&!config.project)?'*':config.project})}/>
     </fieldset>
     {config.type !== 'standalone' && <div><label htmlFor="project">显示范围</label>
       <Select id="project" aria-label="显示范围" options={groups} value={config.project} onChange={project=>setConfig({...config,project})}/>
     </div>}
     <fieldset><legend>列表顺序</legend>
-      <div className="docker-widget-segments">{orders.map(({value,label}) =>
-        <Button key={value} size="sm" variant="ghost" aria-pressed={config.order===value}
-          onClick={()=>setConfig({...config,order:value})}>{label}</Button>
-      )}</div>
+      <SegmentedControl label="列表顺序" options={orders} value={config.order} onChange={order=>setConfig({...config,order})}/>
       <p>按项目分组，组内按所选方式排列。</p>
     </fieldset>
     <fieldset><legend>显示内容</legend>

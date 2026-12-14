@@ -46,3 +46,29 @@ pnpm --filter @flowhub/plugin-common run test
 ```
 
 测试先构建 `plugins/common/dist`，再用 JSDOM 验证组件行为。React 开发依赖及 `csstype` 与现有插件的锁文件版本对齐，确保插件可直接对公共源码进行类型检查。
+
+## 页面控件与交互预览
+
+插件从 `@flowhub/plugin-common/react` 引用以下组件。仅在需要时使用 Ant Design。
+资源监控桌面卡片的体积测试禁止引入管理页依赖，Docker 也没有 Ant Design 运行依赖。
+这两个入口复用原生按钮组成的受控设置组。管理页继续用 Ant Design 的 Segmented、Table、Modal 和 Drawer。
+页面导航使用 Tabs。
+
+```tsx
+<PageHeader title="应用">
+  <Toolbar appearance="plain" label="显示范围">
+    <SegmentedControl label="应用范围" value={scope} onChange={setScope}
+      options={[{value:'all',label:'全部'},{value:'top',label:'前五'}]}/>
+  </Toolbar>
+</PageHeader>
+```
+
+- PageHeader 直接排列标题、children 和 actions。Toolbar 的 plain 模式不增加一层背景，允许搜索与筛选在窄窗换行。
+- SegmentedControl 的选项值支持字符串或数字。使用 Tab、空格和回车操作，当前值以 aria-pressed 标识，组和单项均可禁用。
+- 保留 DataTable 或 Ant Design Table 的表头和全部列，在表格内部横向滚动。宿主通过 hosted.css 统一表格、标题、工具栏、弹层和关闭按钮的视觉样式。
+- 原生对话框使用 DialogShell。使用 Ant Design 的入口通过 ConfigProvider 的 classNames 将容器、遮罩和关闭按钮分别映射至 fh-panel、fh-panel-mask 和 fh-panel-close，保留原控件的焦点管理。
+
+在插件仓根目录执行 `FLOWHUB_HOST_ROOT=/path/to/flowhub pnpm --dir plugins/resource-monitor run gallery`，
+然后打开 `plugins/resource-monitor/dist/gallery.html`。主程序仓库与插件仓库同级且名为 flowhub 或 host 时可省略环境变量。
+展示页使用正式组件、管理页主题与宿主 CSS，数据来自内存，禁止联网，输出不进入插件包。
+检查明暗、普通和玻璃背景、宽窄窗口、搜索清空、排序、悬停、键盘焦点和弹层关闭。

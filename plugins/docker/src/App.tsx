@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent} from 'react';
 import {
   Button, Checkbox, DialogShell, EmptyState, Field, FormSection, HelpPopover, Input,
-  SearchInput, Select, Tabs,
+  PageHeader, SearchInput, Select, Tabs,
 } from '@flowhub/plugin-common/react';
 import type {
   Container, ContainerDetail, HostContext, ImageDetail, ImageSummary, ListResult,
@@ -354,12 +354,12 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
       <div className="docker-nav-footer"><Button size="sm" variant="ghost" hidden={isWidget} disabled={readOnly} onClick={()=>void activeApi.invoke('flowhub_status').catch(reason=>setError(noticeText(reason)))}>桌面悬浮窗</Button><Button size="sm" variant="ghost" hidden={Boolean(window.FlowHubTheme?.hosted)} onClick={()=>window.FlowHubTheme?.set(document.documentElement.dataset.theme==='dark'?'light':'dark')}>切换外观</Button></div>
     </aside>
     <div className="docker-main">
-      <header className="docker-header"><div><h1>{listTitle}</h1>{!window.FlowHubWidget && <p className="docker-muted">{scope==='volumes'?'持久数据与容器引用':scope==='networks'?'网络配置与容器连接':scope==='images'?'本地镜像与引用关系':scope==='compose'?'按项目组织和管理服务':scope==='settings'?'刷新、默认范围和外观':'查看状态、日志与运行操作'}</p>}</div><div className="docker-header-actions">
+      <PageHeader className="docker-header"><div><h1>{listTitle}</h1>{!window.FlowHubWidget && <p className="docker-muted">{scope==='volumes'?'持久数据与容器引用':scope==='networks'?'网络配置与容器连接':scope==='images'?'本地镜像与引用关系':scope==='compose'?'按项目组织和管理服务':scope==='settings'?'刷新、默认范围和外观':'查看状态、日志与运行操作'}</p>}</div><div className="docker-header-actions">
         {!selection && (scope==='volumes'||scope==='networks')?<Button variant="primary" disabled={actionsDisabled || !data.context} onClick={()=>setCreating(scope==='volumes'?'volume':'network')}>＋ 新建{scope==='volumes'?'卷':'网络'}</Button>:null}
         {!selection && scope==='images'?<Button disabled={actionsDisabled || !data.context} onClick={()=>void prepareImagePrune()}>清理未使用镜像</Button>:null}
         <ImagePull api={activeApi} context={data.context} visible={!selection && scope==='images'} disabled={actionsDisabled || !data.context} onComplete={async()=>{await refresh();}}/>
         <Button size="sm" onClick={()=>{notify('');setDetailReload(value=>value+1);void refresh();}} disabled={loading || operationBusy}>{loading?'刷新中…':'↻ 刷新'}</Button>
-      </div></header>
+      </div></PageHeader>
       {readOnly?<p className="docker-preview" role="status">只读模拟预览 · 不连接 Docker，不执行操作</p>:null}
       {error?<div className="docker-alert" role="alert">{error}</div>:null}
       {notice?<div className="docker-notice" data-tone={notice.tone}>

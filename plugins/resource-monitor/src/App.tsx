@@ -3,7 +3,7 @@ import {Alert,ConfigProvider,Descriptions,Drawer,Modal,Switch,Table,Tabs,Tag,the
 import type {TableColumnsType,TableProps,TabsProps} from 'antd';
 import {StyleProvider} from '@ant-design/cssinjs';
 import {createCommonAntdTheme} from '@local/common-components/react/antd';
-import {Button,DropdownMenu,Select} from '@flowhub/plugin-common/react';
+import {Button,DropdownMenu,Select,PageHeader,Toolbar} from '@flowhub/plugin-common/react';
 import type {DropdownMenuItem} from '@flowhub/plugin-common/react';
 import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailControls,detailFrom,filterProcesses,filterRanking,instanceStopReason,matchesProcess,newerSnapshot,rankingFrom,processKey,processName,sortProcesses,updateDetail} from './model';
 import {AppMark,applicationIdentity,useApplications} from './applications';
@@ -41,8 +41,8 @@ export function Theme({children}:{children:React.ReactNode}) {
   const color=(name:string)=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const shared=createCommonAntdTheme({token:{colorPrimary:color('--fh-accent'),colorText:color('--fh-text'),colorTextSecondary:color('--fh-muted'),colorBorder:color('--fh-border'),colorBgContainer:color('--fh-surface'),colorBgLayout:color('--fh-canvas'),colorError:color('--fh-danger'),colorSuccess:color('--fh-positive'),colorWarning:color('--fh-warning'),fontFamily:'-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif',controlHeight:28}});
   return <StyleProvider layer><ConfigProvider componentSize="small"
-    drawer={{classNames:{section:'resource-panel',close:'resource-panel-close',mask:'resource-panel-mask'}}}
-    modal={{classNames:{container:'resource-panel',close:'resource-panel-close',mask:'resource-panel-mask'}}}
+    drawer={{classNames:{section:'resource-panel fh-panel',close:'resource-panel-close fh-panel-close',mask:'resource-panel-mask fh-panel-mask'}}}
+    modal={{classNames:{container:'resource-panel fh-panel',close:'resource-panel-close fh-panel-close',mask:'resource-panel-mask fh-panel-mask'}}}
     theme={{...shared,token:{...shared.token,fontSize:12},algorithm:dark?theme.darkAlgorithm:theme.defaultAlgorithm,
       components:{
         Table:{fontSize:12,cellPaddingBlockSM:7,cellPaddingInlineSM:10,headerBg:color('--fh-surface-soft'),
@@ -985,7 +985,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
   const ownerThreadCounts=rowDetail?.liveOwners.length?codexOwnerThreadCounts(linkedRows):undefined;
   const stale=!!data&&(data.stale||!!data.at&&Date.now()-data.at>20000);
   return <main className="monitor p-3 md:p-4">
-    <div className="monitor-toolbar">
+    <PageHeader className="monitor-toolbar">
       {api.widget?<h1 className="monitor-heading">资源监控</h1>:null}
       <div className="monitor-sample">
         {!api.preview&&<span aria-hidden="true" className={`live-dot ${stale?'stale':!data?.at?'waiting':''}`}/>}
@@ -1003,7 +1003,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
           ]}/>
         {!api.widget?<Button size="sm" className="compact-button monitor-desktop-action" disabled={api.preview} onClick={()=>void api.invoke('flowhub_status').catch(e=>setError(displayError(e)))}>本机概览</Button>:null}
       </div>
-    </div>
+    </PageHeader>
     {privilegedFailure?<div className="privileged-notice">
       <div className="min-w-0 flex-1">
         <p role="status"><strong>{privilegedFailure.action==='enable'?'安装或升级结果尚未确认':'卸载结果尚未确认'}</strong>
@@ -1023,7 +1023,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     {error?<Alert type="error" showIcon title={errorText(error)} description={error instanceof RequestError?<RequestDetails error={error}/>:undefined} className="mb-3"/>:null}
     {actionNotice?<Alert type="success" showIcon title={actionNotice} className="mb-3"/>:null}
     {stale?<Alert type="warning" showIcon title="数据已过期，请刷新后再操作。" className="mb-3"/>:null}
-    <div className="flex flex-wrap items-center gap-3 mb-3">
+    <Toolbar appearance="plain" label="应用筛选" className="mb-3">
       <SearchInput className="search-input" aria-label="搜索应用、进程、PID 或路径" maxLength={4096} placeholder="搜索应用、进程、PID 或路径"
         value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>
       <label className="flex items-center gap-2 muted text-xs" title="同步应用到桌面卡片"><Switch size="small" aria-label="包含系统进程" checked={system} loading={viewSaving} disabled={!data} onChange={includeSystem=>void changeView({includeSystem})}/>包含系统进程</label>
@@ -1038,7 +1038,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
           </span>
         </InfoPopover>
       </div>
-    </div>
+    </Toolbar>
     <Table<GroupSummary> className="ranking-table" size="small" rowKey="id" columns={columns} dataSource={groups} onChange={changeSort} sortDirections={['descend','ascend','descend']} showSorterTooltip={{target:'sorter-icon'}} loading={!data&&!error} scroll={{x:430}} pagination={{pageSize:20,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} locale={{emptyText:query?'没有匹配的应用或进程':'暂无应用数据',triggerDesc:'点击降序',triggerAsc:'点击升序'}}/>
 
     <Modal title={<span className="sr-only">{detailIdentity?.name??detail?.name??'进程详情'}</span>}

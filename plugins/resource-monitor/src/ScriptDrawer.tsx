@@ -4,7 +4,7 @@ import {AuthorizationRecords,useScriptObserver} from './ScriptObservation';
 import {RequestDetails} from './RequestDetails';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
-import {Button} from '@flowhub/plugin-common/react';
+import {Toolbar,Button} from '@flowhub/plugin-common/react';
 import {AppMark,applicationIdentity,useApplications} from './applications';
 import type {Api,ScriptActivity,ScriptNode} from './types';
 
@@ -75,7 +75,7 @@ export function ScriptDrawer({api,onClose,selectedEventId}:{api:Api;onClose:()=>
   </div>;
 
   return <ResourceDrawer title="脚本来源" open onClose={onClose} className="script-drawer">
-    <div className="resource-drawer-toolbar">
+    <Toolbar appearance="plain" label="脚本筛选" className="resource-drawer-toolbar">
       <span className="muted text-xs">{data?.at?`${date(data.at)} 采样${stale?' · 数据可能已过期':''}`:'正在读取脚本活动…'}</span>
       <div className="flex items-center gap-1.5 ml-auto">
         <Button size="sm" className="compact-button" disabled={loading} onClick={()=>native.legacy?refresh.current():void native.refresh()}>{loading?'读取中…':'刷新记录'}</Button>
@@ -88,7 +88,7 @@ export function ScriptDrawer({api,onClose,selectedEventId}:{api:Api;onClose:()=>
           </span>
         </InfoPopover>
       </div>
-    </div>
+    </Toolbar>
     {observer?<div className="script-settings-bar">
       <label><Switch size="small" aria-label="自动观察与右上角提示" checked={observer.enabled} disabled={api.preview||!observer.supported||!observer.available||native.changing} loading={native.changing} onChange={value=>void native.configure({enabled:value})}/>自动观察与右上角提示</label>
       {observer.keychainNames!==undefined?<label><Switch size="small" aria-label="识别钥匙串请求应用" aria-describedby={keychainHelpId} checked={observer.keychainNames} disabled={api.preview||!observer.supported||!observer.available||native.changing} onChange={value=>void native.configure({keychainNames:value})}/>识别钥匙串请求应用<span id={keychainHelpId} className="sr-only">{keychainHelp}</span></label>:null}

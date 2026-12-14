@@ -5,6 +5,7 @@
   "packageManager": "pnpm@10.15.1",
   "scripts": {
     "dev": "vite --config vite.config.mjs --host 127.0.0.1 --port 5186",
+    "gallery": "node scripts/build-gallery.mjs",
     "typecheck": "tsc --noEmit",
     "build:ui": "node scripts/build-ui.mjs",
     "build": "node scripts/build.mjs",

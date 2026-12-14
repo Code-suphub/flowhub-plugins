@@ -1,5 +1,5 @@
 import {useMemo,useState,type ReactNode} from 'react';
-import {Checkbox,DataTable,Pagination,Select,type DataTableColumn} from '@flowhub/plugin-common/react';
+import {Toolbar,Checkbox,DataTable,Pagination,Select,type DataTableColumn} from '@flowhub/plugin-common/react';
 import type {Container,ImageSummary,NetworkSummary,Scope,Selection,VolumeSummary} from './api';
 import {filterContainers,imageLabel,imageReference,statusLabels} from './model';
 import {resourceKey} from './useResourceNavigation';
@@ -23,10 +23,10 @@ export function ResourceTable({search,scope,containers,images,volumes,networks,q
   if(scope==='images')columns.splice(1,1);
   columns.push({key:'detail',header:scope==='images'?'创建时间':scope==='volumes'?'引用':scope==='networks'?'子网 / 范围':'端口',render:row=><span className="docker-table-text">{row.detail}</span>});
   return <div className="docker-resource-list" aria-label={scope==='images'?'镜像列表':scope==='volumes'?'卷列表':scope==='networks'?'网络列表':'资源列表'}>
-    <div className="docker-table-options">
+    <Toolbar appearance="plain" label="资源筛选与排序" className="docker-table-options">
       {search}
       <span className="docker-muted">{rows.length} 项{search&&(scope==='all'||scope==='standalone')?` · ${rows.filter(row=>row.running).length} 个运行中`:null}</span>
-      {scope==='volumes'||scope==='networks'?<Checkbox checked={unused} onChange={setUnused} label="仅未引用"/>:null}{scope!=='images'?<Select ariaLabel="资源排序" value={sort} onChange={setSort} options={[{value:'name',label:'按名称'},{value:'state',label:'按状态'}]}/>:null}</div>
+      {scope==='volumes'||scope==='networks'?<Checkbox checked={unused} onChange={setUnused} label="仅未引用"/>:null}{scope!=='images'?<Select ariaLabel="资源排序" value={sort} onChange={setSort} options={[{value:'name',label:'按名称'},{value:'state',label:'按状态'}]}/>:null}</Toolbar>
     <DataTable columns={columns} rows={visible} getRowKey={row=>row.key} caption="Docker 资源" emptyState={query || unused?'没有匹配的资源':'暂无资源'} className="docker-resource-table"/>
     {rows.length>25?<Pagination page={page} pages={Math.ceil(rows.length/25)} onChange={next=>setPages(previous=>Object.fromEntries([...Object.entries(previous).filter(([entry])=>entry!==key).slice(-7),[key,next]]))}/>:null}
   </div>;

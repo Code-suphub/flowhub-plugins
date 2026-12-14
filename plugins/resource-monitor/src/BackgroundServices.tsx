@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Descriptions,Empty,Modal,Tag} from 'antd';
-import {Button,Select} from '@flowhub/plugin-common/react';
+import {Toolbar,Button,Select} from '@flowhub/plugin-common/react';
 import {SearchInput} from './SearchInput';
 import {RequestDetails} from './RequestDetails';
 import {displayError,errorText,RequestError} from './errors';
@@ -95,14 +95,14 @@ export function BackgroundServices({api,data,error,scope,onClose,onRefresh,onCha
   const shownError=failure||error;
   const locked=busy||!!plan||!!batch;
   return <ResourceDrawer open title={scope?.name?`${scope.name} · 后台服务`:'后台服务'} zIndex={1400} onClose={()=>{if(!locked)onClose();}} closable={!locked} mask={{closable:!locked}} keyboard={!locked} className="background-service-drawer">
-    <div className="resource-drawer-toolbar">
+    <Toolbar appearance="plain" label="后台服务筛选" className="resource-drawer-toolbar">
       <SearchInput className="drawer-search" value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}
         placeholder="搜索服务名称、PID 或路径" aria-label="搜索后台服务"/>
       <Select className="drawer-filter" aria-label="后台服务状态" options={serviceFilters}
         value={status} onChange={value=>setStatus(value as ServiceFilter)}/>
       <Button ref={refreshButton} size="sm" className="compact-button" disabled={locked} onClick={()=>{setFailure('');void onRefresh();}}>刷新</Button>
       {batchCandidates.length?<Button size="sm" className="compact-button" variant="danger" disabled={api.preview||locked||!!error} onClick={()=>{setFailure('');setNotice('');setBatchResult(undefined);setBatch(batchCandidates);}}>一键暂停 ({batchCandidates.length})</Button>:null}
-    </div>
+    </Toolbar>
     <p className="muted text-xs mt-2">{data?.supported&&!error&&!api.preview&&!batchCandidates.length?'当前列表没有可一键暂停的普通后台服务。':''}暂停仅在本次开机或登录会话内生效。重新登录或重启后，服务可能按原配置再次启动。</p>
     {api.preview?<Alert type="info" title="只读预览，不执行服务操作。" className="mt-2"/>:null}
     {shownError?<Alert type="warning" showIcon title={errorText(shownError)} description={shownError instanceof RequestError?<RequestDetails error={shownError}/>:undefined} className="mt-2" action={/授权|升级|未连接|连接系统/.test(errorText(shownError))?<Button size="sm" onClick={onAuthorize}>检查授权</Button>:<Button size="sm" onClick={()=>{setFailure('');void onRefresh();}}>刷新列表</Button>}/>:null}

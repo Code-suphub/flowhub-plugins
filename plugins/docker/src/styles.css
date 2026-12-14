@@ -23,9 +23,6 @@
 .docker-widget-editor fieldset>label {display:flex;min-height:36px;padding:0 10px;margin-top:4px;border-radius:9px}
 .docker-widget-editor fieldset>label:has(input:checked) {background:var(--fh-card-rest,var(--fh-surface-soft))}
 .docker-widget-editor p {margin:6px 0 0;color:var(--fh-muted);font-size:12px;overflow-wrap:anywhere}
-.docker-widget-segments {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:3px;gap:3px;background:var(--fh-card-rest,var(--fh-surface-soft));border-radius:10px}
-.docker-widget-segments button {min-width:0;padding:4px;height:30px;border:0;border-radius:8px;color:var(--fh-text);font-size:12px}
-.docker-widget-segments button[aria-pressed=true] {background:var(--fh-card-pressed,var(--fh-border));font-weight:600;box-shadow:inset 0 0 0 1px var(--fh-card-line)}
 .docker-page {--docker-ink:var(--fh-text);--docker-muted:var(--fh-muted);--docker-line:var(--fh-border);--docker-panel:var(--fh-canvas);--docker-panel-raised:var(--fh-surface);--docker-accent:var(--fh-accent);--docker-danger:var(--fh-danger);color:var(--docker-ink);min-width:0}
 .docker-page h1,.docker-page h2,.docker-page h3,.docker-page p {margin:0}
 .docker-shell {display:grid;grid-template-columns:190px minmax(0,1fr);min-height:100dvh}

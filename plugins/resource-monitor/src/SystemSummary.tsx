@@ -1,5 +1,5 @@
 import {useEffect,useId,useLayoutEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
-import {Button} from '@flowhub/plugin-common/react';
+import {SegmentedControl} from '@flowhub/plugin-common/react';
 import {summaryLayouts} from './card-preferences';
 import {systemHistoryViews,type SystemHistoryView} from './history-model';
 import {bytes,cpu,startupDiskDisplay} from './model';
@@ -64,9 +64,8 @@ export function SummaryLayoutPicker({value,disabled=false,onChange}:{value:Summa
   return <fieldset className="widget-settings-group">
     <legend>整机摘要布局</legend>
     <div className="widget-layout-picker">
-      <div className="widget-setting-options" role="group" aria-label="整机摘要布局">
-        {summaryLayouts.map(option=><Button key={option.value} size="sm" className="compact-button" variant={value===option.value?'primary':'secondary'} aria-pressed={value===option.value} disabled={disabled} onClick={()=>onChange(option.value)}>{option.label}</Button>)}
-      </div>
+      <SegmentedControl className="widget-setting-options" label="整机摘要布局"
+        options={summaryLayouts} value={value} disabled={disabled} onChange={onChange}/>
       <div>
         <CardInfoPopover label="整机摘要布局说明">
           <div className="resource-help-list">

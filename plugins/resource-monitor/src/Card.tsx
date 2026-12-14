@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
-import {Button,Checkbox,DialogShell,DisclosureChevron} from '@flowhub/plugin-common/react';
+import {Button,SegmentedControl,Checkbox,DialogShell,DisclosureChevron} from '@flowhub/plugin-common/react';
 import {RequestDetails} from './RequestDetails';
 import {SummaryLayoutPicker,SystemSummary} from './SystemSummary';
 import {systemHistoryViews} from './history-model';
@@ -144,12 +144,9 @@ export function CardRangePicker({config,disabled=false,onChange}:{
   const limit=config.display==='top'?rowLimit:'all';
   return <fieldset className="widget-settings-group">
     <legend>显示范围</legend>
-    <div className="widget-setting-options widget-setting-range" role="group" aria-label="显示范围">
-      {(['all',...cardLimitOptions(rowLimit)] as const).map(value=><Button key={value} size="sm" className="compact-button"
-        variant={value===limit?'primary':'secondary'} aria-pressed={value===limit} disabled={disabled}
-        onClick={()=>onChange(value==='all'?{display:'all'}:{display:'top',limit:value})}>
-        {value==='all'?'完整列表':`前 ${value}`}
-      </Button>)}
-    </div>
+    <SegmentedControl className="widget-setting-options widget-setting-range" label="显示范围"
+      value={limit} disabled={disabled}
+      options={(['all',...cardLimitOptions(rowLimit)] as const).map(value=>({value,label:value==='all'?'完整列表':`前 ${value}`}))}
+      onChange={value=>onChange(value==='all'?{display:'all'}:{display:'top',limit:value})}/>
   </fieldset>;
 }

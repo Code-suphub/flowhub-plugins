@@ -59,3 +59,6 @@ export { cx, type ClassValue } from "./cx";
 export { DropdownMenu, type DropdownMenuProps, type DropdownMenuItem } from './DropdownMenu';
 export { DisclosureChevron } from './DisclosureChevron';
 export { HistoryChart, type HistoryChartPoint, type HistoryChartProps } from './HistoryChart';
+
+export * from "./PageHeader";
+export * from "./SegmentedControl";

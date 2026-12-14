@@ -1,0 +1,99 @@
+import {useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {Modal, Table} from 'antd';
+import {Button, DataTable, DialogShell, PageHeader, SearchInput, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import {Theme} from '../src/App';
+import {ResourceDrawer} from '../src/ResourceDrawer';
+import '../src/styles.css';
+import './styles.css';
+
+const rows = [
+  {name:'FlowHub', count:4, memory:612, cpu:3.6},
+  {name:'Safari', count:8, memory:1284, cpu:2.4},
+  {name:'终端', count:2, memory:98, cpu:0.8},
+  {name:'Docker', count:6, memory:842, cpu:1.3},
+  {name:'备忘录', count:1, memory:74, cpu:0.2},
+];
+const params = new URLSearchParams(location.search);
+const html = document.documentElement;
+const scheme = [{value:'light',label:'浅色'},{value:'dark',label:'深色'}];
+const materials = [{value:'glass',label:'玻璃'},{value:'solid',label:'普通'}];
+const widths = [{value:900,label:'宽窗'},{value:380,label:'窄窗'}];
+
+function Gallery() {
+  const [mode,setMode] = useState('light');
+  const [material,setMaterial] = useState('glass');
+  const [width,setWidth] = useState(900);
+  const src = new URL(location.href);
+  src.search = new URLSearchParams({sample:'1',mode,material}).toString();
+  return <main className="gallery">
+    <PageHeader title="公共组件预览">
+      <Toolbar appearance="plain" label="预览环境">
+        <SegmentedControl label="明暗" value={mode} options={scheme} onChange={setMode}/>
+        <SegmentedControl label="材质" value={material} options={materials} onChange={setMaterial}/>
+        <SegmentedControl label="窗口宽度" value={width} options={widths} onChange={setWidth}/>
+      </Toolbar>
+    </PageHeader>
+    <div className="stage" data-mode={mode}>
+      <iframe title="正式组件交互示例" src={src.href} style={{width}}/>
+    </div>
+    <p>模拟数据 · 点击列名排序，悬停查看行高亮。窄窗内可横向滚动，按 Esc 关闭弹层。</p>
+  </main>;
+}
+
+function Sample() {
+  const [overlay,setOverlay] = useState('');
+  const [query,setQuery] = useState('');
+  const [table,setTable] = useState('antd');
+  const close = () => setOverlay('');
+  const visible = rows.filter(row=>row.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const options = <SegmentedControl label="表格类型" value={table} onChange={setTable}
+    options={[{value:'antd',label:'固定列'},{value:'plain',label:'基础表格'}]}/>;
+  return <Theme>
+    <PageHeader title="应用与进程" className="sample-header">
+      <Toolbar appearance="plain" label="查看弹层">
+        <Button size="sm" onClick={()=>setOverlay('dialog')}>对话框</Button>
+        <Button size="sm" onClick={()=>setOverlay('modal')}>确认窗</Button>
+        <Button size="sm" onClick={()=>setOverlay('drawer')}>显示设置</Button>
+      </Toolbar>
+    </PageHeader>
+    <section className="sample-body">
+      <Toolbar label="筛选与显示" appearance="plain">
+        <SearchInput aria-label="搜索应用" placeholder="搜索应用" value={query}
+          onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>
+        {options}
+      </Toolbar>
+      {table==='antd'?<Table size="small" pagination={false} rowKey="name" dataSource={visible}
+        scroll={{x:530}} locale={{emptyText:'没有匹配的应用'}} showSorterTooltip={false}
+        columns={[
+          {title:'应用',dataIndex:'name',fixed:'start',width:136},
+          {title:'进程数',dataIndex:'count',align:'right',sorter:(a,b)=>a.count-b.count},
+          {title:'内存',dataIndex:'memory',align:'right',render:value=>value+' MiB',sorter:(a,b)=>a.memory-b.memory},
+          {title:'CPU',dataIndex:'cpu',align:'right',render:value=>value+'%',sorter:(a,b)=>a.cpu-b.cpu,defaultSortOrder:'descend'},
+        ]}/>:<DataTable rows={visible} getRowKey={row=>row.name} tableClassName="min-w-[530px]"
+          caption="应用与进程" emptyState="没有匹配的应用" columns={[
+            {key:'app',header:'应用',accessor:'name'},
+            {key:'count',header:'进程数',accessor:'count'},
+            {key:'memory',header:'内存',render:row=>row.memory+' MiB'},
+            {key:'cpu',header:'CPU',render:row=>row.cpu+'%'},
+          ]}/>}
+      <p role="status">共 {visible.length} 个应用</p>
+    </section>
+    <DialogShell title="表格显示" open={overlay==='dialog'} onOpenChange={open=>{if(!open) close();}}>
+      <div className="p-4">{options}</div>
+    </DialogShell>
+    <Modal title="恢复默认显示？" open={overlay==='modal'} onCancel={close} cancelText="取消" okText="恢复默认"
+      onOk={()=>{setTable('antd');setQuery('');close();}}>恢复固定列并清空搜索条件。</Modal>
+    <ResourceDrawer title="显示设置" open={overlay==='drawer'} onClose={close}>
+      <div className="sample-body"><strong>表格类型</strong>{options}</div>
+    </ResourceDrawer>
+  </Theme>;
+}
+
+const sample = params.has('sample') && window !== window.parent;
+if (sample) {
+  html.dataset.theme = params.get('mode')==='dark'?'dark':'light';
+  html.toggleAttribute('data-fh-detail',true);
+  html.toggleAttribute('data-fh-glass-detail',params.get('material')==='glass');
+}
+createRoot(document.getElementById('root')!).render(sample?<Sample/>:<Gallery/>);

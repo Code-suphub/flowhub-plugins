@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -289,4 +289,23 @@ test("紧凑按钮、统计数值、分页与少列表格使用升级后的基�
   assert(query("output").classList.contains("tabular-nums"));
   assert(!query("table").className.includes("min-w-"));
   assert(!query("th").className.match(/uppercase|tracking-/));
+});
+
+test("header and filters keep accessible labels and typed, controlled selections", async () => {
+  const changes = [];
+  const panel = (value, disabled = false) => h(PageHeader, { title: "应用", actions:
+    h(Toolbar, { appearance: "plain", label: "筛选" },
+      h(SegmentedControl, { label: "范围", options: [
+        { value: "all", label: "全部" }, { value: 3, label: "前三" }, { value: 5, label: "前五", disabled: true },
+      ], value, disabled, onChange: next => changes.push(next) })) });
+  await render(panel("all"));
+  assert.equal(query("header h1").textContent, "应用");
+  assert.ok(query('[role=group][aria-label=筛选] [aria-label=范围]'));
+  await click(query("button:last-child"));
+  await click(query("button:nth-child(2)"));
+  assert.deepEqual(changes, [3]);
+  assert.equal(query("button[aria-pressed=true]").textContent, "全部");
+  await render(panel(3, true));
+  assert.equal(query("button[aria-pressed=true]").textContent, "前三");
+  assert.equal(query("button:enabled"), null);
 });
