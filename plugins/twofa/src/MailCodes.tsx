@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {Button,DialogShell,EmptyState,Field,HelpPopover,Input,Select} from '@flowhub/plugin-common/react';
+import {Button, DialogActions, DialogShell,EmptyState,Field,HelpPopover,Input,Select} from '@flowhub/plugin-common/react';
 import type {MailAccount,MailProvider,MailStatus,TwofaApi} from './api';
 import {CodeCopyButton} from './CodeCopyButton';
 
@@ -41,10 +41,10 @@ function MailEditor({api,account,onClose,onSaved}:{api:TwofaApi;account?:MailAcc
     }catch(error){setError(message(error));}
     finally{setBusy(false);}
   }
-  return <DialogShell open onOpenChange={open=>{if(!open&&!busy)onClose();}}
-    onCancel={event=>{if(busy)event.preventDefault();}} title={account?'更新邮箱授权':'连接邮箱'}
+  return <DialogShell closeDisabled={busy} open onOpenChange={open=>{if(!open&&!busy)onClose();}}
+    title={account?'更新邮箱授权':'连接邮箱'}
     initialFocusRef={input} className="twofa-dialog" contentClassName="twofa-dialog-content"
-    footer={<><Button disabled={busy} onClick={onClose}>取消</Button><Button variant="primary" type="submit" form="mail-form" disabled={busy}>{busy?'保存中…':'连接'}</Button></>}>
+    footer={<DialogActions busy={busy} form="mail-form" onCancel={onClose} confirmLabel="连接" busyLabel="保存中…"/>}>
     <form id="mail-form" onSubmit={save} className="grid gap-4">
       <Field label="邮箱服务" htmlFor="mail-provider"><Select id="mail-provider" options={providers}
         value={provider} onChange={changeProvider} disabled={busy||!!account}/></Field>
@@ -57,7 +57,7 @@ function MailEditor({api,account,onClose,onSaved}:{api:TwofaApi;account?:MailAcc
           {showSuffix?<span id="mail-address-suffix" className="mail-address-suffix">{suffix}</span>:null}
         </div>
       </Field>
-      <Field label={<span className="inline-flex items-center gap-2">客户端授权码<HelpPopover label="授权码说明">先在邮箱设置中开启 IMAP，再生成客户端授权码。授权码由 FlowHub 主程序保存在本机，不会传给插件进程。</HelpPopover></span>} htmlFor="mail-secret">
+      <Field label="客户端授权码" helpLabel="授权码说明" help="先在邮箱设置中开启 IMAP，再生成客户端授权码。授权码由 FlowHub 主程序保存在本机，不会传给插件进程。" htmlFor="mail-secret">
         <Input id="mail-secret" ref={account?input:undefined} type="password" autoComplete="new-password" spellCheck={false} required maxLength={128}
           value={authorizationCode} onChange={event=>setAuthorizationCode(event.target.value)} disabled={busy}/>
       </Field>

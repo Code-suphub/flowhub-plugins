@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState, type FormEvent} from "react";
-import {Button, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
+import {Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
 import type {AuthorizeParams, Connector, Conversation, Message, SocialHubApi} from "./api";
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "操作失败，请重试";
@@ -91,14 +91,14 @@ function AuthorizeDialog({api, open, onClose, onNotice}: {api: SocialHubApi; ope
     }
   }
 
-  return <DialogShell open={open} onOpenChange={nextOpen => {if (!nextOpen) close();}} onCancel={event => {if (busy) event.preventDefault();}}
+  return <DialogShell closeDisabled={busy} open={open} onOpenChange={nextOpen => {if (!nextOpen) close();}}
     title="抖音官方 OAuth" description="只生成链接，不自动打开、不保存凭证，也不会在此页面完成授权。" initialFocusRef={clientKeyRef} className="social-hub__dialog" contentClassName="social-hub__dialog-shell"
-    footer={<><Button disabled={busy} onClick={close}>取消</Button><Button variant="primary" type="submit" form="social-oauth-form" disabled={busy}>{busy ? "生成中…" : "生成官方链接"}</Button></>}>
+    footer={<DialogActions busy={busy} form="social-oauth-form" onCancel={close} confirmLabel="生成官方链接" busyLabel="生成中…"/>}>
     <form id="social-oauth-form" className="grid gap-4" onSubmit={submit}>
-      <Field label={<span className="inline-flex items-center gap-2">Client Key<HelpPopover label="Client Key 说明">仅作为授权请求参数传给本机后端，不写入浏览器存储。</HelpPopover></span>} htmlFor="social-client-key">
+      <Field label="Client Key" required helpLabel="Client Key 说明" help="仅作为授权请求参数传给本机后端，不写入浏览器存储。" htmlFor="social-client-key">
         <Input id="social-client-key" ref={clientKeyRef} autoComplete="off" value={clientKey} onChange={event => setClientKey(event.target.value)} disabled={busy}/>
       </Field>
-      <Field label={<span className="inline-flex items-center gap-2">回调地址<HelpPopover label="回调地址说明">请填写你已在抖音开发者平台登记的 HTTPS 地址。</HelpPopover></span>} htmlFor="social-redirect-uri">
+      <Field label="回调地址" required helpLabel="回调地址说明" help="请填写你已在抖音开发者平台登记的 HTTPS 地址。" htmlFor="social-redirect-uri">
         <Input id="social-redirect-uri" type="url" inputMode="url" placeholder="https://example.com/callback" value={redirectUri} onChange={event => setRedirectUri(event.target.value)} disabled={busy}/>
       </Field>
       {resultUrl ? <div className="social-hub__oauth-result" role="status">

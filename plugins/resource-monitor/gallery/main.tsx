@@ -1,7 +1,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Modal, Table} from 'antd';
-import {Button, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import {Button, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
 import {LayoutSample} from './LayoutSample';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
@@ -99,18 +99,23 @@ function Sample() {
   const [overlay,setOverlay] = useState('');
   const [query,setQuery] = useState('');
   const [table,setTable] = useState('antd');
+  const [draftTable,setDraftTable] = useState('antd');
+  const [heading,setHeading] = useState('应用与进程');
+  const [saving,setSaving] = useState(false);
+  const titleInput = useRef<HTMLInputElement>(null);
   const close = () => setOverlay('');
   const [scope,setScope] = useState('all');
   const matched = rows.filter(row=>row.name.toLowerCase().includes(query.trim().toLowerCase()));
   const busy = matched.filter(row=>row.cpu >= 2);
   const visible = scope==='all' ? matched : busy;
+  const tableTypes = [{value:'antd',label:'固定列'},{value:'plain',label:'基础表格'}];
   const options = <SegmentedControl label="表格类型" value={table} onChange={setTable}
-    options={[{value:'antd',label:'固定列'},{value:'plain',label:'基础表格'}]}/>;
+    options={tableTypes}/>;
   return <Theme>
-    <PageHeader title={feedback?'反馈与详情':'应用与进程'} className="sample-header">
+    <PageHeader title={feedback?'反馈与详情':heading} className="sample-header">
       <Toolbar appearance="plain" label="查看弹层">
         <Button size="sm" onClick={()=>setFeedback(!feedback)}>{feedback?'返回表格':'反馈与详情'}</Button>
-        {!feedback&&<><Button size="sm" onClick={()=>setOverlay('dialog')}>对话框</Button>
+        {!feedback&&<><Button size="sm" onClick={()=>{setDraftTable(table);setOverlay('dialog');}}>对话框</Button>
         <Button size="sm" onClick={()=>setOverlay('modal')}>确认窗</Button>
         <Button size="sm" onClick={()=>setOverlay('drawer')}>显示设置</Button></>}
       </Toolbar>
@@ -148,15 +153,30 @@ function Sample() {
         <Button size="xs" variant="ghost" onClick={()=>setOverlay('reset')}>恢复列顺序</Button>
       </Toolbar>
     </section>}
-    <DialogShell title="表格显示" open={overlay==='dialog'} onOpenChange={open=>{if(!open) close();}}>
-      <div className="p-4">{options}</div>
+    <DialogShell title="表格显示" open={overlay==='dialog'} closeDisabled={saving} initialFocusRef={titleInput}
+      onOpenChange={open=>{if(!open) close();}}
+      footer={<DialogActions form="preview-heading" busy={saving} onCancel={close} confirmLabel="保存" busyLabel="保存中…"/>}>
+      {overlay==='dialog'&&<form id="preview-heading" onSubmit={event=>{
+        event.preventDefault();
+        if (saving) return;
+        const name=titleInput.current?.value.trim();
+        if (!name) { titleInput.current?.focus(); return; }
+        setSaving(true);
+        setTimeout(()=>{setHeading(name);setTable(draftTable);setSaving(false);close();},650);
+      }}>
+        <Field label="列表标题" htmlFor="list-heading" help="只在当前预览中生效，重新打开预览后恢复默认标题。">
+          <Input ref={titleInput} id="list-heading" required maxLength={18} pattern=".*\S.*" disabled={saving} defaultValue={heading}/>
+        </Field>
+        <SegmentedControl className="mt-3" label="表格类型" value={draftTable} onChange={setDraftTable} disabled={saving}
+          options={tableTypes}/>
+      </form>}
     </DialogShell>
     <ConfirmDialog open={overlay==='reset'} title="恢复默认列顺序？" confirmLabel="恢复顺序"
       onDismiss={close} onConfirm={()=>{setColumns(metrics);close();}}>
       按进程数、内存、CPU 排列，保留当前筛选条件。
     </ConfirmDialog>
     <Modal title="恢复默认显示？" open={overlay==='modal'} onCancel={close} cancelText="取消" okText="恢复默认"
-      onOk={()=>{setColumns(metrics);setTable('antd');setQuery('');setScope('all');close();}}>恢复固定列和默认列顺序，并清空搜索和筛选条件。</Modal>
+      onOk={()=>{setColumns(metrics);setHeading('应用与进程');setTable('antd');setQuery('');setScope('all');close();}}>恢复固定列和默认列顺序，并清空搜索和筛选条件。</Modal>
     <ResourceDrawer title="显示设置" open={overlay==='drawer'} onClose={close}>
       <div className="sample-body">
         <strong>表格类型</strong>{options}

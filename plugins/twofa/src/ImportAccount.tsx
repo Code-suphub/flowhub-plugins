@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent,type ClipboardEvent} from 'react';
-import {Button,DialogShell,Field,HelpPopover,Input} from '@flowhub/plugin-common/react';
+import {Button, DialogActions, DialogShell,Field,Input} from '@flowhub/plugin-common/react';
 import {demoImportUri,type Account,type ImportPreview,type TwofaApi} from './api';
 import {readQrImage} from './qr-image';
 
@@ -55,11 +55,16 @@ export function ImportAccount({api,accounts,onClose,onSaved}:{api:TwofaApi;accou
     } catch(error){if(alive.current && request.current===id)setError(error instanceof Error?error.message:'导入失败，请重试');}
     finally{pending.current=false;saving.current=false;if(alive.current && request.current===id)setPhase(null);}
   }
-  return <DialogShell open title="导入验证器账户" className="twofa-import-dialog" contentClassName="twofa-dialog-content" initialFocusRef={input}
+  return <DialogShell closeDisabled={phase==='save'||phase==='capture'} open title="导入验证器账户" className="twofa-import-dialog" contentClassName="twofa-dialog-content" initialFocusRef={input}
     onOpenChange={open=>{if(!open)close();}} onCancel={event=>{if(saving.current || capturing.current || composing.current || performance.now()-imeEnded.current<80)event.preventDefault();}}
-    footer={<><Button disabled={phase==='save' || phase==='capture'} onClick={close}>取消</Button>{preview?<Button disabled={busy} onClick={()=>{setPreview(null);setError('');}}>重新解析</Button>:null}<Button variant="primary" type="submit" form="twofa-import-form" disabled={busy || Boolean(preview && (api.preview || duplicate || !name.trim()))}>{phase==='capture'?'框选中…':phase==='image'?'识别中…':phase==='parse'?'解析中…':phase==='save'?'导入中…':preview?'确认导入':'解析链接'}</Button></>}>
+    footer={<DialogActions form="twofa-import-form" onCancel={close} cancelDisabled={phase==='save'||phase==='capture'}
+      busy={busy} disabled={Boolean(preview && (api.preview || duplicate || !name.trim()))}
+      busyLabel={phase==='capture'?'框选中…':phase==='image'?'识别中…':phase==='parse'?'解析中…':'导入中…'}
+      confirmLabel={preview?'确认导入':'解析链接'}>
+      {preview&&<Button disabled={busy} onClick={()=>{setPreview(null);setError('');}}>重新解析</Button>}
+    </DialogActions>}>
     <form id="twofa-import-form" className="grid gap-4" onSubmit={submit} onPasteCapture={pasteImage} onCompositionStartCapture={()=>{composing.current=true;}} onCompositionEndCapture={()=>{composing.current=false;imeEnded.current=performance.now();}} onKeyDownCapture={event=>{if(event.key==='Enter' && event.repeat)event.preventDefault();if(event.nativeEvent.isComposing || event.nativeEvent.keyCode===229){imeEnded.current=performance.now();event.stopPropagation();}}}>
-      <Field label={<span className="inline-flex items-center gap-2">验证器链接<HelpPopover label="验证器链接说明">粘贴 otpauth://totp/ 链接，在本机解析。支持 SHA1、SHA256、SHA512，6–8 位和 15–120 秒周期。解析不保存账户。</HelpPopover></span>} htmlFor="twofa-import-uri">
+      <Field label="验证器链接" helpLabel="验证器链接说明" help="粘贴 otpauth://totp/ 链接，在本机解析。支持 SHA1、SHA256、SHA512，6–8 位和 15–120 秒周期。解析不保存账户。" htmlFor="twofa-import-uri">
         <Input id="twofa-import-uri" ref={input} type="password" autoComplete="off" spellCheck={false} maxLength={8192} value={uri} disabled={busy} placeholder="otpauth://totp/…" onChange={event=>{setUri(event.target.value);setPreview(null);setName('');setError('');}}/>
       </Field>
       <div className="twofa-image-import"><Button disabled={busy || api.preview} onClick={()=>fileInput.current?.click()}>选择二维码图片</Button><Button disabled={busy || api.preview || !api.captureScreen} onClick={captureScreen}>扫描屏幕二维码</Button><span className="muted text-xs">PNG / JPEG · 最大 8 MiB</span><input ref={fileInput} type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" aria-label="二维码图片" hidden disabled={busy || api.preview} onChange={event=>{const file=event.target.files?.[0];event.target.value='';void selectImage(file);}}/></div>

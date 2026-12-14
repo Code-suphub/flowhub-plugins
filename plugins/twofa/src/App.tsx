@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent} from 'react';
-import {Button, DialogShell, DropdownMenu, EmptyState, Field, HelpPopover, Input, SearchInput, Tabs} from '@flowhub/plugin-common/react';
+import {Button, DialogActions, DialogShell, DropdownMenu, EmptyState, Field, HelpPopover, Input, SearchInput, Tabs} from '@flowhub/plugin-common/react';
 import type {Account, TwofaApi} from './api';
 import {CodeCache, filterAccounts,formatCode} from './codes';
 import {ImportAccount} from './ImportAccount';
@@ -87,14 +87,14 @@ function Editor({account, accounts, api, onClose, onSaved}: {
     } catch (error) { setError(message(error)); }
     finally { setBusy(false); }
   }
-  return <DialogShell open onOpenChange={open => { if (!open && !busy) { setSecret(''); onClose(); } }}
-    onCancel={event => { if (busy) event.preventDefault(); }}
+  return <DialogShell closeDisabled={busy} open onOpenChange={open => { if (!open && !busy) { setSecret(''); onClose(); } }}
+
     title={account ? '编辑账户' : '添加账户'} initialFocusRef={nameRef} className="twofa-dialog" contentClassName="twofa-dialog-content"
-    footer={<><Button disabled={busy} onClick={onClose}>取消</Button><Button variant="primary" type="submit" form="account-form" disabled={busy}>{busy ? '保存中…' : '保存'}</Button></>}>
+    footer={<DialogActions busy={busy} form="account-form" onCancel={onClose} confirmLabel="保存" busyLabel="保存中…"/>}>
     <form id="account-form" onSubmit={save} className="grid gap-4">
       <Field label="名称" htmlFor="account-name"><Input id="account-name" ref={nameRef} required maxLength={80} value={name} onChange={e => setName(e.target.value)} disabled={busy}/></Field>
       <Field label="发行方（可选）" htmlFor="account-issuer"><Input id="account-issuer" maxLength={120} value={issuer} onChange={e => setIssuer(e.target.value)} disabled={busy}/></Field>
-      <Field label={<span className="inline-flex items-center gap-2">Base32 密钥<HelpPopover label="密钥说明">支持标准 Base32 TOTP 密钥；编辑时留空保留原密钥。密钥仅交给本机后端保存，不写入浏览器存储。</HelpPopover></span>} htmlFor="account-secret">
+      <Field label="Base32 密钥" helpLabel="密钥说明" help="支持标准 Base32 TOTP 密钥；编辑时留空保留原密钥。密钥仅交给本机后端保存，不写入浏览器存储。" htmlFor="account-secret">
         <Input id="account-secret" type="password" autoComplete="new-password" spellCheck={false} maxLength={4096} required={!account} value={secret} onChange={e => setSecret(e.target.value)} placeholder={account ? '留空保留原密钥' : '输入 Base32 密钥'} disabled={busy}/>
       </Field>
       <p className="muted text-xs">{account?.algorithm || 'SHA1'} · {account?.digits || 6} 位 · 每 {account?.period || 30} 秒更新</p>

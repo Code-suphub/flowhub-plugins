@@ -3,6 +3,7 @@ import {
   Button,
   Checkbox,
   Combobox,
+  DialogActions,
   DialogShell,
   Field,
   HelpPopover,
@@ -408,6 +409,7 @@ export function HostEditor({
   return (
     <DialogShell
       open={open}
+      closeDisabled={saving}
       onOpenChange={next => { if (!next) requestClose(); }}
       onCancel={event => {
         if (dirty || saving) {
@@ -437,10 +439,8 @@ export function HostEditor({
             {testable && loadState.status === 'error' && actions.onRetrySsh &&
               <Button size="xs" variant="ghost" onClick={() => void actions.onRetrySsh?.()}>重试加载</Button>}
           </div>
-          <Button size="xs" variant="ghost" disabled={saving} onClick={requestClose}>取消</Button>
-          <Button size="xs" variant="primary" disabled={saving || loadState.status === 'loading'} onClick={() => withValidRoute(actions.onSave)}>
-            {saving ? '保存中…' : '保存'}
-          </Button>
+          <DialogActions size="xs" cancelVariant="ghost" busy={saving} disabled={loadState.status === 'loading'}
+            onCancel={requestClose} onConfirm={() => withValidRoute(actions.onSave)} confirmLabel="保存" busyLabel="保存中…" />
         </>
       }
     >

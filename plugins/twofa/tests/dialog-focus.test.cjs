@@ -16,7 +16,7 @@ test('shared input focus is subtle, gapless, and preserves validation color', ()
 test('help typography is isolated from labels and its trigger has no decorative ring', () => {
   const common = path.join(__dirname, '../../common/src/react');
   const help = fs.readFileSync(path.join(common, 'HelpPopover.tsx'), 'utf8');
-  const trigger = help.match(/className="(fh-help__trigger[^"]+)"/)[1];
+  const trigger = help.match(/"(fh-help__trigger[^"]+)"/)[1];
   const panel = help.match(/"(fh-help__content[^"]+)"/)[1];
   assert.match(trigger, /border-0/);
   assert.match(trigger, /bg-transparent/);

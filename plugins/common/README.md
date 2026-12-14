@@ -96,6 +96,27 @@ pnpm --filter @flowhub/plugin-common run test
 
 交互示例位于公共组件预览页的「反馈与详情」。
 
+### 弹窗操作、字段与帮助
+
+在插件的原生 `DialogShell` 中使用 `DialogActions`，由外层 footer 负责间距与换行。选择 `form` 保留浏览器校验和回车提交，或传 `onConfirm` 处理非表单操作。请求和关闭逻辑由调用方持有。提交时同步设置 `busy` 和 `closeDisabled`，仅允许中途取消的任务可单独指定 `cancelDisabled`。额外按钮放在 children。已有 Ant Design Modal 的页面继续沿用原有 footer。
+
+`Field` 从直接子控件读取 required，也可显式声明。提示和错误继续关联输入框。短说明用 help，默认名称为“字段名说明”，可用 helpLabel 自定义。帮助按钮独立于 label。不要把风险提示或校验错误藏在说明里。
+
+`HelpPopover` 可悬停、聚焦预览，点击固定，Esc 收起并回焦。placement 指定优先方向，maxWidth 限制宽度。原生弹窗和轻量卡片共享这套交互，在支持的浏览器中使用原生 popover 顶层来避免被父容器裁剪。旧环境退回固定定位。
+
+```tsx
+<DialogShell title="编辑" open={open} onOpenChange={setOpen} closeDisabled={saving}
+  footer={<DialogActions form="edit-name" busy={saving} confirmLabel="保存" busyLabel="保存中…" onCancel={close}/>}>
+  <form id="edit-name" onSubmit={submit}>
+    <Field label="名称" htmlFor="item-name" help="只在当前列表中显示。" error={nameError}>
+      <Input id="item-name" required />
+    </Field>
+  </form>
+</DialogShell>
+```
+
+公共组件预览页「表格与弹层 → 对话框」提供模拟保存和取消的交互示例。
+
 ### 搜索、排序与确认操作
 
 这些组合用于 FlowHub 插件内。管理页已有的 Ant Design 表格、抽屉和 Modal 继续使用原组件。独立插件与桌面卡片没有统一的 Ant Design 运行环境，以下组合复用已打包的 Button、SearchInput、Toolbar 和原生 DialogShell。Ant Design 的列表排序示例还需额外的拖放库，插件这里仅需组内拖动和键盘移动。

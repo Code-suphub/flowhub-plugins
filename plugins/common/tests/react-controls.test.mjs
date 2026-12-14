@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -248,6 +248,69 @@ test("CopyButton 对 false、异常及缺失的复制命令都显示和播报失
     assert.equal(query('[role="status"]').textContent, "复制失败");
     assert(!query("textarea"));
   }
+});
+
+test("DialogActions 关联外部表单，尊重校验、提交和独立的取消状态", async () => {
+  let saved = 0, cancelled = 0;
+  const sample = (busy, cancelDisabled) => h("div", null,
+    h("form", { id: "edit", onSubmit: e => { e.preventDefault(); saved++; } }, h("input", { required: true })),
+    h("footer", null, h(DialogActions, { form: "edit", busy, cancelDisabled, onCancel: () => cancelled++,
+      confirmLabel: "保存", busyLabel: "保存中…" })));
+  await render(sample(false));
+  const cancel = query("footer button"), save = query('[type="submit"]');
+  await click(save);
+  assert.equal(saved, 0);
+  query("input").value = "名称";
+  await click(save);
+  assert.equal(saved, 1);
+  await render(sample(true));
+  assert(cancel.disabled && save.disabled);
+  assert.equal(save.textContent, "保存中…");
+  await render(sample(true, false));
+  await click(cancel);
+  await click(save);
+  assert.equal(cancelled, 1);
+  assert.equal(saved, 1);
+});
+
+test("Field 将帮助移出标签，保留必填、说明和错误的关联", async () => {
+  const sample = error => h(Field, { label: "标题", htmlFor: "name", help: "示例", error, hint: "输入名称" },
+    h("input", { id: "name", required: true, "aria-describedby": "extra" }));
+  await render(sample());
+  const input = query("input"), button = query("button");
+  assert(!query("label button"));
+  assert.equal(query("label").control, input);
+  assert(query(".fh-field__required"));
+  assert.equal(button.getAttribute("aria-label"), "标题说明");
+  assert.equal(input.getAttribute("aria-describedby"), "extra name-hint");
+  await act(() => button.focus());
+  assert.equal(document.getElementById(button.getAttribute("aria-controls")).textContent, "示例");
+  await press(button, "Escape");
+  assert(document.activeElement === button);
+  await render(sample("名称重复"));
+  assert.equal(input.getAttribute("aria-invalid"), "true");
+  assert.equal(input.getAttribute("aria-describedby"), "extra name-error");
+  assert.equal(query('[role="alert"]').textContent, "名称重复");
+});
+
+test("HelpPopover 贴右对齐、限制宽度，优先关闭内层说明", async () => {
+  let outer = 0;
+  await render(h("div", { onKeyDown: () => outer++ },
+    h(HelpPopover, { placement: "topRight", maxWidth: 300, zIndex: 1500 }, "帮助")));
+  const button = query("button");
+  button.getBoundingClientRect = () => ({ top: 205, bottom: 229, left: 506, right: 530 });
+  await click(button);
+  const panel = query('[role="region"]');
+  assert.equal(panel.style.left, "230px");
+  assert.equal(panel.style.zIndex, "1500");
+  assert.equal(panel.style.top, "197px");
+  window.innerWidth = 260;
+  await act(() => window.dispatchEvent(new window.Event("resize")));
+  assert.equal(panel.style.width, "236px");
+  assert.equal(panel.style.left, "12px");
+  await press(button, "Escape");
+  assert(!query('[role="region"]'));
+  assert.equal(outer, 0);
 });
 
 test("HelpPopover 悬停预览后首次点击保持展开，再次点击关闭", async () => {
