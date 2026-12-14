@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -426,4 +426,35 @@ test("ConfirmDialog 默认聚焦取消，忙时拦截 Esc、遮罩和重复确�
   await render(sample(false,false));
   await click(query("footer button"));
   assert.deepEqual(actions, ["confirm","dismiss"]);
+});
+
+test("DetailLayout exposes one header, semantic readings, controls and footer in order", async () => {
+  await render(h(DetailLayout, {
+    header:h("h1",null,"整机 CPU"),headerClassName:"cpu-heading","aria-label":"整机历史",
+    summary:h(MetricSummary,{label:"区间摘要", items:[
+      {label:"当前",value:0,detail:"12:00"},{label:"平均",value:null},{label:"峰值",value:"82%"},
+    ]}),
+    footer:h("footer",null,"每分钟采样"),
+  }, h(TrendToolbar,{label:"查看范围",heading:"历史趋势"},h("button",null,"1 天"))));
+  assert.equal(query(".cpu-heading h1").textContent,"整机 CPU");
+  assert.deepEqual(Array.from(query("section").children, child=>child.tagName), ["HEADER","DL","DIV","FOOTER"]);
+  assert.deepEqual(Array.from(document.querySelectorAll("dd strong"), el=>el.textContent),["0","—","82%"]);
+  assert.equal(query('dl[aria-label="区间摘要"] dd span').textContent,"12:00");
+  assert.equal(query('[role="group"][aria-label="查看范围"] h2').textContent,"历史趋势");
+  await render(h(MetricSummary,{label:"空",items:[]}));
+  assert.equal(query("dl"),null);
+});
+
+test("WidgetEditorLayout preserves the draft and keyboard focus as preview updates", async () => {
+  function Example() {
+    const [label,setLabel]=useState("CPU");
+    return h(WidgetEditorLayout,{preview:h("strong",null,label)},
+      h("main",null,h("button",{onClick:()=>setLabel("内存")},"切换指标")));
+  }
+  await render(h(Example));
+  const button=query("main button");
+  button.focus();
+  await click(button);
+  assert.equal(query('section[aria-label="卡片预览"] strong').textContent,"内存");
+  assert.equal(document.activeElement,button);
 });

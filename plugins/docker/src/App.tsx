@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent} from 'react';
 import {
   Button, Checkbox, ConfirmDialog, IconButton, EmptyState, Field, FormSection, HelpPopover, Input,
-  DetailList, InlineNotice, ItemCount, StatusDot, PageHeader, SearchInput, Select, Tabs,
+  DetailList, MetricSummary, InlineNotice, ItemCount, StatusDot, PageHeader, SearchInput, Select, Tabs,
 } from '@flowhub/plugin-common/react';
 import type {
   Container, ContainerDetail, HostContext, ImageDetail, ImageSummary, ListResult,
@@ -147,7 +147,11 @@ function DetailOverview({selection, container, detail, imageDetail, imageSize, p
     </div>;
   }
   if (!container || !detail) return <EmptyState size="compact" title="暂无可用详情"/>;
-  return <div className="docker-overview-content"><div className="docker-metrics"><div><span>CPU</span><strong>{detail.stats?.CPUPerc || '—'}</strong></div><div><span>内存 / 上限</span><strong>{detail.stats?.MemUsage || '—'}</strong></div></div>
+  return <div className="docker-overview-content">
+    <MetricSummary className="docker-metrics" label="容器资源用量" items={[
+      {label:'CPU',value:detail.stats?.CPUPerc || '—'},
+      {label:'内存 / 上限',value:detail.stats?.MemUsage || '—'},
+    ]}/>
     <DetailList><dt>运行状态</dt><dd>{statusLabels[detail.state || container.state] || detail.state || container.state}</dd>
       <dt>健康检查</dt><dd>{detail.health || '未配置'}</dd><dt>退出码 / 重启</dt><dd>{detail.exitCode ?? '—'} / {detail.restarts ?? '—'} 次</dd>
       <dt>最近启动</dt><dd>{formatDate(detail.started)}</dd><dt>端口映射</dt><dd>{container.ports || '无公开端口'}</dd>

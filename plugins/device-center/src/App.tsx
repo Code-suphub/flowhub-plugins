@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
-import {InlineNotice,DetailList,Button,DialogShell,EmptyState,HelpPopover,ItemCount,PageHeader,SearchToolbar,Tabs} from '@flowhub/plugin-common/react';
+import {InlineNotice,MetricSummary,DetailList,Button,DialogShell,EmptyState,HelpPopover,ItemCount,PageHeader,SearchToolbar,Tabs} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {DeviceArt,Icon} from './Icons';
 import {AdbPreferenceEditor} from './AdbPreferenceEditor';
@@ -71,7 +71,11 @@ function PowerView({snapshot,stale}:{snapshot:Snapshot;stale:boolean}) {
  return <div className="dc-power"><div className="dc-power-heading"><small>{stale?'上次采样':'最近采样'} {time(p.sampledAt)}</small><span>{supply.label} · {supply.state}</span></div>
   {powerError?<InlineNotice className="dc-warning" tone="warning">部分供电信息读取受限：{powerError}</InlineNotice>:null}
   <section className={'dc-power-metrics '+(stale?'is-stale':'')} aria-label={stale?'上次功率读数':'功率读数'}>{measurements.map(m=><article key={m.icon} className={'dc-power-metric '+(m.main?'is-primary':'')}><div className="dc-metric-label"><Icon name={m.icon}/><span>{m.label}</span></div><div className={'dc-metric-number '+(m.value===null?'is-unknown':'')}>{m.value===null?'—':watts(m.value)}{m.value!==null?<span>W</span>:null}</div><small>{m.value===null?(m.estimate&&p.batteryPresent===false?'无内置电池':'系统未提供'):m.estimate?<><em>估算</em>电压 × 电流</>:'系统报告'}</small></article>)}</section>
-  <section className="dc-power-facts" aria-label="电源信息"><div><span>供电方式</span><strong>{supply.label}</strong><small>{supply.label==='未提供'?'系统未返回此信息':stale?'上次采集结果':'系统已确认'}</small></div><div><span>适配器规格</span><strong>{ratingValue?ratingValue+' W':'未提供'}</strong><small>{ratingValue?'额定功率，非实时读数':'系统未返回此信息'}</small></div><div><span>线缆能力</span><strong>{finite(p.cableLimitWatts)!==null?p.cableLimitWatts+' W':'未提供'}</strong><small>{finite(p.cableLimitWatts)!==null?'系统报告':'系统未返回此信息'}</small></div></section>
+  <MetricSummary className="dc-power-facts" label="电源信息" items={[
+   {label:'供电方式',value:supply.label,detail:supply.label==='未提供'?'系统未返回此信息':stale?'上次采集结果':'系统已确认'},
+   {label:'适配器规格',value:ratingValue?ratingValue+' W':'未提供',detail:ratingValue?'额定功率，非实时读数':'系统未返回此信息'},
+   {label:'线缆能力',value:finite(p.cableLimitWatts)!==null?p.cableLimitWatts+' W':'未提供',detail:'系统报告'},
+  ]}/>
   <div className="dc-power-note"><Icon name="info"/><span>功率可能异步采样，三项读数不保证相加相等。</span><HelpPopover label="功率与采样说明"><p>适配器额定功率不代表实际输入。整机功耗不包含独立供电的显示器等外设功耗。</p><p>{p.note||p.powerUnavailableReason||'系统传感器可用性因机型而异。缺失数据不使用估算规格填补。'}</p><p>设备目录每 45 秒更新，功率按当前组件采样间隔刷新。</p></HelpPopover></div>
  </div>;
 }

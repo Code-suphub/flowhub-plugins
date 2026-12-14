@@ -2,6 +2,7 @@ import {Fragment,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Modal, Table} from 'antd';
 import {Button, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogShell, ItemCount, StatusDot, PageHeader, ConfirmDialog, SortableSettingsList, SearchToolbar, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import {LayoutSample} from './LayoutSample';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
 import '../src/styles.css';
@@ -27,11 +28,12 @@ const materials = [{value:'glass',label:'玻璃'},{value:'solid',label:'普通'}
 const widths = [{value:900,label:'宽窗'},{value:380,label:'窄窗'}];
 
 function Gallery() {
+  const [page,setPage] = useState('table');
   const [mode,setMode] = useState('light');
   const [material,setMaterial] = useState('glass');
   const [width,setWidth] = useState(900);
   const src = new URL(location.href);
-  src.search = new URLSearchParams({sample:'1',mode,material}).toString();
+  src.search = new URLSearchParams({sample:'1',mode,material,page}).toString();
   return <main className="gallery">
     <PageHeader title="公共组件预览">
       <Toolbar appearance="plain" label="预览环境">
@@ -40,10 +42,15 @@ function Gallery() {
         <SegmentedControl label="窗口宽度" value={width} options={widths} onChange={setWidth}/>
       </Toolbar>
     </PageHeader>
+    <SegmentedControl label="预览页面" value={page} onChange={setPage} options={[
+      {value:'table',label:'表格与弹层'},{value:'history',label:'整机趋势'},{value:'editor',label:'组件设置'},
+    ]}/>
     <div className="stage" data-mode={mode}>
       <iframe title="正式组件交互示例" src={src.href} style={{width}}/>
     </div>
-    <p>模拟数据 · 点击列名排序，悬停查看行高亮。窄窗内可横向滚动，按 Esc 关闭弹层。</p>
+    <p>模拟数据 · {page==='history'?'切换整机指标和时间范围，聚焦曲线后可用方向键查看采样。':
+      page==='editor'?'调整显示指标和顺序，卡片随草稿更新。切换页面将重置草稿。':
+      '点击列名排序，窄窗内可横向滚动，按 Esc 关闭弹层。'}</p>
   </main>;
 }
 
@@ -165,7 +172,9 @@ function Sample() {
 const sample = params.has('sample') && window !== window.parent;
 if (sample) {
   html.dataset.theme = params.get('mode')==='dark'?'dark':'light';
-  html.toggleAttribute('data-fh-detail',true);
-  html.toggleAttribute('data-fh-glass-detail',params.get('material')==='glass');
+  html.toggleAttribute('data-fh-detail',params.get('page')!=='editor');
+  html.toggleAttribute('data-fh-glass-detail',params.get('page')!=='editor'&&params.get('material')==='glass');
 }
-createRoot(document.getElementById('root')!).render(sample?<Sample/>:<Gallery/>);
+const page=params.get('page');
+createRoot(document.getElementById('root')!).render(!sample?<Gallery/>:
+  page==='history'||page==='editor'?<Theme><LayoutSample editor={page==='editor'}/></Theme>:<Sample/>);

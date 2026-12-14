@@ -21,12 +21,12 @@
   background: var(--fh-surface);
   border-bottom: 1px solid var(--fh-border);
 }
-.machine-detail-heading, .machine-detail-title, .machine-actions, .machine-detail-meta, .history-toolbar,
+.machine-detail-heading, .machine-detail-title, .machine-actions, .machine-detail-meta,
 .history-range, .chart-head, .chart-head h2, .machine-edit, .chart-summary {
   display: flex;
   align-items: center;
 }
-.machine-detail-heading, .history-toolbar { justify-content: space-between; gap: 8px; }
+.machine-detail-heading { justify-content: space-between; gap: 8px; }
 .machine-detail-title { min-width: 0; flex-wrap: wrap; gap: 4px 10px; }
 .machine-detail-title h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .machine-detail-title h1 span { margin-right: 9px; font-size: 17px; }
@@ -58,7 +58,7 @@
 .collection-details > div { margin-top: 4px; padding-left: 12px; }
 .machine-error { margin: 7px 0 0; }
 .machine-detail main { flex: 1; display: flex; flex-direction: column; padding: 0 18px; }
-.history-toolbar { flex-wrap: wrap; padding: 11px 0; }
+.history-toolbar { padding: 11px 0; }
 .history-toolbar h2 { margin: 0; font-size: 14px; font-weight: 650; }
 .history-detail-charts { flex: 1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-rows: 1fr; gap: 10px; }
 .chart-card {

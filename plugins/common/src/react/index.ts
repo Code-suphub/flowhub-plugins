@@ -69,3 +69,6 @@ export * from "./IconButton";
 export * from "./ConfirmDialog";
 export * from "./SearchToolbar";
 export * from "./SortableSettingsList";
+export * from "./DetailLayout";
+export * from "./MetricSummary";
+export * from "./WidgetEditorLayout";

@@ -1,7 +1,7 @@
 import {memo,useEffect,useId,useMemo,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {Modal,Radio,Segmented} from 'antd';
-import {Button,DisclosureChevron,EmptyState,HistoryChart,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
+import {Button,DetailLayout,MetricSummary,TrendToolbar,DisclosureChevron,EmptyState,HistoryChart,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
 import {InfoPopover} from './InfoPopover';
 import type {Api} from './types';
 import {bytes} from './model';
@@ -106,23 +106,18 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
    {label:'区间平均',value:stats?.average,detail:stats?`${stats.count.toLocaleString('zh-CN')} 条读数`:'—'},
    {label:'区间峰值',value:stats?.peak?.value,detail:stats?.peak?sampleTime.format(stats.peak.at):'暂无读数'},
   ];
-  return <section className="system-history" aria-label={`${systemView.label}历史`} data-history-group={groupId}>
-   <header className="system-history-header">
+  return <DetailLayout className="system-history" aria-label={`${systemView.label}历史`} data-history-group={groupId}
+   headerClassName="system-history-header" header={<>
     <div><h1>{systemView.label}</h1><p className="muted">{describeMetric}</p></div>
     {retentionButton}
-   </header>
+   </>} summary={<MetricSummary className="system-history-stats" label="所选范围摘要"
+    items={statistics.map(item=>({...item,value:format(item.value)}))}/>}>
    {retentionEditor}
-   <dl className="system-history-stats" aria-label="所选范围摘要">
-    {statistics.map(item=><div key={item.label}>
-     <dt>{item.label}</dt>
-     <dd><strong>{format(item.value)}</strong><span>{item.detail}</span></dd>
-    </div>)}
-   </dl>
    <Tabs className="system-history-body" value={metric} onValueChange={value=>setMetric(value as ResourceMetric)}>
-    <div className="system-history-toolbar">
-     {startupDisk?<TabsList aria-label="资源历史指标" className="resource-history-segments">{metrics.map(([key,label])=><TabsTrigger key={key} value={key} className="resource-history-tab">{label}</TabsTrigger>)}</TabsList>:<h2>{metric==='cpu'?'使用率趋势':'用量趋势'}</h2>}
+    <TrendToolbar className="system-history-toolbar" label="历史趋势范围"
+     heading={startupDisk?<TabsList aria-label="资源历史指标" className="resource-history-segments">{metrics.map(([key,label])=><TabsTrigger key={key} value={key} className="resource-history-tab">{label}</TabsTrigger>)}</TabsList>:metric==='cpu'?'使用率趋势':'用量趋势'}>
      {rangeControl}
-    </div>
+    </TrendToolbar>
     {errorNotice}
     {startupDisk?metrics.map(([key])=><TabsPanel key={key} value={key} className="system-history-panel">{key===metric?plot:null}</TabsPanel>)
      :<div className="system-history-panel">{plot}</div>}
@@ -140,14 +135,13 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
     {startupDisk?<span>已用空间包含 APFS 容器共享占用</span>:null}
     {report?.truncated?<span>仅显示最近 12000 次采样</span>:null}
    </footer>
-  </section>;
+  </DetailLayout>;
  }
 
  return <section className="resource-history application-history" aria-label="应用资源历史" data-history-group={groupId}>
   {retentionEditor}
   <Tabs value={metric} onValueChange={value=>setMetric(value as ResourceMetric)}>
-  <div className="resource-history-toolbar">
-   <strong>历史趋势</strong>
+  <TrendToolbar className="resource-history-toolbar" label="应用历史趋势范围" heading={<strong>历史趋势</strong>}>
    {report&&metrics.length>1?<TabsList aria-label="资源历史指标" className="resource-history-segments">{metrics.map(([key,label])=><TabsTrigger key={key} value={key} className="resource-history-tab">{label}</TabsTrigger>)}</TabsList>:null}
    <div className="resource-history-retention flex items-center gap-1.5">
     {rangeControl}
@@ -162,7 +156,7 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
     </InfoPopover>
     {headerAction}
    </div>
-  </div>
+  </TrendToolbar>
   {errorNotice}
   {visibleReport?metrics.map(([key,label])=><TabsPanel key={key} value={key}>
     <div ref={key===metric?chartSpace:undefined} className="resource-history-plot">{visibleReport.points.length&&model?<HistoryChart detail height={chartHeight} points={model.points} from={visibleReport.from} to={visibleReport.to}

@@ -4,7 +4,7 @@ import { flag } from './metadata.cjs';
 import { usageLevel } from './level';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { IconButton, DialogShell, HistoryChart, InlineNotice, PageHeader, SegmentedControl, StatusDot, Toolbar } from '@flowhub/plugin-common/react';
+import { IconButton, DialogShell, HistoryChart, InlineNotice, DetailLayout, SegmentedControl, StatusDot, TrendToolbar } from '@flowhub/plugin-common/react';
 import type { FlowHubWidgetApi, WidgetContext, WidgetDetail } from './types';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from '../monitoring/history-metrics';
 
@@ -175,7 +175,7 @@ function Detail({ context }: { context: WidgetContext }) {
   const start = Math.min(rangeEnd - Number(range) * 1000, ...Object.values(results).map(result => (result.data?.[0]?.[0] ?? Infinity) * 1000));
   const statusTimeLabel = info?.collection ? '最近成功' : '最近采样';
   return <>
-    <PageHeader className="machine-detail-header">
+    <DetailLayout aria-label={name} headerClassName="machine-detail-header" header={<>
       <div className="machine-detail-heading">
         <div className="machine-detail-title">
           <h1>{country && <span aria-hidden="true">{country}</span>}{name}</h1><span className="collection-status" data-status={statusKind}>
@@ -205,22 +205,22 @@ function Detail({ context }: { context: WidgetContext }) {
       {collectionError && <InlineNotice tone="error" className="machine-error">{collectionError}</InlineNotice>}
       {error && <InlineNotice tone="error" className="machine-error">{error}</InlineNotice>}
       {removed && <InlineNotice tone="error" className="machine-error">目标已移除，请重新选择机器。</InlineNotice>}
-    </PageHeader>
-    <main>
-      <Toolbar appearance="plain" className="history-toolbar" label="历史趋势范围">
-        <h2>历史趋势</h2>
-        <div className="history-controls">
-          <SegmentedControl className="history-range" radioName="machine-history-range" label="时间范围"
-            options={HISTORY_RANGES.map(({value, label}) => ({value, label: label.replace(/^最近 /, '')}))}
-            value={range} onChange={setRange} />
+    </>}>
+      <main>
+        <TrendToolbar className="history-toolbar" label="历史趋势范围" heading="历史趋势">
+          <div className="history-controls">
+            <SegmentedControl className="history-range" radioName="machine-history-range" label="时间范围"
+              options={HISTORY_RANGES.map(({value, label}) => ({value, label: label.replace(/^最近 /, '')}))}
+              value={range} onChange={setRange} />
+          </div>
+        </TrendToolbar>
+        <div className="history-detail-charts" aria-busy={loading}>
+          {chartOrder.map(metric =>
+            <Chart key={metric} metric={metric} result={results[metric]} from={start} to={end} onZoom={() => setZoom(metric)} />)}
         </div>
-      </Toolbar>
-      <div className="history-detail-charts" aria-busy={loading}>
-        {chartOrder.map(metric =>
-          <Chart key={metric} metric={metric} result={results[metric]} from={start} to={end} onZoom={() => setZoom(metric)} />)}
-      </div>
-      <p className="history-note">{context.preview && '模拟数据 · '}读数取自区间内最后一次有效采样，曲线断开处缺少数据。</p>
-    </main>
+        <p className="history-note">{context.preview && '模拟数据 · '}读数取自区间内最后一次有效采样，曲线断开处缺少数据。</p>
+      </main>
+    </DetailLayout>
     <DialogShell open={zoom !== null} onOpenChange={open => !open && setZoom(null)}
       title={zoom ? `${HISTORY_METRICS[zoom]}历史曲线` : ''} className="machine-chart-dialog" contentClassName="machine-chart-dialog-content">
       {zoom && <Chart metric={zoom} result={results[zoom]} from={start} to={end} />}

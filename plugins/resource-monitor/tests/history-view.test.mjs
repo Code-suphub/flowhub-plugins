@@ -6,7 +6,7 @@ import {build} from 'esbuild';
 const hookKey=Symbol.for('flowhub.history-hooks');
 const bundled=await build({entryPoints:[new URL('../src/ResourceHistory.tsx',import.meta.url).pathname],bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'history-hooks',setup(build){
  build.onResolve({filter:/^react(?:\/jsx-runtime)?$|^@flowhub\/plugin-common\/react$|^antd$/},args=>({path:args.path,namespace:'history-hooks'}));
- build.onLoad({filter:/.*/,namespace:'history-hooks'},({path})=>({contents:path==='react'?`const hooks=()=>globalThis[Symbol.for('flowhub.history-hooks')];export const memo=component=>component;export const useId=()=>':history-help:';${['useState','useRef','useEffect','useMemo'].map(name=>`export const ${name}=(...args)=>hooks().${name}(...args);`).join('')}`:path==='react/jsx-runtime'?`export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment='Fragment';`:path==='antd'?`export const Modal='Modal',Radio={Group:'RadioGroup'},Segmented='Segmented',Popover='Popover';`:`${['Button','DisclosureChevron','EmptyState','HelpPopover','HistoryChart','Select','Tabs','TabsList','TabsPanel','TabsTrigger'].map(name=>`export const ${name}='${name}';`).join('')}`}));
+ build.onLoad({filter:/.*/,namespace:'history-hooks'},({path})=>({contents:path==='react'?`const hooks=()=>globalThis[Symbol.for('flowhub.history-hooks')];export const memo=component=>component;export const useId=()=>':history-help:';${['useState','useRef','useEffect','useMemo'].map(name=>`export const ${name}=(...args)=>hooks().${name}(...args);`).join('')}`:path==='react/jsx-runtime'?`export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment='Fragment';`:path==='antd'?`export const Modal='Modal',Radio={Group:'RadioGroup'},Segmented='Segmented',Popover='Popover';`:`${['Button','DetailLayout','MetricSummary','TrendToolbar','DisclosureChevron','EmptyState','HelpPopover','HistoryChart','Select','Tabs','TabsList','TabsPanel','TabsTrigger'].map(name=>`export const ${name}='${name}';`).join('')}`}));
 }}]});
 const {ResourceHistory}=await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
 const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
@@ -26,7 +26,7 @@ function fixture(t,{preview=false,headerAction,groupId='app:first'}={}){
   render(){let runs=0;do{assert.ok(++runs<20);cursor=0;pending=[];dirty=false;tree=ResourceHistory({api,groupId,headerAction});for(const r of pending)r.cleanup?.();for(const r of pending)r.cleanup=r.effect();}while(dirty);},
   async settle(){await flush();if(dirty)view.render();await flush();if(dirty)view.render();},
   async poll(){const timer=[...timers].find(([,timer])=>timer.delay===15000);assert.ok(timer);timers.delete(timer[0]);timer[1].fn();await view.settle();},
-  nodes(type){const result=[];const visit=node=>{if(!node||typeof node!=='object')return;if(Array.isArray(node))return node.forEach(visit);if(node.type===type)result.push(node);visit(node.props?.children);};visit(tree);return result;},
+  nodes(type){const result=[];const visit=node=>{if(!node||typeof node!=='object')return;if(Array.isArray(node))return node.forEach(visit);if(node.type===type)result.push(node);visit(node.props?.header);visit(node.props?.heading);visit(node.props?.summary);visit(node.props?.children);};visit(tree);return result;},
   unmount(){if(!mounted)return;for(const r of records)r.cleanup?.();mounted=false;}
  };
  t.after(()=>{view.unmount();delete globalThis[hookKey];if(original)Object.defineProperty(globalThis,'document',original);else delete globalThis.document;});view.render();return view;
@@ -65,7 +65,7 @@ test('host viewing range filters the summary and chart without changing retentio
   {at:to-60_000,cpu:0,run:0,segment:0},
   {at:to,cpu:null,run:0,segment:0},
  ]});await v.settle();
- const values=()=>v.nodes('dd').map(node=>node.props.children[0].props.children);
+ const values=()=>v.nodes('MetricSummary')[0].props.items.map(item=>item.value);
  assert.deepEqual(values(),['0.0%','36.0%','72.0%']);
  assert.equal(v.nodes('HistoryChart')[0].props.from,to-24*hour);
  v.nodes('Segmented')[0].props.onChange(1);v.render();

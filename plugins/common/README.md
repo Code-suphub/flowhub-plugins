@@ -118,3 +118,22 @@ pnpm --filter @flowhub/plugin-common run test
 ```
 
 在 `plugins/resource-monitor` 执行 `pnpm run gallery` 后打开 `dist/gallery.html`，用「显示设置」调整两种表格的列顺序，再用「恢复列顺序」验证确认和取消。
+
+### 整机与应用详情、趋势和卡片编辑器
+
+`DetailLayout` 复用 PageHeader，按页头、摘要、正文和页脚组织详情。传入带标题的 header 和可访问名称，滚动区域仍由页面控制。`TrendToolbar` 复用 Toolbar，heading 可传文字或指标页签，children 传时间范围与操作。保留消费页原有的 Ant Design Segmented 或公共 SegmentedControl。
+
+`MetricSummary` 以 dl、dt、dd 紧凑排列两到三个相关读数，保留 0 和单位，缺失值显示破折号。适用于并排读数和辅助时间，普通统计列表继续用 StatStrip。独立插件缺少统一的 Ant Design 运行时，这些布局只使用语义标记和插件主题变量。
+
+`WidgetEditorLayout` 的 preview 和 children 分别接收实时卡片和编辑表单。窄窗按预览、表单的顺序堆叠，保持同一组件实例。用 `--fh-preview-column` 设置宽窗预览列宽。草稿、保存和只读策略由编辑器负责。
+
+```tsx
+<DetailLayout aria-label="使用历史" header={<h1>整机 CPU</h1>}
+  summary={<MetricSummary label="区间摘要" items={statistics}/>}>
+  <TrendToolbar label="趋势范围" heading="使用率趋势">{rangePicker}</TrendToolbar>
+  {chart}
+</DetailLayout>
+<WidgetEditorLayout preview={<Card config={draft}/>}>{form}</WidgetEditorLayout>
+```
+
+运行资源监控的 `pnpm run gallery`，切换「整机趋势」或「组件设置」可在正式页面中使用模拟数据，检查明暗主题和宽窄布局。

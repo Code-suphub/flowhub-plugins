@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Checkbox, Combobox, DisclosureChevron, Field, Tabs } from '@flowhub/plugin-common/react';
+import { Button, Checkbox, Combobox, DisclosureChevron, Field, Tabs, WidgetEditorLayout } from '@flowhub/plugin-common/react';
 import { Card } from '../widget/CardContent';
 import { expiry, flag, traffic } from '../widget/metadata.cjs';
 import { displayOrder } from '../widget/order';
@@ -133,8 +133,8 @@ export function App() {
       onChange={checked => toggle(key, checked)} />;
   };
 
-  return <main className="widget-editor">
-    <section className="editor-preview" aria-label="卡片预览">
+  return <WidgetEditorLayout className="widget-editor" previewClassName="editor-preview"
+    preview={<>
       <div className="preview-toolbar">
         <Button size="xs" variant="ghost" aria-pressed={!compare} onClick={() => setCompare(false)}>实时预览</Button>
         <Button size="xs" variant="ghost" aria-pressed={compare} onClick={() => setCompare(true)}>修改前</Button>
@@ -159,8 +159,8 @@ export function App() {
           {state.useStandardSize ? `保留原尺寸 ${hostSize.width} × ${hostSize.height}` : '改用标准尺寸 240 × 218'}
         </Button>}
       </div>
-    </section>
-    <div className="editor-controls">
+    </>}>
+    <main className="editor-controls">
       <Field label={EDITOR_LABELS.machine} htmlFor="machine-row">
         <div className="machine-choice">
           <Combobox id="machine-row" value={state.row} options={options}
@@ -205,6 +205,6 @@ export function App() {
       </Tabs>
       {!hostSize && !new URLSearchParams(location.hash.slice(1)).has('flowhubWidgetToken') &&
         <Button variant="ghost" onClick={reset}>恢复默认</Button>}
-    </div>
-  </main>;
+    </main>
+  </WidgetEditorLayout>;
 }

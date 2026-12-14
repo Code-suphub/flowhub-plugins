@@ -1,0 +1,27 @@
+@layer base {
+  .fh-metric-summary {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    margin: 0;
+    min-width: 0;
+    background: var(--fh-card-rest, color-mix(in srgb, var(--fh-text, #243348) 4%, transparent));
+    border: 1px solid var(--fh-card-line, var(--fh-border, #dadfe5));
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .fh-metric-summary > div { padding: 8px clamp(8px, 1.6vw, 14px); min-width: 0; }
+  .fh-metric-summary > div + div { border-inline-start: 1px solid var(--fh-card-line, var(--fh-border, #dadfe5)); }
+  .fh-metric-summary dt, .fh-metric-summary dd > span {
+    font-size: var(--fh-size-caption, 11px);
+    line-height: 1.4;
+    color: var(--fh-muted, #697789);
+  }
+  .fh-metric-summary dd { display: grid; gap: 2px; margin: 2px 0 0; }
+  .fh-metric-summary strong {
+    font-size: var(--fh-metric-size, clamp(15px, 2.7vw, 23px));
+    font-weight: 650;
+    line-height: 1.22;
+  }
+}

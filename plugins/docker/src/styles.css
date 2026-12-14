@@ -110,10 +110,6 @@
 .docker-member-row:hover {border-color:var(--docker-accent)}
 .docker-member-row>span {min-width:0;overflow-wrap:anywhere}
 .docker-member-row small {display:block;flex-shrink:0;margin-top:4px;font-size:11px;color:var(--docker-muted)}
-.docker-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:8px 0 24px}
-.docker-metrics>div {padding:16px;border:1px solid var(--docker-line);border-radius:10px}
-.docker-metrics span {display:block;font-size:11px;color:var(--docker-muted)}
-.docker-metrics strong {display:block;margin-top:9px;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .docker-error {color:var(--docker-danger);font-size:12px;line-height:1.7;margin:12px 0!important}
 .docker-image-delete-reason {flex-basis:100%;font-size:12px;color:var(--docker-muted);line-height:1.6}
 .docker-prune-preview {display:grid; gap:12px; font-size:12px; line-height:1.6}
@@ -201,3 +197,5 @@
   .docker-settings-form {grid-template-columns:minmax(0,1fr)}
   .docker-settings-note {flex-wrap:wrap}
 }
+
+.docker-metrics {margin:8px 0 18px;--fh-metric-size:clamp(14px,2.5vw,20px)}
