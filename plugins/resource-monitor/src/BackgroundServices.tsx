@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Descriptions,Empty,Modal,Tag} from 'antd';
-import {SearchToolbar,Button,Select} from '@flowhub/plugin-common/react';
+import {Disclosure,SearchToolbar,Button,Select} from '@flowhub/plugin-common/react';
 import {RequestDetails} from './RequestDetails';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
@@ -114,7 +114,7 @@ export function BackgroundServices({api,data,error,scope,onClose,onRefresh,onCha
         return <article className="background-service-record" key={service.id}>
         <div className="flex flex-wrap items-center gap-2"><strong className="min-w-0 flex-1">{service.name}</strong><Tag color={statusColors[state]}>{statusLabels[state]}</Tag></div>
         <div className="muted text-xs mt-1">{service.label} · {service.domain}{service.identity?` · PID ${service.identity.pid}`:''}{!service.paused&&service.restartHint?` · ${service.restartHint}`:''}</div>
-        <details className="text-xs mt-2"><summary>配置与范围</summary><div className="path muted mt-1">程序：{service.program}<br/>配置：{service.plistPath}{service.identity?.started?<><br/>进程启动时间：{new Date(service.identity.started/1000).toLocaleString()}</>:null}</div></details>
+        <Disclosure className="text-xs mt-2" label="配置与范围"><div className="path muted mt-1">程序：{service.program}<br/>配置：{service.plistPath}{service.identity?.started?<><br/>进程启动时间：{new Date(service.identity.started/1000).toLocaleString()}</>:null}</div></Disclosure>
         {service.blockedReason?<p className="warning text-xs mt-2">{service.blockedReason}</p>:null}
         <div className="startup-row-actions">{service.paused?<Button size="sm" disabled={api.preview||locked||!service.canResume} onClick={()=>void prepare(service,'resume')}>恢复</Button>:<Button size="sm" variant="danger" disabled={api.preview||locked||!service.canStop} onClick={()=>void prepare(service,'stop')}>暂停服务</Button>}</div>
       </article>;})}</div>

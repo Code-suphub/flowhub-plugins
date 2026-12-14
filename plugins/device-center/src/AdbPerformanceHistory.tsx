@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {InlineNotice,Checkbox,HistoryChart,Select,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {time} from './model';
-import {DeviceDetailDisclosure} from './AdbDetail';
+import {DeviceDetailDisclosure} from './DeviceDetailDisclosure';
 
 type Metric='cpu'|'memory'|'storage';
 type Point={at:number;cpu:number|null;memory:[number,number]|null;storage:[number,number,number]|null};

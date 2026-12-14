@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Empty,Tag} from 'antd';
+import {Disclosure} from '@flowhub/plugin-common/react';
 import {RequestDetails} from './RequestDetails';
 import {applicationIdentity,useApplications} from './applications';
 import {displayError,errorText,RequestError} from './errors';
@@ -98,7 +99,10 @@ export function AuthorizationRecords({api,observations,selectedEventId,stale,ena
         {event?.id === item.id && event.canReplay && !api.preview ? <Button size="small" className="mb-2" disabled={!enabled} loading={replaying} onClick={() => void replay(item.id)}>重看右上角提示</Button> : null}
         {event?.id===item.id&&!records.length&&!item.requestApp&&!item.administratorName?<p className="muted text-xs">没有采集到可关联的脚本；可能由应用直接请求认证，或脚本已退出。</p>:null}
         {records.length>0&&item.administratorName?<p className="muted text-xs">同时段脚本线索</p>:null}
-        {records.map(record=><details className="mt-2" key={record.id} open={records.length === 1&&!launch}><summary className="text-xs">{record.source?applicationIdentity(record.source,applications).name:'来源未确认'} · {record.process.name} · PID {record.process.pid}</summary><ProcessChain chain={record.chain} applications={applications}/>{record.chainNote?<p className="muted text-xs">{record.chainNote}</p>:null}</details>)}
+        {records.map(record=><Disclosure className="mt-2" key={record.id} open={records.length === 1&&!launch}
+          summaryClassName="text-xs" label={<>{record.source?applicationIdentity(record.source,applications).name:'来源未确认'} · {record.process.name} · PID {record.process.pid}</>}>
+          <ProcessChain chain={record.chain} applications={applications}/>{record.chainNote?<p className="muted text-xs">{record.chainNote}</p>:null}
+        </Disclosure>)}
         {item.candidateCount>8?<p className="muted text-xs mt-2">同时段线索较多，仅保留其中 8 条。</p>:null}
       </div>:null}
     </section>)}

@@ -380,7 +380,7 @@
   .background-service-record > div:first-child {row-gap:4px}
   .background-service-record .ant-tag {margin:0}
   .background-service-record strong,.script-record-summary strong {font-size:13px}
-  .background-service-record details summary {cursor:pointer;color:var(--fh-muted);width:fit-content}
+  .background-service-record details summary {color:var(--fh-muted);width:fit-content}
   @container (min-width:430px) {
     .background-service-record:has(> .startup-row-actions:not(:empty)) {
       display:grid;grid-template-columns:minmax(0,1fr) fit-content(40%);column-gap:12px
@@ -451,7 +451,7 @@
   .text-link {border:0;padding:4px 0;background:transparent;color:var(--fh-accent);font-size:12px}
   .text-link:disabled {opacity:.5}
   .request-diagnostics {color:var(--fh-muted);overflow-wrap:anywhere}
-  .request-diagnostics summary {cursor:pointer;color:var(--fh-accent)}
+  .request-diagnostics summary {color:var(--fh-accent)}
   .request-report {display:block;width:100%;margin-top:4px;padding:6px;border:1px solid var(--fh-border);border-radius:4px;background:var(--fh-surface);color:var(--fh-text);font:11px ui-monospace,Menlo,monospace;resize:vertical}
   @media(max-width:520px) {.search-input {width:100%}.compact-button {min-height:32px}.detail-modal:not(.process-detail-modal) {top:12px}}
 }

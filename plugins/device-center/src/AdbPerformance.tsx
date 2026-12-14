@@ -3,7 +3,7 @@ import {Button} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {time} from './model';
 import {AdbPerformanceHistory} from './AdbPerformanceHistory';
-import {DeviceDetailDisclosure} from './AdbDetail';
+import {DeviceDetailDisclosure} from './DeviceDetailDisclosure';
 import {Icon} from './Icons';
 
 type Sample={status:'read';sampledAt:number;cpuPercent:number|null;memory:{usedKiB:number;totalKiB:number}|null;storage:{usedKiB:number;totalKiB:number;availableKiB:number;mountPoint:string}|null};

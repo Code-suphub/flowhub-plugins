@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, EmptyState, Field, HelpPopover, Input, Combobox, Select, cx } from '@flowhub/plugin-common/react';
+import { Button, Disclosure, EmptyState, Field, HelpPopover, Input, Combobox, Select, cx } from '@flowhub/plugin-common/react';
 import type { NetdataHistory, NetdataPanelProps } from './types';
 import { TimeSeriesChart } from '../TimeSeriesChart';
 import './styles.css';
@@ -55,8 +55,7 @@ export function NetdataPanel({ instances, unassigned, charts, chartLoad, draft, 
           <div id="nd-history-chart" hidden={!history || !historyExpanded}>{history ? <HistoryGraph history={history} /> : null}</div>
         </> : <EmptyState size="compact" title="接入 Agent 后查看历史" />}
       </section>
-    </div><div className="nd-install-wrap"><details className="nd-section nd-install">
-      <summary>安装 Netdata Agent <small>展开配置</small></summary>
+    </div><div className="nd-install-wrap"><Disclosure className="nd-section nd-install" label="安装 Netdata Agent" hint="展开配置">
       <div className="nd-install__body">
         <div className="nd-grid nd-install-grid">
           <Field label="端口" htmlFor="nd-port" required>
@@ -69,7 +68,7 @@ export function NetdataPanel({ instances, unassigned, charts, chartLoad, draft, 
         <div className="nd-actions nd-install-actions"><Button variant="secondary" disabled={busy} onClick={actions.onPreviewInstall}>预览安装</Button>{installPreview ? <Button variant="primary" disabled={busy} onClick={actions.onConfirmInstall}>确认安装</Button> : null}</div>
         {installPreview ? <pre className="nd-plan">目标：{installPreview.name} ({installPreview.alias}){`\n\n`}{installPreview.command}</pre> : null}
       </div>
-    </details><HelpPopover className="nd-install__help" label="安装说明">目标机器：{installHostName}。已有安装会先检测并跳过，不会重复改写配置。</HelpPopover></div></div>
+    </Disclosure><HelpPopover className="nd-install__help" label="安装说明">目标机器：{installHostName}。已有安装会先检测并跳过，不会重复改写配置。</HelpPopover></div></div>
     {state.status !== 'idle' ? <p className={cx(statusClass)} role={state.status === 'error' ? 'alert' : 'status'}>{state.message}</p> : null}
   </section>;
 }

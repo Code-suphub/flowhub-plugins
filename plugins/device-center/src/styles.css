@@ -64,7 +64,7 @@ html:root[data-theme=dark]{--fh-canvas:#151922;--fh-surface:#1d2330;--fh-surface
 .dc-keyboard-mode small span{margin-inline:4px}
 .dc-keyboard-mode>.dc-keyboard-help{grid-column:2;grid-row:1}
 .dc-keyboard-presets{grid-column:1/-1;margin-top:2px;border-top:1px solid var(--fh-border);padding-top:6px}
-.dc-keyboard-presets summary{font-weight:650;cursor:pointer}
+.dc-keyboard-presets summary{font-weight:650}
 .dc-keyboard-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:7px 0}
 .dc-keyboard-actions input{flex:1 1 110px;min-width:0}
 .dc-keyboard-presets ul{list-style:none;margin:6px 0 0;padding:0}
@@ -92,8 +92,7 @@ html:root[data-theme=dark]{--fh-canvas:#151922;--fh-surface:#1d2330;--fh-surface
 .dc-keyboard-guide dd{margin:0;text-align:right}
 .dc-keyboard-guide kbd{display:inline-block;padding:1px 5px;border-radius:4px;background:var(--fh-surface-soft);white-space:nowrap}
 .dc-battery-history{margin:12px 0;font-size:11px}
-.dc-battery-history>summary{cursor:pointer;padding:5px 0;font-weight:600}
-.dc-battery-history>summary:focus-visible{outline:2px solid var(--fh-accent);outline-offset:2px}
+.dc-battery-history>summary{padding:5px 0;font-weight:600}
 .dc-history-tools{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin:6px 0;color:var(--fh-muted)}
 .dc-history-select{width:88px}
 .dc-performance-history .fh-checkbox{min-height:24px;gap:5px;font-size:10px}

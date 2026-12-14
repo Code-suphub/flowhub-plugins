@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {InlineNotice,Button,HelpPopover,Input} from '@flowhub/plugin-common/react';
+import {Disclosure,InlineNotice,Button,HelpPopover,Input} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 
 type Mode='mac'|'windows';
@@ -80,8 +80,7 @@ export function KeyboardMode({api,id}:{api:Api;id:string}) {
   {known?<small><kbd>Fn + S</kbd> Mac <span aria-hidden="true">·</span> <kbd>Fn + A</kbd> Windows</small>:null}
   {reading.usbRelease?<small>USB 设备版本 <code>{reading.usbRelease}</code></small>:null}
   <div className="dc-keyboard-help"><HelpPopover label="键位模式说明">通过有线 USB 读取键盘当前的键位模式。键盘切换后，读数会在下一次采集时更新。</HelpPopover></div>
-  {reading.configurationSupported?<details className="dc-keyboard-presets" onToggle={event=>{if(event.currentTarget.open)loadPresets();}}>
-   <summary>有线配置与预设</summary>
+  {reading.configurationSupported?<Disclosure className="dc-keyboard-presets" label="有线配置与预设" onToggle={event=>{if(event.currentTarget.open)loadPresets();}}>
    <div className="dc-keyboard-actions" aria-label="切换键位">
     {(['mac','windows'] as const).map(mode=><Button key={mode} className="dc-button" disabled={!canConfigure||reading.mode===mode} onClick={()=>apply({mode})}>切换到 {modeLabels[mode]}</Button>)}
     <span>灯效 · {reading.lighting?lightLabels[reading.lighting]:'未识别'}</span>
@@ -100,9 +99,8 @@ export function KeyboardMode({api,id}:{api:Api;id:string}) {
     <Button className="dc-button" aria-label={'应用 '+preset.name} disabled={!canConfigure||Boolean(preset.lighting&&!reading.lighting)} onClick={()=>apply({name:preset.name})}>应用</Button>
     <Button variant="ghost" className="dc-button" aria-label={'删除 '+preset.name} disabled={busy} onClick={()=>remove(preset)}>删除</Button>
    </li>)}</ul>:null}
-  </details>:null}
-  <details className="dc-keyboard-presets">
-   <summary>诊断</summary>
+  </Disclosure>:null}
+  <Disclosure className="dc-keyboard-presets" label="诊断">
    <Button className="dc-button" disabled={api.preview||busy||reading.status!=='read'} onClick={()=>void run(async()=>setDiagnostic(await api.request<Diagnostics>('keyboard_diagnostics',{id})))}>读取 USB 诊断</Button>
    {diagnostic?<dl className="dc-keyboard-diagnostic">
     <dt>配置块</dt><dd>{diagnostic.configurationBytes} 字节</dd>
@@ -111,7 +109,7 @@ export function KeyboardMode({api,id}:{api:Api;id:string}) {
     <dt>电源原始值</dt><dd>{diagnostic.powerBytes?.join(' / ')??'读取失败'}</dd>
     <dt>配置指纹</dt><dd><code>{diagnostic.configurationDigest}</code></dd>
    </dl>:null}
-  </details>
+  </Disclosure>
   {error?<InlineNotice className="dc-keyboard-feedback dc-warning" tone="error">{error}</InlineNotice>:message?<p className="dc-keyboard-feedback" role="status">{message}</p>:null}
  </section>;
 }

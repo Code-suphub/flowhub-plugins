@@ -328,17 +328,10 @@ dialog.host-editor .host-editor__tab-trigger[aria-selected=true] {
 .host-editor__network { margin-top: 15px; padding-top: 10px; }
 .host-editor__network > summary {
   color: var(--fh-text);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
   gap: 7px;
   font-weight: 500;
-  list-style: none;
   min-height: 31px;
 }
-.host-editor__network summary::-webkit-details-marker { display: none; }
-.host-editor__network[open] summary svg { transform: rotate(90deg); }
-.host-editor__network summary span { margin-left: auto; font-size: 12px; color: var(--fh-muted); }
 .host-editor__network-body { display: grid; gap: 10px; margin-top: 8px; }
 .host-editor__network-body > button { justify-self: start; }
 .host-editor__hint, .host-editor__locked-note, .host-editor__section-head p, .host-editor__network-body > p {

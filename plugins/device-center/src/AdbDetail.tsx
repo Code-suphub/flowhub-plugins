@@ -6,18 +6,7 @@ import {AdbMirror} from './AdbMirror';
 import {AdbPerformance} from './AdbPerformance';
 import {BatteryHistoryContent} from './BatteryHistory';
 import {adbConnectionLabel, adbState, adbTransport, eventLabel, eventTime, time, type AdbConnection, type AdbInfo, type DeviceEvent} from './model';
-
-export function DeviceDetailDisclosure({
-  label, summary, children,
-}: {label: string; summary?: string; children: ReactNode}) {
-  return <details className="dc-phone-disclosure">
-    <summary>
-      <span>{label}</span>
-      {summary ? <small>{summary}</small> : null}
-    </summary>
-    <div className="dc-phone-disclosure-content">{children}</div>
-  </details>;
-}
+import {DeviceDetailDisclosure} from './DeviceDetailDisclosure';
 
 function Connection({connection, historical}: {connection: AdbConnection; historical: boolean}) {
   const tone = historical ? 'stale' : connection.state === 'device' ? 'connected' : 'disconnected';

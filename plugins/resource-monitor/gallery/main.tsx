@@ -5,6 +5,8 @@ import {Button, DetailList, EmptyState, FormSection, InlineNotice, DataTable, Di
 import {LayoutSample} from './LayoutSample';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
+import {RequestDetails} from '../src/RequestDetails';
+import {RequestError} from '../src/errors';
 import '../src/styles.css';
 import './styles.css';
 
@@ -57,6 +59,8 @@ function Gallery() {
   </main>;
 }
 
+const sampleError=new RequestError('模拟采样超时','refresh_summary','demo-001-sample-request','组件预览',Date.now()-1500,1500,'timeout');
+
 function FeedbackSample() {
   const [state,setState] = useState('error');
   const [layout,setLayout] = useState<'rows'|'columns'>('columns');
@@ -74,6 +78,7 @@ function FeedbackSample() {
             action={<Button size="xs" onClick={()=>setState('success')}>重新读取</Button>}>
             {state==='error'?'读取失败，以下为上次采集结果。':'数据已过期，建议重新读取。'}
           </InlineNotice>}
+        {state==='error'&&<RequestDetails error={sampleError}/>}
         <FormSection appearance="plain" legend="详情布局">
           <SegmentedControl label="详情布局" value={layout} onChange={setLayout}
             options={[{value:'columns',label:'分栏'},{value:'rows',label:'逐行'}] as const}/>

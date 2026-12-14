@@ -1,8 +1,8 @@
 import {useEffect,useState} from 'react';
-import {InlineNotice,Button,HelpPopover,Select} from '@flowhub/plugin-common/react';
+import {Disclosure,InlineNotice,Button,HelpPopover,Select} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {demoBatteryHistory,type BatteryReport} from './model';
-import {DeviceDetailDisclosure} from './AdbDetail';
+import {DeviceDetailDisclosure} from './DeviceDetailDisclosure';
 import {Icon} from './Icons';
 
 const options=[{value:'48',label:'48 小时'},{value:'168',label:'7 天'}];
@@ -90,8 +90,7 @@ export function BatteryHistoryContent({api,id,embedded=false}:{api:Api;id:string
 
 export function BatteryHistory({api,id}:{api:Api;id:string}){
  const [expanded,setExpanded]=useState(false);
- return <details className="dc-battery-history" onToggle={event=>setExpanded(event.currentTarget.open)}>
-  <summary>电量历史</summary>
+ return <Disclosure label="电量历史" className="dc-battery-history" onToggle={event=>setExpanded(event.currentTarget.open)}>
   {expanded?<BatteryHistoryContent api={api} id={id}/>:null}
- </details>;
+ </Disclosure>;
 }

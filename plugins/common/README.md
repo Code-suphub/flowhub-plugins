@@ -163,3 +163,16 @@ pnpm --filter @flowhub/plugin-common run test
 `WidgetPreviewCard` 提供卡片裁切、圆角与底色。插件指定尺寸，预览内容默认不可交互。需要折叠或定位表单的预览可显式传入 `interactive`，同时保持实际卡片的业务操作禁用。此容器不创建额外的弹窗或表单。
 
 宿主通过隔离帧传递玻璃开关和透明度，公共调色板为预览区和卡片提供材质，独立使用时回退为普通底色。资源监控的 `pnpm run gallery` 可在「组件设置」内切换材质，保留当前未保存的标题和排序。
+
+### 折叠区 Disclosure
+
+用在诊断、配置说明和历史记录等可独立开合的内容区。管理页可以使用 Ant Design Collapse 处理手风琴。此处保留原生 `details` / `summary`，以复用现有 `open`、`onToggle`、滚动定位与键盘行为，并让轻量桌面卡片继续独立打包。
+
+```tsx
+<Disclosure label="电量历史" hint="保留 7 天"
+  onToggle={event => setExpanded(event.currentTarget.open)}>
+  {expanded && <History />}
+</Disclosure>
+```
+
+默认收起，可传 `open` 指定初始展开。标题和提示放在同一行，长内容可以换行。请将按钮、链接和表单放在正文。展开状态由浏览器维护，默认保留正文节点，需要延迟加载时由调用方决定。资源监控预览的「表格与弹层 → 反馈与详情 → 失败」使用正式的排查信息组件，可用 Enter 和空格键开合。

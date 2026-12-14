@@ -57,6 +57,7 @@ export {
 export { Toolbar, type ToolbarDensity, type ToolbarProps } from "./Toolbar";
 export { cx, type ClassValue } from "./cx";
 export { DropdownMenu, type DropdownMenuProps, type DropdownMenuItem } from './DropdownMenu';
+export { Disclosure, type DisclosureProps } from "./Disclosure";
 export { DisclosureChevron } from './DisclosureChevron';
 export { HistoryChart, type HistoryChartPoint, type HistoryChartProps } from './HistoryChart';
 

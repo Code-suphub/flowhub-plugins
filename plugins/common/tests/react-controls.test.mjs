@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -519,4 +519,37 @@ test("WidgetPreviewCard defaults to inert and keeps the same node for preview co
   await render(h(WidgetPreviewCard,{interactive:true},"设置"));
   assert.equal(card,query(".fh-widget-preview-card"));
   assert.equal(card.hasAttribute("inert"),false);
+});
+
+test("Disclosure 保留原生开合、焦点与子表单，更新提示不会重置展开状态",async()=>{
+  const ref=createRef(), changes=[];
+  const view=hint=>h(Disclosure,{label:"诊断",hint,ref,onToggle:e=>changes.push(e.currentTarget.open)},
+    h("input",{defaultValue:"初始"}));
+  await render(view("等待"));
+  const summary=query("summary");
+  assert.equal(ref.current.open,false);
+  assert.equal(summary.firstElementChild.getAttribute("aria-hidden"),"true");
+  summary.focus();
+  await click(summary);
+  await act(()=>delay(5));
+  query("input").value="草稿";
+  await render(view("已读取"));
+  assert.equal(ref.current.open,true);
+  assert.equal(document.activeElement,summary);
+  assert.equal(query("summary small").textContent,"已读取");
+  await click(summary);
+  await act(()=>delay(5));
+  assert.deepEqual(changes,[true,false]);
+  assert.equal(query("input").value,"草稿");
+});
+
+test("嵌套 Disclosure 只切换自身，可指定初始展开并省略提示",async()=>{
+  await render(h(Disclosure,{label:"外层",open:true},h(Disclosure,{label:"内层"},"内容")));
+  const outer=query("details"),inner=query("details details");
+  assert.ok(outer.open && !inner.open);
+  assert.equal(query("summary small"),null);
+  await click(inner.querySelector("summary"));
+  assert.ok(inner.open && outer.open);
+  await click(outer.querySelector("summary"));
+  assert.ok(!outer.open && inner.open);
 });

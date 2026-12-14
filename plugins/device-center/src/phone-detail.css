@@ -57,8 +57,6 @@
 .dc-phone-connections > .dc-phone-disclosure { border-top: 0; }
 .dc-phone-disclosure { border-top: 1px solid var(--fh-border); }
 .dc-phone-disclosure > summary {
-  display: flex;
-  align-items: center;
   gap: 6px 9px;
   min-height: 39px;
   padding: 6px 1px;
@@ -66,25 +64,8 @@
   font-size: 12px;
   font-weight: 550;
   color: var(--fh-text);
-  cursor: pointer;
-  list-style: none;
 }
-.dc-phone-disclosure > summary::-webkit-details-marker { display: none; }
-.dc-phone-disclosure > summary::before {
-  content: "";
-  box-sizing: border-box;
-  width: 6px;
-  height: 6px;
-  flex: none;
-  margin: 0 3px 0 1px;
-  border-inline-end: 1.5px solid currentColor;
-  border-block-end: 1.5px solid currentColor;
-  transform: rotate(-45deg);
-}
-.dc-phone-disclosure[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
-.dc-phone-disclosure > summary:hover { color: var(--fh-accent); }
-.dc-phone-disclosure > summary:focus-visible { outline: 2px solid var(--fh-accent); outline-offset: -2px; }
-.dc-phone-disclosure > summary small { margin-inline-start: auto; color: var(--fh-muted); font-size: 11px; font-weight: 400; text-align: end; }
+.dc-phone-disclosure > summary small { font-size: 11px; }
 .dc-phone-disclosure-content { padding: 0 1px 9px; color: var(--fh-text); font-size: 12px; line-height: 1.55; }
 .dc-phone-disclosure-content > .dc-detail-note { margin: 7px 0 0; }
 

@@ -4,7 +4,7 @@ import { flag } from './metadata.cjs';
 import { usageLevel } from './level';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { IconButton, DialogShell, HistoryChart, InlineNotice, DetailLayout, SegmentedControl, StatusLabel, TrendToolbar } from '@flowhub/plugin-common/react';
+import { Disclosure, IconButton, DialogShell, HistoryChart, InlineNotice, DetailLayout, SegmentedControl, StatusLabel, TrendToolbar } from '@flowhub/plugin-common/react';
 import type { FlowHubWidgetApi, WidgetContext, WidgetDetail } from './types';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from '../monitoring/history-metrics';
 
@@ -198,10 +198,9 @@ function Detail({ context }: { context: WidgetContext }) {
           ? <time dateTime={success.toISOString()} title={success.toLocaleString()}>{shortTime.format(success)}</time>
           : '暂无记录'}</span>
       </div>
-      {separateAttempt && <details className="collection-details">
-        <summary>采集详情</summary>
+      {separateAttempt && <Disclosure className="collection-details" label="采集详情">
         <div>最近尝试 <time dateTime={separateAttempt.toISOString()}>{separateAttempt.toLocaleString()}</time></div>
-      </details>}
+      </Disclosure>}
       {collectionError && <InlineNotice tone="error" className="machine-error">{collectionError}</InlineNotice>}
       {error && <InlineNotice tone="error" className="machine-error">{error}</InlineNotice>}
       {removed && <InlineNotice tone="error" className="machine-error">目标已移除，请重新选择机器。</InlineNotice>}
