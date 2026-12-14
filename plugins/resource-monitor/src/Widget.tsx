@@ -4,11 +4,27 @@ import {Checkbox,Input} from '@flowhub/plugin-common/react';
 import {SummaryLayoutPicker} from './SystemSummary';
 import {cardLimitOptions,cardMetricFields,cardPreferences,cardRowLimit,cardSortOptions} from './card-preferences';
 import type {Api,Config,Context} from './types';
+import {Card} from './Card';
 
 // Keep existing consumers compatible; the card entry imports Card directly.
 export {Card} from './Card';
 
-export function Editor({api,context}:{api:Api;context:Context}) {
+export function CardEditor({api,context}:{api:Api;context:Context}){
+  const [draft,setDraft]=useState(context.config);
+  useEffect(()=>setDraft(context.config),[context.config]);
+  return <div className="monitor-editor">
+    <section className="monitor-editor-preview" aria-label="实时预览">
+      <span>实时预览</span>
+      <div className="monitor-preview-card" inert>
+        {(context.config||context.snapshot||context.preview!==undefined)&&<Card api={api} context={{...context,config:draft,canSaveConfig:false}}/>}
+      </div>
+      {context.overviewVisible&&(draft?.summaryLayout??'auto')==='auto'&&<small>整机指标已在本机概览中显示</small>}
+    </section>
+    <Editor api={api} context={context} onDraft={setDraft}/>
+  </div>;
+}
+
+export function Editor({api,context,onDraft}:{api:Api;context:Context;onDraft?:(config:Config)=>void}) {
   const [config,setConfig]=useState<Config>(context.config??{});const draft=useRef(config);draft.current=config;
   // Register the save callback before announcing ready in main.tsx.
   api.editor(()=>({
@@ -19,7 +35,12 @@ export function Editor({api,context}:{api:Api;context:Context}) {
     groupId:draft.current.groupId??'',
   }));
   useEffect(()=>{setConfig(context.config??{});},[context.config]);
-  const change=(patch:Partial<Config>)=>setConfig(old=>({...old,...patch}));
+  const change=(patch:Partial<Config>)=>{
+    const next={...draft.current,...patch};
+    draft.current=next;
+    setConfig(next);
+    onDraft?.(next);
+  };
   const preferences=cardPreferences(config);
   const rowLimit=cardRowLimit(config.limit);
   return <main className="editor grid gap-4 p-4">

@@ -79,7 +79,7 @@ const rowDrawerId='resource-row-detail';
 const settledPrivilege=(value:PrivilegedStatus,action:'enable'|'disable')=>!value.checking&&!value.stale&&!value.warning&&value.status===(action==='enable'?'enabled':'notRegistered');
 
 /** 资源排名与进程详情共用当前采样和操作确认状态。 */
-export function App({api,context}:{api:Api;context:Context}) {
+export function App({api,context,initialPanel}:{api:Api;context:Context;initialPanel?:'services'|'startup'|'finder'|'scripts'}) {
   const [data,setData]=useState<RankingSnapshot>();
   const dataRef=useRef<RankingSnapshot|undefined>(undefined);
   const [error,setError]=useState<DisplayError>('');const [notice,setNotice]=useState('');
@@ -141,13 +141,13 @@ export function App({api,context}:{api:Api;context:Context}) {
   }
   const [selectedInstance,setSelectedInstance]=useState<string>();
   const [checkedInstances,setCheckedInstances]=useState<string[]>([]);
-  const [scriptsOpen,setScriptsOpen]=useState(false);
+  const [scriptsOpen,setScriptsOpen]=useState(initialPanel==='scripts');
   const scriptEventId=typeof context.config?.scriptEventId==='string'?context.config.scriptEventId:undefined;
   const openedScriptEvent=useRef('');
   useEffect(()=>{if(context.config?.sourceView==='scripts'&&scriptEventId&&openedScriptEvent.current!==scriptEventId){openedScriptEvent.current=scriptEventId;setScriptsOpen(true);}},[scriptEventId,context.config?.sourceView]);
-  const [servicesScope,setServicesScope]=useState<{appPath?:string;ids?:string[];name?:string}>();const [servicesOpen,setServicesOpen]=useState(false);
-  const [startupScope,setStartupScope]=useState<string|string[]>();
-  const [finderScope,setFinderScope]=useState<{appPath?:string}>();
+  const [servicesScope,setServicesScope]=useState<{appPath?:string;ids?:string[];name?:string}>();const [servicesOpen,setServicesOpen]=useState(initialPanel==='services');
+  const [startupScope,setStartupScope]=useState<string|string[]|undefined>(initialPanel==='startup'?'all':undefined);
+  const [finderScope,setFinderScope]=useState<{appPath?:string}|undefined>(initialPanel==='finder'?{}:undefined);
   const background=useBackgroundServices(api,!!detailId||servicesOpen);
   const serviceFor=(process:Process)=>background.data?.services.find(service=>!process.exited&&!process.moved&&sameServiceProcess(service,process));
   function openServices(scope?:{appPath?:string;ids?:string[];name?:string}){setServicesScope(scope);setServicesOpen(true);}

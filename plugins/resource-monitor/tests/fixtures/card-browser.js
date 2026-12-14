@@ -219,7 +219,7 @@
         host.restartedGroup={...fixtureGroup,processes:[root,...fixtureProcesses.slice(1),...codexProcesses],
           instances:[{...fixtureGroup.instances[0],id:'instance-104',root},...fixtureGroup.instances.slice(1)]};
         host.quitInstances=['instance-104','instance-102'];
-        const payload={requested:true,reopened:true,results:[{pid:101,requested:true}],snapshot:{...result,groups:[host.restartedGroup,postgresGroup]}};
+        const payload={requested:true,reopened:true,restartTarget:root,results:[{pid:101,requested:true}],snapshot:{...result,groups:[host.restartedGroup,postgresGroup]}};
         event.source.postMessage({type:'flowhub:response',id:data.id,result:payload},'*');return;
       }
       const group=data.params?.groupId==='postgres'?postgresGroup:host.drawerGroup??host.restartedGroup??fixtureGroup;
@@ -235,6 +235,11 @@
     if(data.type!=='flowhub:widget-rpc')return;
     let result;
     if(data.params.action==='snapshot')result={...current,sorting,rows:includeSystem?[...current.rows,systemRow]:current.rows};
+    else if(data.params.method==='resource_history'){
+      const {groupId,recent}=data.params.params,to=Date.now(),hours=recent?2:historyHours;
+      result={groupId,hours,to,from:to-hours*3600000,intervalSeconds:60,truncated:false,error:null,
+        points:Array.from({length:120},(_,i)=>({at:to-(119-i)*60000,cpu:12+i%10,memoryUsed:13e9+i*1e6,swapUsed:2e9,diskUsed:300e9,diskAvailable:200e9}))};
+    }
     else if(data.params.method==='set_view_preferences'){changeView(data.params.params);result={sorting,includeSystem};}
     else if(data.params.action==='configureCard'){
       if(host.failSave){
@@ -543,12 +548,34 @@
     await wait(()=>editor.messages.some(message=>message.id==='before-init'),'save callback was not registered before ready');
     assert(!editor.messages.find(message=>message.id==='before-init').error,'early editor save failed');
     editor.send({type:'flowhub:widget-init',context:{preview:true,config:{title:'Saved title',summaryLayout:'compact',sort:'cpu',display:'top',limit:3,showFootprint:true,showRss:true,showAccounting:true,groupId:'app:5'},snapshot}});
-    await wait(()=>doc(editor).querySelector('input')?.value==='Saved title','editor context missing');
+    await wait(()=>doc(editor).querySelector('.editor input')?.value==='Saved title','editor context missing');
+    const previewTitle=()=>doc(editor).querySelector('.monitor-preview-card[inert] .widget-header strong')?.textContent;
+    await wait(()=>previewTitle()==='Saved title','editor preview did not mirror the draft');
     editor.send({type:'flowhub:widget-save',id:'configured'});
     await wait(()=>editor.messages.some(message=>message.id==='configured'),'configured editor save missing');
     const saved=editor.messages.find(message=>message.id==='configured').config;
     assert(saved.title==='Saved title'&&saved.summaryLayout==='compact'&&saved.sort==='cpu'&&saved.display==='top'&&saved.limit===3&&saved.showFootprint&&saved.showRss&&saved.showAccounting&&saved.groupId==='app:5','saved configuration changed');
     checks.push('editor early save registration and initialized configuration');
+    editor.send({type:'flowhub:widget-editor-change',change:{title:'New title'}});
+    await wait(()=>previewTitle()==='New title','editor preview did not mirror a title change');
+    editor.send({type:'flowhub:widget-init',context:{preview:true,overviewVisible:true,config:{title:'Paired',summaryLayout:'auto'},snapshot}});
+    await wait(()=>previewTitle()==='Paired'&&!doc(editor).querySelector('.widget-system-summary'),'paired overview should own automatic summary');
+    editor.send({type:'flowhub:widget-init',context:{preview:true,overviewVisible:true,config:{title:'Explicit',summaryLayout:'compact'},snapshot}});
+    await wait(()=>previewTitle()==='Explicit'&&doc(editor).querySelector('.widget-system-summary'),'explicit summary layout was lost');
+    editor.send({type:'flowhub:widget-editor-change',change:{reset:true}});
+    await wait(()=>!doc(editor).querySelector('.widget-system-summary'),'reset should restore automatic layout');
+    const trends=await frame('widget-detail.html',true);
+    await wait(()=>trends.messages.some(message=>message.type==='flowhub:widget-ready'),'history detail ready missing');
+    const selectHistory=groupId=>trends.send({type:'flowhub:widget-init',context:{config:{selection:{groupId}}}});
+    selectHistory('system:cpu');
+    await wait(()=>doc(trends).querySelectorAll('.studio-metrics button>svg path[fill=none]').length===4,'system metric sparklines missing');
+    const recent=trends.messages.filter(m=>m.params?.params?.recent===true);
+    assert(recent.length===2,'system strip must share two bounded history requests');
+    doc(trends).querySelector('[data-metric=disk]').click();
+    await wait(()=>trends.messages.some(m=>m.type==='flowhub:widget-navigate'&&m.selection?.groupId==='system:startup-disk'),'disk history navigation missing');
+    selectHistory('system:startup-disk');
+    await wait(()=>doc(trends).querySelector('[data-metric=disk][aria-pressed=true]')&&doc(trends).querySelector('.system-history-header')?.textContent.includes('启动盘'),'history window did not follow selection');
+    checks.push('paired overview, live editor, reset, metric sparklines and in-place history navigation');
 
     const main=await frame('index.html');
     await wait(()=>doc(main).querySelector('.ant-table-row'),'management preview failed');
@@ -837,7 +864,11 @@
       const toggle=trendToggle();
       assert(toolbar.contains(toggle)&&!summaryTools.contains(toggle)&&actions.lastElementChild===toggle
         &&toggle.textContent==='收起趋势图'&&toggle.getAttribute('aria-controls')===trendRegion().id,'expanded trend toggle has wrong owner or state');
-      assertToolbarRow(toolbar,[actions.firstElementChild,actions.querySelector('[aria-label="资源历史保留时间"]'),actions.querySelector('.info-popover-trigger'),toggle],`history actions at ${viewport}`);
+      const retentionButton=actions.querySelector('.system-history-retention[aria-haspopup=dialog]');
+      const range=actions.firstElementChild;
+      assertToolbarRow(toolbar,[retentionButton,actions.querySelector('.info-popover-trigger'),toggle],`history actions at ${viewport}`);
+      const rangeBox=range.getBoundingClientRect(),retentionBox=retentionButton.getBoundingClientRect();
+      assert(rangeBox.width>0&&(rangeBox.right<=retentionBox.left+1||rangeBox.bottom<=retentionBox.top+1),'time range overlaps retention');
       assert(Math.abs(toggle.getBoundingClientRect().right-toolbar.getBoundingClientRect().right)<1,`history toggle is not right-aligned at ${viewport}`);
       const tabItems=[...segments.querySelectorAll('[role=tab]')];
       assertToolbarRow(segments,tabItems,`history segments at ${viewport}`);
@@ -856,7 +887,7 @@
       await wait(()=>summaryTools.contains(trendToggle())&&doc(main).activeElement===trendToggle(),'focus did not follow collapsed toggle');
       assert(trendToggle().textContent==='展开趋势图'&&trendToggle().getAttribute('aria-expanded')==='false'
         &&trendToggle().getAttribute('aria-controls')===trendRegion().id&&trendRegion().hidden&&trendPreference()==='true','collapsed trend state was not persisted');
-      assertToolbarRow(summaryTools,[summaryTools.firstElementChild,summaryTools.querySelector('.info-popover-trigger'),trendToggle()],`summary at ${viewport}`);
+      assertToolbarRow(summaryTools,[summaryTools.querySelector('.info-popover-trigger'),trendToggle()],`summary at ${viewport}`);
       assert(Math.abs(trendToggle().getBoundingClientRect().right-summaryTools.getBoundingClientRect().right)<1,`expand button is not right-aligned at ${viewport}`);
       trendToggle().click();
       await wait(()=>toolbar.contains(trendToggle())&&doc(main).activeElement===trendToggle(),'focus did not follow expanded toggle');
@@ -874,9 +905,7 @@
       assert(Math.abs(centerY(closeRect)-centerY(iconRect))<1&&Math.abs(closeRect.left+closeRect.width/2-(iconRect.left+iconRect.width/2))<1,'close icon is not centered');
       if(width===1400){
         assert([...header.querySelectorAll('button')].every(button=>Math.abs(centerY(closeRect)-centerY(button.getBoundingClientRect()))<1),'desktop header actions do not share a centerline');
-        const stop=header.querySelector('.detail-stop');
-        const previous=stop.previousElementSibling;
-        assert(stop.offsetLeft-previous.offsetLeft-previous.offsetWidth>=12,'destructive action is too close to the preceding action');
+        assert(!header.querySelector('.detail-stop')&&header.querySelector('.detail-more[aria-haspopup=menu]'),'destructive action should be isolated in the application menu');
       }
       const table=activeTableBody();
       assert(body.querySelector('.detail-list-table .ant-table-header thead')&&table?.querySelector('tbody .ant-table-row'),'instance table lost its fixed headers or rows');
@@ -1018,9 +1047,13 @@
     await wait(()=>!instanceServiceDrawer(),'instance background-service drawer did not close');
     checks.push('instance drawer switches rows, updates from scheduled samples, fits 600/380, preserves full source details and navigates to instance-scoped processes');
     checks.push('stable detail tabs; process sorting and lock; fixed table header and filter');
-    const retention=()=>history().querySelector('[aria-label="资源历史保留时间"]');
-    retention().click();await wait(()=>history().querySelector('[role=option]'),'retention options missing');
-    [...history().querySelectorAll('[role=option]')].find(option=>option.textContent==='7 天').click();
+    const retention=()=>history().querySelector('.system-history-retention[aria-haspopup=dialog]');
+    const week=()=>doc(main).querySelector('.ant-modal input[type=radio][value="168"]');
+    retention().click();await wait(week,'retention options missing');
+    week().click();
+    const applyRetention=()=>week().closest('.ant-modal').querySelector('.ant-btn-primary');
+    await wait(()=>!applyRetention().disabled,'retention save disabled');
+    applyRetention().click();
     await wait(()=>retention().textContent.includes('7 天'),'retention save was not reflected');
     assert(main.messages.some(m=>m.method==='resource_history_settings'&&m.params.hours===168),'retention did not use persistent API');
     checks.push('history retention save');
@@ -1034,8 +1067,16 @@
     assert(rowDrawerAction('结束实例').disabled&&rowDrawerAction('结束实例').title===rootReason,'protected drawer action lost its disabled reason');
     escape(rowDrawerClose());
     await afterRowDrawerClose(instanceName(103));
-    assert([...doc(main).querySelectorAll('.detail-modal button')].some(button=>button.textContent==='后台服务 (1)'),'matched application service shortcut missing');
-    const allStop=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='终止全部');
+    const moreActions=()=>managementModal()?.querySelector('.detail-more');
+    const detailAction=label=>[...(doc(main).getElementById(moreActions()?.getAttribute('aria-controls'))?.querySelectorAll('[role=menuitem]')??[])].find(item=>item.textContent===label);
+    async function openActions(){
+      await wait(()=>!detailDismissed()&&moreActions()&&!moreActions().disabled,'application actions not ready');
+      moreActions().click();
+      await wait(()=>moreActions()?.getAttribute('aria-expanded')==='true','application menu did not open');
+    }
+    await openActions();
+    assert(detailAction('后台服务 (1)'),'matched application service shortcut missing');
+    const allStop=()=>detailAction('终止全部');
     assert(allStop(),'initial bulk label missing');
     const frameWidth=main.element.style.width,frameHeight=main.element.style.height;
     const review=()=>doc(main).querySelector('.terminate-review .ant-modal-container');
@@ -1064,7 +1105,9 @@
       }),'confirmation buttons were clipped at '+width+'×'+height);
     }
     cancelReviewButton().click();
+    await openActions();
     await wait(()=>allStop()&&!allStop().disabled,'cancel did not release the bulk action');
+    moreActions().click();
     delete main.bulkTargetCount;
     main.element.style.width=frameWidth;
     main.element.style.height=frameHeight;
@@ -1228,18 +1271,19 @@
     startupDrawer().querySelector('.ant-drawer-close').click();await wait(()=>!startupDrawer(),'startup drawer did not close');
     checks.push('MySQL startup status and separate confirmed stop; individual vivo root service; OneDrive settings navigation; verified user LaunchAgent startup and exact policy changes');
     doc(main).querySelector('button[aria-label="查看 PostgreSQL 14 进程"]').click();
-    const postgresShortcut=()=>[...doc(main).querySelectorAll('.detail-modal button')].find(button=>button.textContent==='自启动 / 后台服务');
-    await wait(postgresShortcut,'PostgreSQL service shortcut missing without privileged match');
-    await wait(()=>history()?.dataset.historyGroup==='postgres'&&retention()?.textContent.includes('7 天'),'reopened detail lost saved global retention');
+    const postgresShortcut=()=>detailAction('自启动 / 后台服务');
+    await wait(()=>history()?.dataset.historyGroup==='postgres'&&retention()?.textContent.includes('7 天')&&historyTab('CPU'),'reopened detail lost saved global retention');
     historyTab('CPU').click();await wait(()=>historySvg()?.getAttribute('aria-label')==='CPU历史曲线','second application chart missing');
     historySvg().dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}));
     await wait(()=>history().querySelector('output')?.textContent.includes('85.0%'),'application history was reused from the previous selection');
     const pollHistory=()=>{const probe=main.element.contentWindow.__probe,entry=[...probe.timeouts].find(([,timer])=>timer.delay===15000);assert(entry,'history timer missing');main.element.contentWindow.clearTimeout(entry[0]);entry[1].fn();};
-    main.emptyHistory=true;pollHistory();await wait(()=>history().textContent.includes('暂无此应用的历史记录'),'empty history displayed a fake chart');
+    main.emptyHistory=true;pollHistory();await wait(()=>history().textContent.includes('所选范围暂无历史读数')&&!historySvg(),'empty history displayed a fake chart');
     main.emptyHistory=false;main.wrongHistory=true;pollHistory();await wait(()=>history().querySelector('[role=alert]')?.textContent.includes('历史记录与当前选择不匹配'),'mismatched application identity was accepted');
     assert(!historySvg(),'mismatched history retained the previous plot');
     main.wrongHistory=false;pollHistory();await wait(()=>historySvg(),'history did not recover after identity mismatch');
     checks.push('reopen retains global retention; separate application histories; genuine empty state; reject mismatched response; recover');
+    await openActions();
+    await wait(postgresShortcut,'PostgreSQL service shortcut missing without privileged match');
     postgresShortcut().click();
     await wait(()=>startupRow(postgresStartup.name),'scoped PostgreSQL startup row missing');
     assert(startupDrawer().querySelectorAll('article').length===1,'PostgreSQL shortcut exposed an unrelated service');
@@ -1301,7 +1345,9 @@
     checks.push('Finder extension list and runtime state; cancel, disable and enable exact confirmed registration');
     finderExtension.state='disabled';
     doc(main).querySelector('button[aria-label="查看 Codex 进程"]').click();
-    const finderDetailAction=()=>[...doc(main).querySelectorAll('.detail-modal button')].find(button=>button.textContent==='访达扩展');
+    await wait(()=>managementModal()?.querySelector('.detail-title-name')?.textContent==='Codex','Codex detail not ready for Finder actions');
+    const finderDetailAction=()=>detailAction('访达扩展');
+    await openActions();
     await wait(finderDetailAction,'Finder shortcut missing when the registered extension process is absent');
     finderDetailAction().click();
     await wait(()=>finderAction('启用'),'disabled extension missing in scoped drawer');
@@ -1319,7 +1365,7 @@
     finderDrawer().querySelector('.ant-drawer-close').click();
     await wait(()=>!finderDrawer(),'scoped Finder drawer did not close');
     const detailCounts=()=>doc(main).querySelector('.detail-title').textContent;
-    const openAppButton=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='打开');
+    const openAppButton=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='打开应用');
     main.appExited=true;
     const exitStart=main.messages.length;
     doc(main).dispatchEvent(new main.element.contentWindow.Event('visibilitychange'));
@@ -1355,6 +1401,8 @@
       doc(main).documentElement.dataset.theme=theme;
       mainWindow.dispatchEvent(new Event('flowhub-theme-change'));
       await wait(()=>doc(main).defaultView.innerWidth===width,'instance action viewport did not resize');
+      // Wait for the responsive table to lay out its action column before focusing it.
+      await new Promise(resolve=>mainWindow.requestAnimationFrame(()=>mainWindow.requestAnimationFrame(resolve)));
       const table=activeTableBody();
       table.scrollLeft=table.scrollWidth;
       const actions=instanceRow(101).querySelector('.instance-row-actions');
@@ -1381,7 +1429,8 @@
       trigger.scrollIntoView({block:'nearest',inline:'nearest'});
       trigger.focus({preventScroll:true});
       menuKey('ArrowDown');
-      await wait(()=>instanceMenu(101)?.contains(doc(main).activeElement),'instance menu did not take keyboard focus');
+      await wait(()=>instanceMenu(101)?.contains(doc(main).activeElement),
+        `instance menu did not take keyboard focus at ${width}×${mainWindow.innerHeight} ${theme}, trigger y=${trigger.getBoundingClientRect().top}`);
       const items=[...instanceMenu(101).querySelectorAll('[role=menuitem]')];
       assert(items.map(item=>item.textContent).join('|')==='退出|重启|结束实例'&&doc(main).activeElement===items[0],'instance menu labels or first focus changed');
       const popup=instanceMenu(101).getBoundingClientRect();
@@ -1434,7 +1483,10 @@
     assert(stopRequest?.params.instanceId==='instance-102'&&!stopRequest.params.instanceIds,'single-instance termination scope is incorrect');
     cancelReviewButton().click();
     const terminationModal=()=>doc(main).querySelector('.terminate-review');
-    await wait(()=>modalClosed(terminationModal())&&allStop()&&!allStop().disabled&&!detailDismissed(),'cancel did not release the instance actions');
+    await wait(()=>modalClosed(terminationModal())&&!detailDismissed(),'cancel dismissed the detail');
+    await openActions();
+    await wait(()=>allStop()&&!allStop().disabled,'cancel did not release the instance actions');
+    moreActions().click();
     assert(!main.messages.slice(stopStart).some(message=>message.method==='terminate_confirm'),'cancelled termination still executed');
     instanceName(102).click();
     await wait(()=>rowDrawerAction('结束实例')&&!rowDrawerAction('结束实例').disabled,'drawer termination action did not recover');
@@ -1456,7 +1508,12 @@
     confirmationButton('确认退出此实例').click();
     await wait(()=>managementModal().textContent.includes('已发送正常退出请求'),'quit request was not reflected in the detail');
     assert(main.messages.slice(quitStart).filter(message=>message.method==='quit_confirm').length===1,'quit was submitted more than once');
-    checks.push('single-instance termination review and cancellation; selected-instance quit confirmation');
+    // This fixture leaves the app running, as when a user cancels a save prompt.
+    const quitTimeout=[...main.element.contentWindow.__probe.timeouts].find(([,timer])=>timer.delay===90000);
+    assert(quitTimeout,'quit must wait for the sampled process to disappear');
+    main.element.contentWindow.clearTimeout(quitTimeout[0]);quitTimeout[1].fn();
+    await wait(()=>managementModal().textContent.includes('暂未确认退出')&&!restartTrigger()?.disabled,'unconfirmed quit did not release the instance actions');
+    checks.push('single-instance termination review and cancellation; selected-instance quit confirmation and timeout');
 
     await chooseInstanceAction(101,'重启');
     await wait(()=>confirmationButton('确认重启此实例'),'restart confirmation did not open');
@@ -1472,6 +1529,8 @@
     const confirmRestart=confirmationButton('确认重启此实例');
     const restartModal=confirmRestart.closest('.ant-modal'),restartWrap=confirmRestart.closest('.ant-modal-wrap');
     confirmRestart.click();
+    await wait(()=>detailTab('processes')?.getAttribute('aria-selected')==='true'&&managementModal().textContent.includes('已打开新实例详情 · PID 104'),'restart did not follow the new process');
+    detailTab('instances').click();
     await wait(()=>instanceRow(104)&&!instanceRow(101),'the new process did not replace the selected running instance in the detail');
     assert(instanceRow(102)&&instanceRow(103),'restart affected other instances');
     assert(main.messages.slice(restartStart).filter(message=>message.method==='restart_confirm').length===1,'restart was submitted more than once');
@@ -1765,6 +1824,6 @@
     for(const element of frames)assert(element.contentWindow.__probe.errors.length===0,element.contentWindow.__probe.errors.join('; '));
     assert(errors.length===0,errors.join('; '));
     document.querySelector('#result').textContent=JSON.stringify({ok:true,checks});
-  } catch(error) {document.querySelector('#result').textContent=JSON.stringify({ok:false,error:String(error),checks,frames:frames.map(element=>({url:element.src,body:element.contentDocument?.body.innerHTML.slice(0,1500),errors:element.contentWindow.__probe?.errors,messages:hosts.get(element.contentWindow)?.messages.slice(-5)}))});}
+  } catch(error) {document.querySelector('#result').textContent=JSON.stringify({ok:false,error:String(error),stack:error.stack,checks,frames:frames.map(element=>({url:element.src,body:element.contentDocument?.body.innerHTML.slice(0,1500),errors:element.contentWindow.__probe?.errors,messages:hosts.get(element.contentWindow)?.messages.slice(-5)}))});}
   finally {for(const element of frames)element.remove();}
 })();

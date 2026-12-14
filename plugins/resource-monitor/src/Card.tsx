@@ -76,7 +76,7 @@ export function Card({api,context}:{api:Api;context:Context}) {
 
   return <main className="widget widget--card p-3" style={style}>
     <div className="widget-header flex items-center justify-between gap-2 mb-2">
-      <strong className="min-w-0 truncate">{config.title||context.title||'应用资源'}</strong>
+      <strong className="min-w-0 truncate">{config.title||context.title||'资源监控'}</strong>
       <Button size="sm" className="compact-button widget-settings-trigger" aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={event=>{
         // WebKit does not focus buttons on pointer click. Give the dialog the same opener as keyboard input.
         event.currentTarget.focus({preventScroll:true});
@@ -89,8 +89,8 @@ export function Card({api,context}:{api:Api;context:Context}) {
     {saveState==='failed'?<div className="flex items-center gap-2 text-xs warning" role="alert">卡片设置未保存<Button size="sm" disabled={!canSave} onClick={()=>change(pending.current)}>重试</Button></div>:null}
     {sortingError?<div className="warning text-xs"><p role="alert">{errorText(sortingError)}</p><RequestDetails error={sortingError}/></div>:null}
     {error||snapshot?.error||stale?<div className="warning text-xs"><p role="alert">{errorText(error||snapshot?.error||'数据已过期')}</p><RequestDetails error={error}/></div>:null}
-    <SystemSummary system={snapshot?.system} layout={preferences.summaryLayout}
-      onOpenHistory={api.preview?undefined:view=>api.navigate(systemHistoryViews[view].id)}/>
+    {!(context.overviewVisible&&preferences.summaryLayout==='auto')&&<SystemSummary system={snapshot?.system} layout={preferences.summaryLayout}
+      onOpenHistory={api.preview?undefined:view=>api.navigate(systemHistoryViews[view].id)}/>}
     <div className="widget-list" role="region" aria-label="应用资源列表，可滚动查看" tabIndex={0}>
       <div className="widget-grid widget-columns muted text-xs">
         <span className="widget-identity">应用</span>

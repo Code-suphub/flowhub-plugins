@@ -234,7 +234,11 @@ fn host_metrics_are_recorded_with_independent_missing_readings() {
         {"at":minute+INTERVAL,"cpu":null,"memoryUsed":null,"swapUsed":200,"run":0,"segment":0}
     ]);
     for id in SYSTEM_METRICS {
+        let recent = history.report(&json!({"groupId":id,"recent":true}), minute + 2 * 3_600_000 + 1).unwrap();
+        assert_eq!(recent["points"], json!([points[1]]));
+        assert_eq!(recent["hours"], 2);
         let report = history.report(&json!({"groupId":id}), minute + INTERVAL).unwrap();
+        assert_ne!(report["hours"], 2);
         assert_eq!(report["groupId"], id);
         assert_eq!(report["points"], points);
     }

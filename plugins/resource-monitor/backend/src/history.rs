@@ -388,11 +388,13 @@ impl History {
         let Some(path) = &self.path else {
             return Err(state.error.unwrap_or("资源历史不可用".into()));
         };
+        // Overview charts only need the past two hours. Never change retention.
+        let hours = if params["recent"] == true { 2 } else { state.hours };
         if id == STARTUP_DISK {
-            return read_startup_disk(path, state.hours, at, state.error);
+            return read_startup_disk(path, hours, at, state.error);
         }
         if SYSTEM_METRICS.contains(&id) {
-            return read_system_metrics(path, id, state.hours, at, state.error);
+            return read_system_metrics(path, id, hours, at, state.error);
         }
         read_report(path, &key(id), id, state.hours, at, state.error)
     }

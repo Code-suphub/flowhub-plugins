@@ -169,7 +169,7 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
      fixedRange={selectedHours!==0} max={model.max} axis={model.axis} unit={model.unit} gapMs={95_000} label={label+'历史曲线'}
      formatValue={point=>key==='cpu'?point.value!.toFixed(1)+'%':bytes(point.value!*model.factor)}/>:<EmptyState size="compact" title="所选范围暂无历史读数" description="后台会继续采样，可切换查看范围。"/>}</div>
    </TabsPanel>):!error?<p role="status" className="muted text-xs py-3">正在读取历史…</p>:null}
-  {model?.axis?<p className="resource-history-axis muted text-xs">纵轴按区间缩放</p>:null}
+  {model?<p className="resource-history-axis muted text-xs">{model.axis?'纵轴按区间缩放':metric==='cpu'?'纵轴从 0% 开始':'纵轴从 0 开始'}</p>:null}
   {report?.truncated?<p className="muted text-xs">仅显示最近 12000 次采样</p>:null}
   </Tabs>
  </section>;

@@ -36,6 +36,17 @@ export function createApi(host:Window):Api {
     const d=event.data;
     if(!d||typeof d!=='object'||(widget&&(!token||d.token!==token)))return;
     if(widget&&d.type==='flowhub:widget-init') {context=d.context;listeners.forEach(fn=>fn(context??{}));}
+    if(surface==='editor'&&context&&editor&&d.type==='flowhub:widget-editor-change'){
+      const current=editor();
+      if(d.change?.reset===true){
+        context={...context,config:{title:context.title||'',display:'all',showFootprint:true,showRss:false,summaryLayout:'auto'}};
+      }else if(typeof d.change?.title==='string'){
+        const title=d.change.title.trim().slice(0,40);
+        if((context.title??'')===title)return;
+        context={...context,title,config:{...current,title}};
+      }else return;
+      listeners.forEach(fn=>fn(context??{}));
+    }
     if(d.type===(widget?'flowhub:widget-result':'flowhub:response')) {
       const item=pending.get(d.id);
       if(!item){const late=expired.get(d.id);if(late){expired.delete(d.id);diagnose('late_response',late);}return;}
