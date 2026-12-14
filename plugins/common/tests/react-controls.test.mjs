@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -115,6 +115,70 @@ test("SearchInput 支持非受控输入、清空和表单重置", async () => {
   assert(!clearButton());
 });
 
+test("RefreshButton 阻止重入，失败允许重试，外部读取期间保持禁用", async () => {
+  const ref = createRef();
+  let calls = 0, reject;
+  const onRefresh = () => ++calls === 1 ? new Promise((_, fail) => { reject = fail; }) : Promise.resolve();
+  await render(h(RefreshButton, { ref, onRefresh }));
+  const button = ref.current;
+  await act(async () => { button.click(); button.click(); });
+  assert.equal(calls, 1);
+  assert(button.disabled);
+  assert.equal(button.getAttribute("aria-busy"), "true");
+  await act(async () => reject(new Error("test")));
+  assert.match(query('[role="alert"]').textContent, /刷新失败/);
+  await click(button);
+  assert.equal(calls, 2);
+  assert(!query('[role="alert"]'));
+  assert(!button.disabled);
+  await render(h(RefreshButton, { ref, onRefresh, loading: true, iconOnly: true, icon: "↻" }));
+  assert(ref.current.disabled);
+  assert.equal(ref.current.getAttribute("aria-label"), "刷新");
+  await click(ref.current);
+  assert.equal(calls, 2);
+});
+
+test("FilterBar 清空搜索保留状态筛选，输入框和刷新按钮可分别回焦", async () => {
+  const input = createRef(), refresh = createRef();
+  let result;
+  function Sample() {
+    const [query, setQuery] = useState("Mac");
+    const [scope, setScope] = useState("on");
+    return h(FilterBar, {
+      label: "机器筛选", ref: input, query, onQueryChange: setQuery, search: { label: "搜索" },
+      filter: { options: [{ value: "on", label: "在线" }], value: scope, onChange: setScope, "aria-label": "状态" },
+      refresh: { ref: refresh, onRefresh: () => { result = [query, scope]; } },
+    });
+  }
+  await render(h(Sample));
+  await click(clearButton());
+  assert(input.current && document.activeElement === input.current);
+  assert.match(query(".fh-filter-select").textContent, /在线/);
+  await click(refresh.current);
+  assert.deepEqual(result, ["", "on"]);
+});
+
+test("useCopyAction 复制中防重入，取消时无成功提示，拒绝时可提供手动选择", async () => {
+  let finish, calls = 0, failures = 0;
+  function Sample() {
+    const { buttonRef, state, run } = useCopyAction(async () => {
+      if (++calls === 1) return new Promise(resolve => { finish = resolve; });
+      throw new Error("拒绝");
+    }, { keepFailure: true, onFailure: () => { failures++; } });
+    return h("button", { ref: buttonRef, onClick: event => void run(event.currentTarget) }, state.status);
+  }
+  await render(h(Sample));
+  const button = query("button");
+  await act(async () => { button.click(); button.click(); });
+  assert.equal(calls, 1);
+  assert.equal(button.textContent, "pending");
+  await act(async () => finish(false));
+  assert.equal(button.textContent, "idle");
+  await click(button);
+  assert.equal(button.textContent, "failed");
+  assert.equal(failures, 1);
+});
+
 test("CopyButton 优先使用 Clipboard API，反馈 1.5 秒后复位", async () => {
   const copied = [];
   Object.defineProperty(window.navigator, "clipboard", {
@@ -135,6 +199,18 @@ test("CopyButton 优先使用 Clipboard API，反馈 1.5 秒后复位", async ()
   await act(() => delay(1510));
   assert.equal(button.textContent, "复制路径");
   assert.equal(status.textContent, "");
+});
+
+test("CopyButton 提供手动复制时直接选中原文，不再调用临时复制命令", async () => {
+  const field = createRef();
+  let commands = 0;
+  document.execCommand = () => { commands++; return true; };
+  await render(h("div", null, h("textarea", { ref: field, defaultValue: "report" }),
+    h(CopyButton, { text: "report", onManualCopy: () => { field.current.focus(); field.current.select(); } })));
+  await click(query("button"));
+  assert.equal(commands, 0);
+  assert(document.activeElement === field.current);
+  assert.equal(field.current.selectionEnd, 6);
 });
 
 test("CopyButton 在原生弹窗内降级复制，清理临时文本框并还原焦点", async () => {

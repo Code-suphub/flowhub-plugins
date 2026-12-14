@@ -14,10 +14,12 @@ const bundle=await build({
         export const useRef=(value)=>hooks().useRef(value);
         export const useEffect=(fn)=>hooks().useEffect(fn);`,
       'react/jsx-runtime':`export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment='Fragment';`,
-      '@flowhub/plugin-common/react':`export const SearchInput='SharedSearchInput',Button='Button';`,
+      '@flowhub/plugin-common/react':`export const SearchInput='SharedSearchInput';export {CopyButton} from '../common/src/react/CopyButton';`,
     };
+    build.onResolve({filter:/^\.\/Button$/},()=>({path:'button',namespace:'ui-controls'}));
+    mocks.button="export const Button='Button';";
     build.onResolve({filter:/^react(?:\/jsx-runtime)?$|^@flowhub\/plugin-common\/react$/},args=>({path:args.path,namespace:'ui-controls'}));
-    build.onLoad({filter:/.*/,namespace:'ui-controls'},({path})=>({contents:mocks[path]}));
+    build.onLoad({filter:/.*/,namespace:'ui-controls'},({path})=>({contents:mocks[path],resolveDir:fileURLToPath(new URL('..',import.meta.url))}));
   }}],
 });
 const {SearchInput,CopyAction,PathValue}=await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
@@ -48,7 +50,8 @@ test('search delegates input and clear handling to the shared control, keeping l
 
 function copyFixture(t,{clipboard,execCommand=()=>true}={}){
   t.mock.timers.enable({apis:['setTimeout']});
-  const render=mount(t,CopyAction,{text:'  /示例项目/worker\n402  '});
+  const action=CopyAction({text:'  /示例项目/worker\n402  '});
+  const render=mount(t,action.type,action.props);
   class Element {focus(){doc.activeElement=this;}}
   const active=new Element();
   const textarea=new Element();
@@ -59,7 +62,7 @@ function copyFixture(t,{clipboard,execCommand=()=>true}={}){
   const doc={activeElement:active,defaultView:{HTMLElement:Element,navigator:{clipboard}},
     execCommand:t.mock.fn(execCommand),createElement:t.mock.fn(()=>textarea)};
   const [button]=render().props.children;
-  const trigger={ownerDocument:doc,parentElement:container,isConnected:true};
+  const trigger={closest:()=>null,ownerDocument:doc,parentElement:container,isConnected:true};
   button.props.ref.current=trigger;
   function click(){button.props.onClick({currentTarget:trigger});}
   async function settle(){for(let i=0;i<4;i++)await Promise.resolve();}

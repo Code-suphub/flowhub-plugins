@@ -4,7 +4,7 @@ import {AuthorizationRecords,useScriptObserver} from './ScriptObservation';
 import {RequestDetails} from './RequestDetails';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
-import {Toolbar,Button} from '@flowhub/plugin-common/react';
+import {Toolbar,Button,RefreshButton} from '@flowhub/plugin-common/react';
 import {AppMark,applicationIdentity,useApplications} from './applications';
 import type {Api,ScriptActivity,ScriptNode} from './types';
 
@@ -25,7 +25,7 @@ export function ScriptDrawer({api,onClose,selectedEventId}:{api:Api;onClose:()=>
   const data=observer?{at:observer.at,records:observer.records,error:observer.error,stale:!observer.at||Date.now()-observer.at>20000}:legacyData;
   const error=native.error||legacyError,loading=native.loading||legacyLoading;
   const [expanded,setExpanded]=useState<string>();
-  const refresh=useRef<()=>void>(()=>{});
+  const refresh=useRef<()=>void|Promise<void>>(()=>{});
   const records=data?.records??[];
   const applications=useApplications(api,records.flatMap(record=>[record.source,...record.chain,...(record.responsible?[record.responsible]:[])].filter((item):item is NonNullable<typeof item>=>!!item)));
   const nodeName=(node:ScriptNode)=>node.appPath?applicationIdentity(node,applications).name:node.name;
@@ -42,7 +42,7 @@ export function ScriptDrawer({api,onClose,selectedEventId}:{api:Api;onClose:()=>
       } catch(reason){if(alive)setError(displayError(reason));}
       finally{running=false;if(alive){setLoading(false);timer=setTimeout(read,5000);}}
     }
-    refresh.current=()=>void read();
+    refresh.current=read;
     const visible=()=>{if(!document.hidden)void read();};
     void read();document.addEventListener('visibilitychange',visible);
     return()=>{alive=false;clearTimeout(timer);document.removeEventListener('visibilitychange',visible);};
@@ -78,7 +78,8 @@ export function ScriptDrawer({api,onClose,selectedEventId}:{api:Api;onClose:()=>
     <Toolbar appearance="plain" label="脚本筛选" className="resource-drawer-toolbar">
       <span className="muted text-xs">{data?.at?`${date(data.at)} 采样${stale?' · 数据可能已过期':''}`:'正在读取脚本活动…'}</span>
       <div className="flex items-center gap-1.5 ml-auto">
-        <Button size="sm" className="compact-button" disabled={loading} onClick={()=>native.legacy?refresh.current():void native.refresh()}>{loading?'读取中…':'刷新记录'}</Button>
+        <RefreshButton className="compact-button" label="刷新记录" loading={loading}
+          onRefresh={()=>native.legacy?refresh.current():native.refresh()}/>
         <InfoPopover label="观察范围与隐私说明" zIndex={1500}>
           <span className="resource-help-list">
             <span><strong>范围</strong>{api.preview?'只读预览 · 模拟记录。':''}同时展示认证窗口与脚本来源线索；脚本运行不代表请求了授权，也不能证明它是弹窗发起方。</span>

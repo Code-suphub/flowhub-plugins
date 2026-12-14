@@ -102,6 +102,11 @@ pnpm --filter @flowhub/plugin-common run test
 
 - `IconButton` 必填 `label`，同时提供无障碍名称和默认悬停提示。图标应标记为装饰元素。
 - `SearchToolbar` 的 ref 指向输入框，清空只更新 query。筛选和操作通过 children 传入，固定范围可传 `search={null}`。
+- `FilterBar` 在 SearchToolbar 上组合 `filter`（Select）、`refresh`（RefreshButton）和 `actions`。分类按钮可放在 children。窄窗按容器宽度换行，搜索与刷新分别用 ref 和 refresh.ref。
+- `RefreshButton` 的 onRefresh 返回实际请求的 Promise，等待期间禁用重复点击。自动读取通过 loading 传入。未捕获的失败会在按钮旁提示，已有业务错误面板时由调用方处理失败。仅图标模式传 iconOnly、icon 和 label。
+- `CopyButton` 默认尝试 Clipboard API 和弹窗内临时文本框。已有可选文本时用 onManualCopy 在 API 不可用时直接选中原文。自定义按钮可用 `useCopyAction`，绑定 buttonRef 并调用 run(event.currentTarget)。返回 false 取消成功提示，keepFailure 保留手动复制入口。验证码有效期、内容和授权仍由插件处理。
+- 公共组件预览页的「应用与进程」可试用模拟刷新、筛选和复制列表。
+
 - `SortableSettingsList` 每组使用独立实例和稳定唯一的字符串 key。固定项传 `fixed`，仍可操作其 content。移动时回调源和目标 key，由调用方更新数据并保留隐藏项。上下移按钮允许连续键盘操作，边界不移动。
 - `ConfirmDialog` 初始聚焦取消。业务层负责异步操作、校验与关闭。传 `busy` 可在执行期间锁定确认、取消、关闭、Esc 和遮罩。
 
@@ -109,6 +114,10 @@ pnpm --filter @flowhub/plugin-common run test
 <SearchToolbar query={query} onQueryChange={setQuery} label="设备筛选" search={{label:"搜索设备"}}>
   {filters}
 </SearchToolbar>
+<FilterBar label="服务筛选" query={query} onQueryChange={setQuery} search={{label:"搜索服务"}}
+  filter={{"aria-label":"状态", options, value:status, onChange:setStatus}}
+  refresh={{loading, onRefresh:loadServices}} />
+<CopyButton text={path} />
 <SortableSettingsList items={columns} onMove={moveColumn} />
 <IconButton label="恢复列顺序" onClick={()=>setOpen(true)}><ResetIcon aria-hidden /></IconButton>
 <ConfirmDialog open={open} title="恢复列顺序？" confirmLabel="恢复顺序"

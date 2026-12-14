@@ -1,6 +1,6 @@
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
-export { CopyButton, type CopyButtonProps } from "./CopyButton";
+export { CopyButton, useCopyAction, writeClipboard, type CopyButtonProps } from "./CopyButton";
 export {
   Combobox,
   MultiCombobox,
@@ -76,3 +76,5 @@ export * from "./WidgetEditorLayout";
 export * from "./WidgetCard";
 export * from "./Sparkline";
 export * from "./SettingRow";
+export * from "./RefreshButton";
+export * from "./FilterBar";

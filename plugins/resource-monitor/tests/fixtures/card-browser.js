@@ -1197,7 +1197,7 @@
     assert(!diagnostic.closest('.ant-alert').textContent.includes('Error: fixture'),'raw Error prefix is still shown');
     await wait(()=>main.messages.some(message=>message.method==='diagnostic_event'&&message.params.traceId===failure.id),'UI trace does not match diagnostic event');
     let copied='';Object.defineProperty(main.element.contentWindow.navigator,'clipboard',{configurable:true,value:{writeText:async text=>{copied=text;}}});
-    diagnostic.querySelector('button').click();await wait(()=>copied===report.value,'copy action did not include report');
+    diagnostic.querySelector('button').click();await wait(()=>copied===report.value&&diagnostic.querySelector('button').dataset.copyStatus==='copied','copy action did not finish copying report');
     Object.defineProperty(main.element.contentWindow.navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('clipboard denied');}}});
     diagnostic.querySelector('button').click();await wait(()=>doc(main).activeElement===report,'clipboard fallback did not focus report');
     assert(report.selectionStart===0&&report.selectionEnd===report.value.length,'clipboard fallback did not select report');

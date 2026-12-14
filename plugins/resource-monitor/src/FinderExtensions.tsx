@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Empty,Modal,Tag} from 'antd';
-import {SearchToolbar,Button} from '@flowhub/plugin-common/react';
+import {FilterBar,Button} from '@flowhub/plugin-common/react';
 import {InfoPopover} from './InfoPopover';
 import {displayError,errorText,RequestError,type DisplayError} from './errors';
 import {RequestDetails} from './RequestDetails';
@@ -83,14 +83,12 @@ export function FinderExtensions({api,appPath,onClose,onChanged}:{
   const inactive=api.preview||busy||loading||!!selected;
   return <ResourceDrawer open title="访达扩展" zIndex={1400} onClose={close}
     closable={!busy&&!selected} mask={{closable:!busy&&!selected}} keyboard={!busy&&!selected} className="finder-extensions-drawer">
-    <SearchToolbar label="访达扩展筛选" className="resource-drawer-toolbar" query={query} onQueryChange={setQuery}
-      search={appPath?null:{containerClassName:'search-field drawer-search',label:'搜索访达扩展',placeholder:'搜索扩展名称、应用路径或 ID'}}>
+    <FilterBar label="访达扩展筛选" className="resource-drawer-toolbar" query={query} onQueryChange={setQuery}
+      search={appPath?null:{containerClassName:'search-field drawer-search',label:'搜索访达扩展',placeholder:'搜索扩展名称、应用路径或 ID'}}
+      refresh={{className:'compact-button',loading,disabled:busy||!!selected,onRefresh:refresh}}
+      actions={<InfoPopover label="访达扩展运行方式" zIndex={1500}>应用退出后，访达仍可加载扩展。</InfoPopover>}>
       {appPath?<span className="muted text-xs mr-auto">当前用户 · Finder Sync</span>:null}
-      <div className="flex items-center gap-1.5 ml-auto">
-        <Button size="sm" className="compact-button" disabled={loading||busy||!!selected} onClick={()=>void refresh()}>{loading?'读取中…':'刷新'}</Button>
-        <InfoPopover label="访达扩展运行方式" zIndex={1500}>应用退出后，访达仍可加载扩展。</InfoPopover>
-      </div>
-    </SearchToolbar>
+    </FilterBar>
     {error?<Alert type="warning" showIcon className="mt-2" title={errorText(error)}
       description={error instanceof RequestError?<RequestDetails error={error}/>:undefined}/>:null}
     {notice?<Alert type={notice.warning?'warning':'success'} showIcon className="mt-2" title={notice.text}/>:null}

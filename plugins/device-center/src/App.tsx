@@ -1,5 +1,5 @@
-import {useEffect,useRef,useState,type CSSProperties} from 'react';
-import {InlineNotice,MetricSummary,DetailList,Button,DialogShell,EmptyState,HelpPopover,ItemCount,PageHeader,SearchToolbar,Tabs} from '@flowhub/plugin-common/react';
+import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
+import {InlineNotice,MetricSummary,DetailList,Button,DialogShell,EmptyState,HelpPopover,ItemCount,PageHeader,FilterBar,RefreshButton,useCopyAction,writeClipboard,Tabs} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {DeviceArt,Icon} from './Icons';
 import {AdbPreferenceEditor} from './AdbPreferenceEditor';
@@ -32,7 +32,19 @@ function DeviceCard({device,artwork,catalog,stale,preferences,paired=false,onOpe
  </Button>;
 }
 
-function AdbSection({snapshot,devices,artwork,busy,query,preview,phoneBridge,onRefresh,onOpen,onThreshold}:{snapshot:Snapshot;devices:Device[];artwork:Artwork;busy:boolean;query:string;preview:boolean;phoneBridge:PhoneBridgeContent;onRefresh:()=>void;onOpen:(device:Device)=>void;onThreshold:(value:string)=>Promise<void>}) {
+function DeviceCopy({detail,children}:{detail:Device;children:ReactNode}){
+ const {buttonRef,state,run}=useCopyAction(trigger=>writeClipboard(detail.adb?detail.adb.serial:
+  [detail.name,detail.detail,detail.battery,detail.pixelResolution,detail.refreshRate].filter(Boolean).join(' · '),trigger),{keepFailure:true});
+ return <>
+  <span className="dc-copy-status" role="status">{state.status==='copied'?'已复制':state.status==='failed'?'复制受限，可选中详情文字手动复制':''}</span>
+  {children}
+  <Button ref={buttonRef} className="dc-button" aria-busy={state.status==='pending'} onClick={event=>void run(event.currentTarget)}>
+   <Icon name="copy"/>{detail.adb?'复制 '+adbIdentifierLabel(detail.adb):'复制摘要'}
+  </Button>
+ </>;
+}
+
+function AdbSection({snapshot,devices,artwork,busy,query,preview,phoneBridge,onRefresh,onOpen,onThreshold}:{snapshot:Snapshot;devices:Device[];artwork:Artwork;busy:boolean;query:string;preview:boolean;phoneBridge:PhoneBridgeContent;onRefresh:()=>Promise<void>|void;onOpen:(device:Device)=>void;onThreshold:(value:string)=>Promise<void>}) {
  const report=snapshot.adb,stale=adbStale(report),adbDevices=snapshot.devices.filter(d=>d.category==='adb');
  const phones=new Map(phoneBridge.phones.map(phone=>[phone.id,phone]));
  const pairedIds=new Set(adbDevices.map(device=>device.pairedPhoneId));
@@ -43,7 +55,7 @@ function AdbSection({snapshot,devices,artwork,busy,query,preview,phoneBridge,onR
  const [thresholdOpen,setThresholdOpen]=useState(false);
  return <section className="dc-group dc-adb" aria-label="ADB 设备"><div className="dc-group-heading">
   <div className="dc-group-label"><h2><Icon name="adb"/>ADB 设备<small>({adbDevices.length})</small></h2><HelpPopover label="ADB 设备说明">已配对手机的远控和恢复操作会显示在对应的 ADB 卡片上。USB 区域显示物理连接和设备拓扑。离线或未授权时电量会显示为未知。</HelpPopover></div>
-  <div className="dc-adb-actions">{phoneBridge.addPhoneButton}<Button className="dc-button" disabled={preview} aria-expanded={thresholdOpen} onClick={()=>setThresholdOpen(value=>!value)}>电量设置</Button><Button className="dc-button" disabled={busy} onClick={onRefresh} aria-label="刷新 ADB 设备" title="刷新 ADB 设备"><Icon name="refresh"/>刷新</Button></div>
+  <div className="dc-adb-actions">{phoneBridge.addPhoneButton}<Button className="dc-button" disabled={preview} aria-expanded={thresholdOpen} onClick={()=>setThresholdOpen(value=>!value)}>电量设置</Button><RefreshButton className="dc-button" loading={busy} onRefresh={onRefresh} aria-label="刷新 ADB 设备" title="刷新 ADB 设备" icon={<Icon name="refresh"/>}/></div>
  </div>
   {phoneBridge.warning}
   {thresholdOpen?<AdbPreferenceEditor kind="threshold" saved={String(snapshot.adbPreferences?.lowBatteryThreshold??30)} save={onThreshold}/>:null}
@@ -86,11 +98,11 @@ export function App({api}:{api:Api}) {
  const [busy,setBusy]=useState(false),[clock,setClock]=useState(Date.now()),[interval,setIntervalSeconds]=useState(5);
  const [selected,setSelected]=useState<Device|null>(null),[open,setOpen]=useState(false);
  const [eventFilter,setEventFilter]=useState<{name:string;ids:string[]}|null>(null);
- const [notice,setNotice]=useState(''),[copyState,setCopyState]=useState('');
+ const [notice,setNotice]=useState('');
  const [settingsBusy,setSettingsBusy]=useState(false),[settingsError,setSettingsError]=useState('');
  const [referenceError,setReferenceError]=useState('');
  const openingSettings=useRef(false);
- const inputRef=useRef<HTMLInputElement>(null),reload=useRef<(force?:boolean,adbOnly?:boolean)=>void>(()=>{}),requestedDevice=useRef<string|undefined>(undefined);
+ const inputRef=useRef<HTMLInputElement>(null),reload=useRef<(force?:boolean,adbOnly?:boolean)=>Promise<void>|void>(()=>{}),requestedDevice=useRef<string|undefined>(undefined);
  const scrollRef=useRef<HTMLDivElement>(null),scrolls=useRef<Record<Page,number>>({devices:0,power:0,events:0});
  const stale=isStale(snapshot,clock);
  useEffect(()=>{
@@ -111,7 +123,7 @@ export function App({api}:{api:Api}) {
   }
   const unsubscribe=api.onReady(context=>{
    const seconds=validIntervals.includes(Number(context.config?.powerIntervalSeconds))?Number(context.config?.powerIntervalSeconds):5;
-   setIntervalSeconds(seconds);reload.current=(force=false,adbOnly=false)=>void load(force,seconds,adbOnly);
+   setIntervalSeconds(seconds);reload.current=(force=false,adbOnly=false)=>load(force,seconds,adbOnly);
    const selection=contextSelection(context);
    const target=selection.view||new URLSearchParams(location.search).get('view');
    if(['power','events'].includes(target||''))setPage(target as Page);
@@ -146,7 +158,7 @@ export function App({api}:{api:Api}) {
  const detailIds=detail?[detail.id,...(detail.adb?.legacyIds??[])]:[];
  const recentEvents=open?snapshot.events.filter(event=>detailIds.includes(event.deviceId)).slice(0,3):[];
  const events=eventFilter?snapshot.events.filter(event=>eventFilter.ids.includes(event.deviceId)):snapshot.events;
- function openDevice(device:Device){setSelected(device);setCopyState('');setSettingsError('');setReferenceError('');setOpen(true);setNotice('');}
+ function openDevice(device:Device){setSelected(device);setSettingsError('');setReferenceError('');setOpen(true);setNotice('');}
  async function openReference(kind:'manual'|'photo'|'license'){
   if(api.preview||!detail?.catalogKey)return;
   setReferenceError('');
@@ -164,20 +176,20 @@ export function App({api}:{api:Api}) {
   catch(error){setSettingsError(error instanceof Error?error.message:'无法打开显示器设置，请在系统设置中选择“显示器”。');}
   finally{openingSettings.current=false;setSettingsBusy(false);}
  }
- async function copy(){if(!detail)return;try{await navigator.clipboard.writeText(detail.adb?detail.adb.serial:[detail.name,detail.detail,detail.battery,detail.pixelResolution,detail.refreshRate].filter(Boolean).join(' · '));setCopyState('已复制');}catch{setCopyState('复制受限，可选中详情文字手动复制');}}
  const fields=detail?(detail.category==='display'?[['像素分辨率',detail.pixelResolution||'未提供'],['界面逻辑尺寸',detail.logicalResolution||'未提供'],['刷新率',detail.refreshRate||'未提供'],['屏幕类型',displayType(detail)]]:[['连接方式',categories.find(c=>c.id===detail.category)?.short||'未提供'],['系统描述',detail.detail||'未提供'],['厂商 ID',detail.vendor||'未提供'],['产品 ID',detail.productId||'未提供']]):[];
  return <Tabs value={page} onValueChange={value=>{setPage(value as Page);setEventFilter(null);}} className="dc-app">
-  <PageHeader className="dc-header"><div className="dc-brand"><Icon name="laptop"/><strong>外设中心</strong></div><Tabs.List className="dc-navigation" aria-label="外设中心工作区"><Tabs.Trigger value="devices">设备</Tabs.Trigger><Tabs.Trigger value="power">供电</Tabs.Trigger><Tabs.Trigger value="events">事件</Tabs.Trigger></Tabs.List><div className="dc-header-actions">{api.preview?<span className="dc-preview">示例数据</span>:null}{!(page==='devices'&&filter==='adb')?<Button className="dc-button dc-refresh" disabled={busy} aria-label="刷新设备" onClick={()=>reload.current(true)}><Icon className={busy?'is-spinning':''} name="refresh"/><span>刷新</span></Button>:null}</div></PageHeader>
-  {(snapshot.error||stale&&snapshot.at>0)&&!(page==='devices'&&filter==='adb')?<InlineNotice className="dc-warning" tone={snapshot.error?'error':'warning'} action={<Button className="dc-button" disabled={busy} onClick={()=>reload.current(true)}>重新读取</Button>}>{snapshot.error?'读取失败：'+snapshot.error:'设备数据已过期'}{snapshot.at?'；以下为 '+time(snapshot.at)+' 的上次采集结果。':'。'}</InlineNotice>:null}
+  <PageHeader className="dc-header"><div className="dc-brand"><Icon name="laptop"/><strong>外设中心</strong></div><Tabs.List className="dc-navigation" aria-label="外设中心工作区"><Tabs.Trigger value="devices">设备</Tabs.Trigger><Tabs.Trigger value="power">供电</Tabs.Trigger><Tabs.Trigger value="events">事件</Tabs.Trigger></Tabs.List><div className="dc-header-actions">{api.preview?<span className="dc-preview">示例数据</span>:null}{!(page==='devices'&&filter==='adb')?<RefreshButton className="dc-button dc-refresh" loading={busy} aria-label="刷新设备" onRefresh={()=>reload.current(true)} icon={<Icon className={busy?'is-spinning':''} name="refresh"/>}/>:null}</div></PageHeader>
+  {(snapshot.error||stale&&snapshot.at>0)&&!(page==='devices'&&filter==='adb')?<InlineNotice className="dc-warning" tone={snapshot.error?'error':'warning'} action={<RefreshButton className="dc-button" loading={busy} label="重新读取" onRefresh={()=>reload.current(true)}/>}>{snapshot.error?'读取失败：'+snapshot.error:'设备数据已过期'}{snapshot.at?'；以下为 '+time(snapshot.at)+' 的上次采集结果。':'。'}</InlineNotice>:null}
   {notice?<InlineNotice className="dc-notice" tone="info">{notice}</InlineNotice>:null}
   {settingsError&&!open?<InlineNotice className="dc-warning" tone="error">{settingsError}</InlineNotice>:null}
   <div className="dc-workspace" ref={scrollRef} onScroll={event=>{scrolls.current[page]=event.currentTarget.scrollTop;}}>
    <Tabs.Panel value="devices" forceMount className="dc-devices" tabIndex={-1}>
-    <SearchToolbar label="设备搜索与筛选" className="dc-toolbar" ref={inputRef} query={query} onQueryChange={setQuery}
+    <FilterBar label="设备搜索与筛选" className="dc-toolbar" ref={inputRef} query={query} onQueryChange={setQuery}
      search={{wrapperClassName:'dc-search',icon:<Icon name="search"/>,shortcut:'⌘ K',
-       className:'dc-input',type:'search',label:'搜索设备',placeholder:'搜索设备…'}}>
-     <div className="dc-filters" role="group" aria-label="设备分类">{[{id:'all',short:'全部'},...categories].map(category=><Button variant="ghost" className="dc-button dc-filter" key={category.id} data-category={category.id} aria-pressed={filter===category.id} onClick={()=>setFilter(category.id as Filter)}>{category.short}<ItemCount value={category.id==='all'?connected.length:connected.filter(d=>d.category===category.id).length}/></Button>)}</div><HelpPopover label="设备图标说明">桌面组件、设备卡片和详情共用设备图片。匹配到已收录型号时使用缓存的参考图片，其他设备使用 macOS 家族示意图或包内彩色插图。</HelpPopover>
-    </SearchToolbar>
+       className:'dc-input',type:'search',label:'搜索设备',placeholder:'搜索设备…'}}
+     actions={<HelpPopover label="设备图标说明">桌面组件、设备卡片和详情共用设备图片。匹配到已收录型号时使用缓存的参考图片，其他设备使用 macOS 家族示意图或包内彩色插图。</HelpPopover>}>
+     <div className="dc-filters" role="group" aria-label="设备分类">{[{id:'all',short:'全部'},...categories].map(category=><Button variant="ghost" className="dc-button dc-filter" key={category.id} data-category={category.id} aria-pressed={filter===category.id} onClick={()=>setFilter(category.id as Filter)}>{category.short}<ItemCount value={category.id==='all'?connected.length:connected.filter(d=>d.category===category.id).length}/></Button>)}</div>
+    </FilterBar>
     {filter==='adb'?null:!snapshot.at&&!snapshot.error?<EmptyState loading appearance="plain" className="dc-empty" title="正在读取设备" description="首次设备扫描可能需要一些时间。"/>:!visible.length?<EmptyState className="dc-empty" title={query?'未找到匹配设备':'当前没有检测到设备'} description={query?'尝试其他名称或清除筛选。':snapshot.error?'设备读取失败，请重试。':'仅显示本机已检测到的连接设备。'} action={query||filter!=='all'?<Button className="dc-button" onClick={()=>{setQuery('');setFilter('all');}}>清除筛选</Button>:undefined}/>:categories.filter(category=>category.id!=='adb').map(category=>{
      const devices=visible.filter(d=>d.category===category.id);
      const card=(device:Device)=><DeviceCard key={device.id} device={device} artwork={artwork} catalog={snapshot.catalog} stale={stale} onOpen={openDevice}/>;
@@ -199,7 +211,7 @@ export function App({api}:{api:Api}) {
    </Tabs.Panel>
   </div>
   <footer className="dc-footer"><span>{busy?'正在采集…':filter==='adb'&&page==='devices'?adbStale(snapshot.adb)?'上次更新 ':'更新于 ':stale?'上次更新 ':'更新于 '}{busy?'':time(page==='power'?snapshot.power.sampledAt:filter==='adb'?snapshot.adb?.at:snapshot.at)}</span><span>{page==='power'?'功率每 '+interval+' 秒 · 设备每 45 秒':page==='events'?'本机保留最近 60 条':filter==='adb'?'ADB 每 10 秒 · 点击查看详情':'点击设备查看详情'}</span></footer>
-  <DialogShell open={open&&Boolean(detail)} onOpenChange={value=>{setOpen(value);if(!value&&!current)requestAnimationFrame(()=>inputRef.current?.focus());}} title={detail?.adb?detailName:"设备详情"} className={detail?.adb?"dc-dialog dc-dialog--phone":"dc-dialog"} contentClassName="dc-dialog-content" footer={<><span className="dc-copy-status" role="status">{copyState}</span>{detail?.category==='display'?<Button className="dc-button dc-display-settings" disabled={api.preview||settingsBusy} title={api.preview?'只读预览不打开系统设置':'打开 macOS 显示器设置'} onClick={()=>void openDisplaySettings()}><Icon name="external"/>{settingsBusy?'正在打开…':'显示设置'}</Button>:null}<Button className="dc-button" onClick={()=>void copy()}><Icon name="copy"/>{detail?.adb?'复制 '+adbIdentifierLabel(detail.adb):'复制摘要'}</Button><Button variant="ghost" className="dc-button" onClick={()=>{setOpen(false);setPage('events');setEventFilter({name:detailName,ids:detailIds});}}>相关事件</Button></>}>
+  <DialogShell open={open&&Boolean(detail)} onOpenChange={value=>{setOpen(value);if(!value&&!current)requestAnimationFrame(()=>inputRef.current?.focus());}} title={detail?.adb?detailName:"设备详情"} className={detail?.adb?"dc-dialog dc-dialog--phone":"dc-dialog"} contentClassName="dc-dialog-content" footer={<>{open&&detail?<DeviceCopy key={detail.id} detail={detail}>{detail?.category==='display'?<Button className="dc-button dc-display-settings" disabled={api.preview||settingsBusy} title={api.preview?'只读预览不打开系统设置':'打开 macOS 显示器设置'} onClick={()=>void openDisplaySettings()}><Icon name="external"/>{settingsBusy?'正在打开…':'显示设置'}</Button>:null}</DeviceCopy>:null}<Button variant="ghost" className="dc-button" onClick={()=>{setOpen(false);setPage('events');setEventFilter({name:detailName,ids:detailIds});}}>相关事件</Button></>}>
    {detail?.adb?open&&<AdbDeviceDetail key={selected?.id??detail.id} api={api} id={detail.id} adb={detail.adb}
      artwork={<DeviceArt device={detail} artwork={artwork} catalog={snapshot.catalog}/>}
      battery={level} lowBattery={lowBattery} historical={removed||adbStale(snapshot.adb)}

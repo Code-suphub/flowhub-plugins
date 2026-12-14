@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Disclosure,InlineNotice,Button,HelpPopover,Select} from '@flowhub/plugin-common/react';
+import {Disclosure,RefreshButton,InlineNotice,Button,HelpPopover,Select} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {demoBatteryHistory,type BatteryReport} from './model';
 import {DeviceDetailDisclosure} from './DeviceDetailDisclosure';
@@ -61,9 +61,7 @@ export function BatteryHistoryContent({api,id,embedded=false}:{api:Api;id:string
  if(embedded)return <>
   <div className="dc-telemetry-bar">
    <h4>电量走势</h4>
-   <Button variant="ghost" className="dc-button" disabled={api.preview||busy} onClick={()=>void request()}>
-    <Icon name="refresh"/>刷新记录
-   </Button>
+   <RefreshButton variant="ghost" className="dc-button" disabled={api.preview} loading={busy} onRefresh={()=>request()} icon={<Icon name="refresh"/>} label="刷新记录"/>
   </div>
   {error||report?.error?<InlineNotice className="dc-warning" tone="error">{error||report?.error}</InlineNotice>:null}
   {report?<BatteryChart report={report}/>:busy?<p role="status" className="dc-telemetry-status">正在读取电量记录…</p>:null}
@@ -81,7 +79,7 @@ export function BatteryHistoryContent({api,id,embedded=false}:{api:Api;id:string
    <span>全局保留</span>
    <Select fitMenuToContent ariaLabel="电量日志保留时间" className="dc-history-select" triggerClassName="dc-button" options={options} value={String(report?.hours??48)} disabled={api.preview||busy||!report} onChange={value=>void request(Number(value))}/>
    <HelpPopover label="电量日志说明">只在外设中心运行时采样。本机保存读数、来源和时间。变化时记录，读数不变时每 15 分钟补一点。中断时曲线断开。缩短保留时间会清理更早的记录。</HelpPopover>
-   <Button className="dc-button" variant="ghost" disabled={api.preview||busy} onClick={()=>void request()}>刷新记录</Button>
+   <RefreshButton className="dc-button" variant="ghost" disabled={api.preview} loading={busy} onRefresh={()=>request()} label="刷新记录"/>
   </div>
   {error||report?.error?<InlineNotice className="dc-warning" tone="error">{error||report?.error}</InlineNotice>:null}
   {report?<BatteryChart report={report}/>:busy?<p role="status" className="dc-history-empty">正在读取电量日志…</p>:null}

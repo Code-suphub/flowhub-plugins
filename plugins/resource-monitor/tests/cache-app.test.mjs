@@ -11,7 +11,7 @@ const result=await build({entryPoints:[new URL('../src/App.tsx',import.meta.url)
  path==='./ResourceHistory'?`export const ResourceHistory='ResourceHistory';`:
  path==='./applications'?`export const AppMark='AppMark';const empty={};export const useApplications=()=>empty;export const applicationIdentity=g=>({name:g.presentation?.name||g.name,description:g.source||'',originName:g.origin?.name||'',sourceText:'',sources:[]});export const sourceNames=s=>s.map(x=>x.name).join('、');`:
  path==='@local/common-components/react/antd'?`export const createCommonAntdTheme=()=>({});`:
- `${['Disclosure','StatusDot','ItemCount','PageHeader','Toolbar','SearchToolbar','SegmentedControl','Alert','ConfigProvider','Descriptions','Drawer','Empty','Popover','Switch','Table','Tabs','Tag','StyleProvider','Button','DropdownMenu','HelpPopover','Input','SearchInput','Pagination','Select'].map(name=>`export const ${name}='${name}';`).join('')}export const Modal=Object.assign(function Modal(){},{displayName:'Modal',confirm:options=>globalThis[Symbol.for('flowhub.cache-app.hooks')].confirm(options)});export const theme={};`}));
+ `${['CopyButton','FilterBar','RefreshButton','Disclosure','StatusDot','ItemCount','PageHeader','Toolbar','SearchToolbar','SegmentedControl','Alert','ConfigProvider','Descriptions','Drawer','Empty','Popover','Switch','Table','Tabs','Tag','StyleProvider','Button','DropdownMenu','HelpPopover','Input','SearchInput','Pagination','Select'].map(name=>`export const ${name}='${name}';`).join('')}export const Modal=Object.assign(function Modal(){},{displayName:'Modal',confirm:options=>globalThis[Symbol.for('flowhub.cache-app.hooks')].confirm(options)});export const theme={};`}));
 }}]});
 const {App}=await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 const modelBuild=await build({entryPoints:[new URL('../src/model.ts',import.meta.url).pathname],bundle:true,write:false,platform:'node',format:'esm'});
@@ -255,7 +255,7 @@ test('main polls only summaries; opening and closing detail scopes process reads
 });
 test('manual sampling does not stop summary polls and an older manual response cannot replace newer failure state',async t=>{
  const view=fixture(t);await seed(view);
- view.nodes('Button').find(node=>node.props.children==='刷新').props.onClick();view.render();const manual=view.calls.at(-1);assert.equal(manual.method,'refresh_summary');
+ view.nodes('RefreshButton')[0].props.onRefresh();view.render();const manual=view.calls.at(-1);assert.equal(manual.method,'refresh_summary');
  await view.advance(5000);const poll=view.calls.at(-1);assert.equal(poll.method,'ranking_snapshot');
  const latest={...snapshot(6),error:'newest collection failure',sampling:false};poll.resolve(model.rankingFrom(latest,'',false));await view.settle();
  manual.resolve(model.rankingFrom(snapshot(4),'',false));await view.settle();assert.equal(view.nodes('Alert').some(node=>node.props.title==='newest collection failure'),true);

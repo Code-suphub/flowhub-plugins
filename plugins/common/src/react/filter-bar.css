@@ -1,0 +1,18 @@
+@layer base {
+  .fh-filter-bar {
+    container-type: inline-size;
+    min-width: 0;
+    gap: 6px 8px;
+    flex-wrap: wrap;
+  }
+  .fh-filter-bar > .fh-filter-search { flex: 1 1 142px; min-width: 0; }
+  .fh-filter-bar > .fh-filter-select { flex: 0 0 94px; }
+  @container (max-width: 460px) {
+    .fh-filter-bar--select.fh-filter-bar--actions > .fh-filter-search { flex-basis: 100%; }
+    .fh-filter-bar--actions > .fh-filter-select { margin-inline-end: auto; }
+  }
+  @container (max-width: 335px) {
+    .fh-filter-bar--select > .fh-filter-search { flex-basis: 100%; }
+    .fh-filter-bar > .fh-filter-select { margin-inline-end: auto; }
+  }
+}

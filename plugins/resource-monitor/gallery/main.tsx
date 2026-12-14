@@ -1,7 +1,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Modal, Table} from 'antd';
-import {Button, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, SearchToolbar, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import {Button, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
 import {LayoutSample} from './LayoutSample';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
@@ -116,10 +116,10 @@ function Sample() {
       </Toolbar>
     </PageHeader>
     {feedback?<FeedbackSample/>:<section className="sample-body">
-      <SearchToolbar label="筛选与显示" query={query} onQueryChange={setQuery}
-        search={{label:'搜索应用',placeholder:'搜索应用'}}>
-        {options}
-      </SearchToolbar>
+      <FilterBar label="筛选与显示" query={query} onQueryChange={setQuery}
+        search={{label:'搜索应用',placeholder:'搜索应用'}}
+        refresh={{onRefresh:()=>new Promise<void>(resolve=>setTimeout(resolve,650))}}
+        actions={options}/>
       <Toolbar label="采样状态与筛选" appearance="plain">
         <SegmentedControl label="CPU 筛选" radioName="cpu-filter" value={scope} onChange={setScope} options={[
           {value:'all',label:<>全部 <ItemCount value={matched.length}/></>},
@@ -144,6 +144,7 @@ function Sample() {
           ]}/>}
       <Toolbar label="显示结果" appearance="plain">
         <p role="status">共 {visible.length} 个应用</p>
+        <CopyButton label="复制列表" text={visible.map(row=>row.name).join('\n')} disabled={!visible.length}/>
         <Button size="xs" variant="ghost" onClick={()=>setOverlay('reset')}>恢复列顺序</Button>
       </Toolbar>
     </section>}

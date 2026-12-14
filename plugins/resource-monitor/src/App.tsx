@@ -3,7 +3,7 @@ import {Alert,ConfigProvider,Descriptions,Drawer,Modal,Switch,Table,Tabs,Tag,the
 import type {TableColumnsType,TableProps,TabsProps} from 'antd';
 import {StyleProvider} from '@ant-design/cssinjs';
 import {createCommonAntdTheme} from '@local/common-components/react/antd';
-import {Button,DropdownMenu,Select,PageHeader,Toolbar,StatusDot,ItemCount} from '@flowhub/plugin-common/react';
+import {Button,RefreshButton,DropdownMenu,Select,PageHeader,Toolbar,StatusDot,ItemCount} from '@flowhub/plugin-common/react';
 import type {DropdownMenuItem} from '@flowhub/plugin-common/react';
 import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailControls,detailFrom,filterProcesses,filterRanking,instanceStopReason,matchesProcess,newerSnapshot,rankingFrom,processKey,processName,sortProcesses,updateDetail} from './model';
 import {AppMark,applicationIdentity,useApplications} from './applications';
@@ -990,7 +990,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
       <div className="monitor-sample">
         {!api.preview&&<StatusDot className="live-dot" tone={stale?'warning':!data?.at?'neutral':'positive'}/>}
         <span className="muted text-xs">{api.preview?'只读模拟数据，结束与应用跳转已禁用。':data?.at?`本机 · ${new Date(data.at).toLocaleTimeString()} 更新 · ${stale?'采样已过期':data.sampling?'采样中':`每 ${data.interval||5} 秒采样`}`:'正在等待首次采样'}</span>
-        <Button size="sm" className="compact-button" disabled={refreshing} onClick={()=>void refresh(true)}>{refreshing?'刷新中…':'刷新'}</Button>
+        <RefreshButton className="compact-button" loading={refreshing} onRefresh={()=>refresh(true)}/>
       </div>
       <div className="monitor-actions">
         <DropdownMenu showChevron label={managementLabel} ariaLabel={helperNeedsAttention?`系统管理 · ${helperLabel}`:'系统管理'}
