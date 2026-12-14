@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -349,4 +349,81 @@ test("plain settings keep native legend and fieldset with structured details", a
     h(DetailList,{layout:"columns"},h("div",null,h("dt",null,"端口"),h("dd",null,"22")))));
   assert.equal(query("fieldset:disabled > legend").textContent,"详情布局");
   assert.equal(query('dl[data-layout="columns"] dt + dd').textContent,"22");
+});
+
+test("SearchToolbar 清空时保留筛选并将焦点还给输入框", async () => {
+  const ref = createRef();
+  function Sample() {
+    const [query, setQuery] = useState("abc");
+    return h(SearchToolbar, { label:"筛选", query, onQueryChange:setQuery, ref, search:{label:"设备",shortcut:"⌘ K"} },
+      h("input", {type:"checkbox", defaultChecked:true}));
+  }
+  await render(h(Sample));
+  assert.equal(query("kbd"), null);
+  await click(clearButton());
+  assert.equal(document.activeElement, ref.current);
+  assert.equal(ref.current.value, "");
+  assert.equal(query("kbd").textContent, "⌘ K");
+  assert.ok(query("input[type=checkbox]").checked);
+});
+
+test("SortableSettingsList 跳过固定项、拒绝越界及跨组拖放，播报移动位置", async () => {
+  const moves = [];
+  const onMove = (...args) => moves.push(args);
+  const items = [{key:"a",label:"甲"}, {key:"b",label:"乙",fixed:true}, {key:"c",label:"丙"}];
+  await render(h("div", null, h(SortableSettingsList, {items,onMove}),
+    h(SortableSettingsList, {items:[{key:"d",label:"丁"},{key:"e",label:"戊"}],onMove})));
+  const first = query('[aria-label="上移甲"]');
+  assert.equal(first.title, "上移甲");
+  assert.equal(first.getAttribute("aria-disabled"), "true");
+  await click(first);
+  assert.equal(query('[aria-label="上移乙"]'), null);
+  await click(query('[aria-label="上移丙"]'));
+  assert.deepEqual(moves, [["c","a"]]);
+  assert.equal(query('[role="status"]').textContent, "丙已移至第 1 位");
+  const drag = (key, type) => act(() => {
+    const event = new window.Event(type, {bubbles:true,cancelable:true});
+    event.dataTransfer = {setData() {}};
+    query('[data-key="'+key+'"]').dispatchEvent(event);
+  });
+  await drag("a","dragstart");
+  await drag("d","drop");
+  await drag("a","dragend");
+  await drag("a","dragstart");
+  await drag("b","drop");
+  assert.equal(moves.length, 1);
+  await drag("a","dragstart");
+  await drag("c","dragover");
+  assert.equal(query('[data-target=true]').dataset.key, "c");
+  await drag("c","drop");
+  assert.deepEqual(moves[1], ["a","c"]);
+  assert.equal(query('[data-target=true]'), null);
+});
+
+test("ConfirmDialog 默认聚焦取消，忙时拦截 Esc、遮罩和重复确认", async () => {
+  const actions = [];
+  window.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
+  const sample = (busy,disabled) => h(ConfirmDialog, {open:true,busy,disabled,title:"确认",confirmLabel:"继续",
+    onConfirm:()=>actions.push("confirm"), onDismiss:()=>actions.push("dismiss")}, "说明");
+  await render(sample(false,true));
+  await frame();
+  assert.equal(document.activeElement.textContent, "取消");
+  const confirm = query("footer button:last-child");
+  assert.ok(confirm.disabled);
+  await render(sample(false,false));
+  await click(confirm);
+  await render(sample(true,false));
+  const dialog = query("dialog");
+  const cancel = new window.Event("cancel", {cancelable:true});
+  await act(() => { dialog.dispatchEvent(cancel); });
+  assert.ok(cancel.defaultPrevented);
+  await click(dialog);
+  for (const button of dialog.querySelectorAll("button")) {
+    assert.ok(button.disabled);
+    await click(button);
+  }
+  assert.deepEqual(actions, ["confirm"]);
+  await render(sample(false,false));
+  await click(query("footer button"));
+  assert.deepEqual(actions, ["confirm","dismiss"]);
 });

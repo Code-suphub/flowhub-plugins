@@ -159,7 +159,7 @@ input {
   border-right: 1px solid var(--fh-border);
   padding: 20px 10px;
 }
-.preview-toolbar, .editor-actions, .order-row, .machine-selection {
+.preview-toolbar, .editor-actions, .machine-selection {
   display: flex;
   align-items: center;
 }
@@ -228,14 +228,9 @@ input {
 .widget-editor .fh-checkbox:hover, .order-row:hover, .presets button:hover { background: var(--fh-surface-soft); }
 .order-flag { margin-top: 3px; }
 .order-flag .fh-checkbox { width: 100%; }
-.order-row { height: 35px; cursor: grab; border-bottom: 1px solid var(--fh-border); gap: 2px; }
-.order-row[data-target=true] { background: var(--fh-accent-soft); outline: 1px solid var(--fh-accent); }
-.order-row .grip { margin-right: 7px; opacity: .7; }
+.order-row { border-bottom: 1px solid var(--fh-border); }
 .order-row small { margin-right: 7px; }
-.order-row .grip, .order-row button { color: var(--fh-muted); }
-.order-row button { width: 25px; min-height: 28px; padding: 0; font-size: 16px; }
-.order-row .order-up svg { transform: rotate(180deg); }
-.order-row [aria-disabled=true] { opacity: .32; cursor: default; }
+.order-row button { color: var(--fh-muted); font-size: 16px; }
 .order-hidden { margin-top: 8px; }
 .order-hidden button { background: var(--fh-surface-soft); color: var(--fh-accent); }
 @media (max-width: 680px) {

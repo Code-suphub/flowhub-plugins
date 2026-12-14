@@ -43,6 +43,7 @@ test('shared dialog restores focus on unmount, without stealing another control 
       exports, document, HTMLElement:Element, window:{requestAnimationFrame:fn=>frames.push(fn)},
       require(name) {
         if (name === 'react') return {forwardRef:fn=>fn,useId:()=> 'test',useRef:value=>({current:value}),useEffect:fn=>effects.push(fn)};
+        if (name === './IconButton') return {IconButton:'button'};
         if (name === './cx') return {cx:()=>''};
         if (name === 'react/jsx-runtime') return {jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};
         throw Error(name);

@@ -4,7 +4,7 @@ import { flag } from './metadata.cjs';
 import { usageLevel } from './level';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, DialogShell, HistoryChart, InlineNotice, PageHeader, SegmentedControl, StatusDot, Toolbar } from '@flowhub/plugin-common/react';
+import { IconButton, DialogShell, HistoryChart, InlineNotice, PageHeader, SegmentedControl, StatusDot, Toolbar } from '@flowhub/plugin-common/react';
 import type { FlowHubWidgetApi, WidgetContext, WidgetDetail } from './types';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from '../monitoring/history-metrics';
 
@@ -82,9 +82,9 @@ function Chart({ metric, result, from, to, onZoom }: {
       {onZoom && <h2><Icon name={metric}/>{label}</h2>}
       {latest !== undefined && <>
         <div className="chart-latest">{onZoom ? <span className="sr-only">区间最近读数 </span> : <small>最近读数</small>}{reading(latest)}</div>
-        {onZoom ? <Button size="xs" variant="ghost" aria-label={`放大${label}历史曲线`} aria-haspopup="dialog" title="放大查看" onClick={onZoom}>
+        {onZoom ? <IconButton label={`放大${label}历史曲线`} aria-haspopup="dialog" title="放大查看" onClick={onZoom}>
           <Icon name="expand"/>
-        </Button> : <div className="chart-summary">
+        </IconButton> : <div className="chart-summary">
           <span>最低 <b>{reading(Math.min(...values))}</b></span>
           <span>平均 <b>{reading(values.reduce((sum, v) => sum + v, 0) / values.length)}</b></span>
           <span>最高 <b>{reading(Math.max(...values))}</b></span>
@@ -183,8 +183,8 @@ function Detail({ context }: { context: WidgetContext }) {
             {status}</span>
         </div>
         <div className="machine-actions">
-          <Button size="xs" variant="ghost" title="刷新数据" aria-label="刷新数据" disabled={loading}
-            onClick={() => { void load(); void loadDetail(); }}><Icon name="refresh"/></Button>
+          <IconButton title="刷新数据" label="刷新数据" disabled={loading}
+            onClick={() => { void load(); void loadDetail(); }}><Icon name="refresh"/></IconButton>
           {editUrl && <a href={editUrl} className="machine-edit"><Icon name="edit"/>编辑机器</a>}
         </div>
       </div>

@@ -1,0 +1,18 @@
+.fh-sortable-row {
+  --fh-icon-button-size: 28px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+  min-height: 35px;
+}
+.fh-sortable-row[draggable=true] { cursor: grab; }
+.fh-sortable-row[draggable=false] .fh-sortable-grip { visibility: hidden; }
+.fh-sortable-grip { flex: none; margin-right: 5px; color: var(--fh-muted); }
+.fh-sortable-row[data-target=true] {
+  background: var(--fh-accent-soft);
+  outline: 1px solid var(--fh-accent);
+  outline-offset: -1px;
+}
+.fh-sortable-label { margin-right: auto; overflow-wrap: anywhere; }
+.fh-sortable-up .fh-disclosure-chevron { transform: rotate(180deg); }

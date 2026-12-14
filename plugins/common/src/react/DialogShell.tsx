@@ -9,6 +9,7 @@ import {
   type SyntheticEvent,
 } from "react";
 
+import { IconButton } from "./IconButton";
 import { cx } from "./cx";
 
 export interface DialogShellProps
@@ -21,6 +22,7 @@ export interface DialogShellProps
   footer?: ReactNode;
   children: ReactNode;
   closeLabel?: string;
+  closeDisabled?: boolean;
   initialFocusRef?: { current: HTMLElement | null };
   initialFocusSelection?: "end";
   contentClassName?: string;
@@ -53,6 +55,7 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
       footer,
       children,
       closeLabel = "关闭",
+      closeDisabled = false,
       initialFocusRef,
       initialFocusSelection,
       className,
@@ -135,6 +138,7 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
     function handleCancel(event: SyntheticEvent<HTMLDialogElement>): void {
       if (event.target !== event.currentTarget) return;
       event.stopPropagation();
+      if (closeDisabled) event.preventDefault();
       onCancel?.(event);
       if (!event.defaultPrevented) onOpenChange(false);
     }
@@ -182,7 +186,7 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
         aria-modal="true"
         onClick={(event) => {
           onClick?.(event);
-          if (event.target === event.currentTarget) onOpenChange(false);
+          if (!closeDisabled && !event.defaultPrevented && event.target === event.currentTarget) onOpenChange(false);
         }}
         onCancel={handleCancel}
         onClose={handleClose}
@@ -205,15 +209,10 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
                 </p>
               ) : null}
             </div>
-            <button
-              ref={closeButtonRef}
-              type="button"
-              aria-label={closeLabel}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-transparent text-lg leading-none text-[var(--fh-muted,#8fa698)] transition-colors hover:border-[var(--fh-border,#3c5b49)] hover:bg-[var(--fh-surface,#14291e)] hover:text-[var(--fh-text,#ffffff)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fh-surface,#101f17)]"
-              onClick={() => onOpenChange(false)}
-            >
+            <IconButton ref={closeButtonRef} label={closeLabel} disabled={closeDisabled}
+              className="text-lg [--fh-icon-button-size:36px]" onClick={() => onOpenChange(false)}>
               <span aria-hidden="true">×</span>
-            </button>
+            </IconButton>
           </header>
           <div ref={bodyRef} className="min-h-0 overflow-y-auto px-5 py-5">{children}</div>
           {footer ? (

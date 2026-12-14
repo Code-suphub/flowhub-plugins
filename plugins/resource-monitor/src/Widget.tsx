@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Select} from 'antd';
-import {Button,Checkbox,DisclosureChevron,Input} from '@flowhub/plugin-common/react';
+import {Checkbox,FormSection,Input,SortableSettingsList} from '@flowhub/plugin-common/react';
 import {SummaryLayoutPicker} from './SystemSummary';
 import {cardMetricFields,cardPreferences,cardRowLimit,cardSortOptions,visibleMetrics} from './card-preferences';
 import type {Api,Config,Context} from './types';
@@ -47,29 +47,31 @@ export function Editor({api,context,onDraft}:{api:Api;context:Context;onDraft?:(
     <label className="grid gap-2 text-sm">卡片标题<Input maxLength={40} value={config.title??''} placeholder="应用资源" onChange={e=>change({title:e.target.value})}/></label>
     <label className="grid gap-2 text-sm">关注范围<Select aria-label="关注范围" showSearch optionFilterProp="label" value={config.groupId??''} onChange={groupId=>change({groupId})} options={[{value:'',label:'全部应用'},...(context.snapshot?.rows??[]).map(r=>({value:r.id,label:r.name})),...(config.groupId&&!context.snapshot?.rows?.some(r=>r.id===config.groupId)?[{value:config.groupId,label:'已退出的关注应用'}]:[])]}/></label>
     <SummaryLayoutPicker value={preferences.summaryLayout} onChange={summaryLayout=>change({summaryLayout})}/>
-    <fieldset className="widget-settings-group">
-      <legend>指标顺序</legend>
+    <FormSection appearance="plain" legend="指标顺序">
       <div className="metric-editor-list">
-        {preferences.metricOrder.map(key=>{
-          const label=cardSortOptions.find(item=>item.value===key)!.label;
-          const index=visible.findIndex(item=>item.value===key);
-          return <div className="metric-editor-row" key={key} data-visible={index>=0}>
-            <Checkbox label={label} checked={index>=0} disabled={key==='cpu'} onChange={checked=>{
-              if(key!=='cpu')change({[cardMetricFields[key]]:checked});
-            }}/>
-            {key==='cpu'&&<small className="muted">常显</small>}
-            {index>=0&&([-1,1] as const).map(step=>{
-              const target=visible[index+step]?.value;
-              const action=(step<0?'上移':'下移')+label;
-              return <Button key={step} variant="ghost" size="xs" title={action} aria-label={action} disabled={!target}
-                onClick={()=>change({metricOrder:preferences.metricOrder.map(item=>item===key?target:item===target?key:item)})}>
-                <DisclosureChevron/>
-              </Button>;
-            })}
-          </div>;
-        })}
+        <SortableSettingsList rowClassName="metric-editor-row"
+          items={preferences.metricOrder.map(key=>{
+            const label=cardSortOptions.find(item=>item.value===key)!.label;
+            const checked=visible.some(item=>item.value===key);
+            return {key,label,fixed:!checked,content:<>
+              <Checkbox label={label} checked={checked} disabled={key==='cpu'} onChange={enabled=>{
+                if(key!=='cpu')change({[cardMetricFields[key]]:enabled});
+              }}/>
+              {key==='cpu'&&<small className="muted">常显</small>}
+            </>};
+          })}
+          onMove={(from,to)=>{
+            const keys=visible.map(item=>item.value);
+            const start=keys.indexOf(from), end=keys.indexOf(to);
+            if(start<0||end<0)return;
+            keys.splice(start,1);
+            keys.splice(end,0,from);
+            // 隐藏指标保留原位置，只重新排列可见项。
+            let i=0;
+            change({metricOrder:preferences.metricOrder.map(key=>keys.includes(key)?keys[i++]:key)});
+          }}/>
       </div>
-    </fieldset>
+    </FormSection>
     <CardRangePicker config={config} onChange={change}/>
   </main>;
 }

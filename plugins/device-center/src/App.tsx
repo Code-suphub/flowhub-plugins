@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
-import {InlineNotice,DetailList,Button,DialogShell,EmptyState,HelpPopover,ItemCount,PageHeader,SearchInput,Tabs,Toolbar} from '@flowhub/plugin-common/react';
+import {InlineNotice,DetailList,Button,DialogShell,EmptyState,HelpPopover,ItemCount,PageHeader,SearchToolbar,Tabs} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {DeviceArt,Icon} from './Icons';
 import {AdbPreferenceEditor} from './AdbPreferenceEditor';
@@ -169,15 +169,11 @@ export function App({api}:{api:Api}) {
   {settingsError&&!open?<InlineNotice className="dc-warning" tone="error">{settingsError}</InlineNotice>:null}
   <div className="dc-workspace" ref={scrollRef} onScroll={event=>{scrolls.current[page]=event.currentTarget.scrollTop;}}>
    <Tabs.Panel value="devices" forceMount className="dc-devices" tabIndex={-1}>
-    <Toolbar appearance="plain" label="设备搜索与筛选" className="dc-toolbar">
-     <div className="dc-search">
-      <Icon name="search"/>
-      <SearchInput ref={inputRef} className="dc-input" type="search" aria-label="搜索设备" placeholder="搜索设备…"
-       value={query} onChange={e=>setQuery(e.target.value)} onClear={()=>setQuery('')}/>
-      {!query&&<kbd>⌘ K</kbd>}
-     </div>
+    <SearchToolbar label="设备搜索与筛选" className="dc-toolbar" ref={inputRef} query={query} onQueryChange={setQuery}
+     search={{wrapperClassName:'dc-search',icon:<Icon name="search"/>,shortcut:'⌘ K',
+       className:'dc-input',type:'search',label:'搜索设备',placeholder:'搜索设备…'}}>
      <div className="dc-filters" role="group" aria-label="设备分类">{[{id:'all',short:'全部'},...categories].map(category=><Button variant="ghost" className="dc-button dc-filter" key={category.id} data-category={category.id} aria-pressed={filter===category.id} onClick={()=>setFilter(category.id as Filter)}>{category.short}<ItemCount value={category.id==='all'?connected.length:connected.filter(d=>d.category===category.id).length}/></Button>)}</div><HelpPopover label="设备图标说明">桌面组件、设备卡片和详情共用设备图片。匹配到已收录型号时使用缓存的参考图片，其他设备使用 macOS 家族示意图或包内彩色插图。</HelpPopover>
-    </Toolbar>
+    </SearchToolbar>
     {filter==='adb'?null:!snapshot.at&&!snapshot.error?<EmptyState loading appearance="plain" className="dc-empty" title="正在读取设备" description="首次设备扫描可能需要一些时间。"/>:!visible.length?<EmptyState className="dc-empty" title={query?'未找到匹配设备':'当前没有检测到设备'} description={query?'尝试其他名称或清除筛选。':snapshot.error?'设备读取失败，请重试。':'仅显示本机已检测到的连接设备。'} action={query||filter!=='all'?<Button className="dc-button" onClick={()=>{setQuery('');setFilter('all');}}>清除筛选</Button>:undefined}/>:categories.filter(category=>category.id!=='adb').map(category=>{
      const devices=visible.filter(d=>d.category===category.id);
      const card=(device:Device)=><DeviceCard key={device.id} device={device} artwork={artwork} catalog={snapshot.catalog} stale={stale} onOpen={openDevice}/>;

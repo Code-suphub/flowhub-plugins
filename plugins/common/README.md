@@ -95,3 +95,26 @@ pnpm --filter @flowhub/plugin-common run test
 ```
 
 交互示例位于公共组件预览页的「反馈与详情」。
+
+### 搜索、排序与确认操作
+
+这些组合用于 FlowHub 插件内。管理页已有的 Ant Design 表格、抽屉和 Modal 继续使用原组件。独立插件与桌面卡片没有统一的 Ant Design 运行环境，以下组合复用已打包的 Button、SearchInput、Toolbar 和原生 DialogShell。Ant Design 的列表排序示例还需额外的拖放库，插件这里仅需组内拖动和键盘移动。
+
+- `IconButton` 必填 `label`，同时提供无障碍名称和默认悬停提示。图标应标记为装饰元素。
+- `SearchToolbar` 的 ref 指向输入框，清空只更新 query。筛选和操作通过 children 传入，固定范围可传 `search={null}`。
+- `SortableSettingsList` 每组使用独立实例和稳定唯一的字符串 key。固定项传 `fixed`，仍可操作其 content。移动时回调源和目标 key，由调用方更新数据并保留隐藏项。上下移按钮允许连续键盘操作，边界不移动。
+- `ConfirmDialog` 初始聚焦取消。业务层负责异步操作、校验与关闭。传 `busy` 可在执行期间锁定确认、取消、关闭、Esc 和遮罩。
+
+```tsx
+<SearchToolbar query={query} onQueryChange={setQuery} label="设备筛选" search={{label:"搜索设备"}}>
+  {filters}
+</SearchToolbar>
+<SortableSettingsList items={columns} onMove={moveColumn} />
+<IconButton label="恢复列顺序" onClick={()=>setOpen(true)}><ResetIcon aria-hidden /></IconButton>
+<ConfirmDialog open={open} title="恢复列顺序？" confirmLabel="恢复顺序"
+  onDismiss={()=>setOpen(false)} onConfirm={()=>{resetColumns();setOpen(false);}}>
+  保留当前筛选条件。
+</ConfirmDialog>
+```
+
+在 `plugins/resource-monitor` 执行 `pnpm run gallery` 后打开 `dist/gallery.html`，用「显示设置」调整两种表格的列顺序，再用「恢复列顺序」验证确认和取消。

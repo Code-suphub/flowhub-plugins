@@ -588,6 +588,20 @@
     assert(saved.metricOrder.join(',')==='footprint,cpu,memory,accounting','metric order not saved');
     assert(saved.title==='Saved title'&&saved.summaryLayout==='compact'&&saved.sort==='cpu'&&saved.display==='top'&&saved.limit===3&&saved.showFootprint&&saved.showRss&&saved.showAccounting&&saved.groupId==='app:5','saved configuration changed');
     checks.push('editor early save registration and initialized configuration');
+    editor.send({type:'flowhub:widget-init',context:{preview:true,config:{title:'Drag',showFootprint:false,showRss:true,showAccounting:true},snapshot}});
+    const metricRow=key=>doc(editor).querySelector('.metric-editor-row[data-key="'+key+'"]');
+    await wait(()=>previewTitle()==='Drag'&&metricRow('footprint')?.dataset.fixed==='true','hidden metric not ready');
+    const view=doc(editor).defaultView;
+    const dataTransfer=new view.DataTransfer();
+    for(const [key,type] of [['accounting','dragstart'],['cpu','dragover'],['cpu','drop'],['accounting','dragend']]){
+      metricRow(key).dispatchEvent(new view.DragEvent(type,{bubbles:true,cancelable:true,dataTransfer}));
+    }
+    await wait(()=>doc(editor).querySelector('.metric-editor-row')?.dataset.key==='accounting','drag did not move accounting');
+    editor.send({type:'flowhub:widget-save',id:'drag-order'});
+    await wait(()=>editor.messages.some(message=>message.id==='drag-order'),'dragged order not saved');
+    const dragged=editor.messages.find(message=>message.id==='drag-order').config;
+    assert(!dragged.showFootprint&&dragged.metricOrder.join(',')==='accounting,footprint,cpu,memory','drag moved a hidden metric');
+    checks.push('drag order preserves hidden metric slots');
     editor.send({type:'flowhub:widget-editor-change',change:{title:'New title'}});
     await wait(()=>previewTitle()==='New title','editor preview did not mirror a title change');
     editor.send({type:'flowhub:widget-init',context:{preview:true,overviewVisible:true,config:{title:'Paired',summaryLayout:'auto'},snapshot}});

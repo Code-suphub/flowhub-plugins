@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent} from 'react';
 import {
-  Button, Checkbox, DialogShell, EmptyState, Field, FormSection, HelpPopover, Input,
+  Button, Checkbox, ConfirmDialog, IconButton, EmptyState, Field, FormSection, HelpPopover, Input,
   DetailList, InlineNotice, ItemCount, StatusDot, PageHeader, SearchInput, Select, Tabs,
 } from '@flowhub/plugin-common/react';
 import type {
@@ -364,7 +364,7 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
       {readOnly?<InlineNotice className="docker-preview" appearance="plain">只读模拟预览 · 不连接 Docker，不执行操作</InlineNotice>:null}
       {error?<InlineNotice className="docker-alert" tone="error">{error}</InlineNotice>:null}
       {notice?<InlineNotice className="docker-notice" tone={notice.tone} role={notice.tone==='warning'?'alert':'status'}
-        action={<Button size="xs" variant="ghost" aria-label="关闭通知" title="关闭通知" onClick={()=>setNotice(null)}>×</Button>}>
+        action={<IconButton label="关闭通知" onClick={()=>setNotice(null)}>×</IconButton>}>
         {notice.text}
       </InlineNotice>:null}
       {scope==='settings'?<SettingsPanel settings={settings} theme={theme} context={data.context} onSave={saveSettings} onReset={resetSettings}/>:null}
@@ -391,8 +391,12 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
       </section>
     </div>
     {creating?<ResourceCreate key={data.context+creating} kind={creating} context={data.context} api={activeApi} readOnly={readOnly} onClose={()=>setCreating(null)} onBusy={setResourceBusy} onSaved={async()=>{setQuery('');notify('资源已创建', 'success');await refresh(true);}}/>:null}
-    <DialogShell className="docker-confirm-dialog" contentClassName="docker-confirm-content" open={Boolean(confirm)} onOpenChange={open=>{if(!open&&!operationBusy){setConfirm(null);setConfirmError('');}}} onCancel={event=>{if(operationBusy)event.preventDefault();}} title={confirm?.title || ''} description="请核对 Docker 环境、对象和影响范围后确认。" footer={<><Button disabled={operationBusy} onClick={()=>setConfirm(null)}>取消</Button><Button variant="danger" disabled={operationBusy || loading || Boolean(error) || Boolean(confirm?.requireName && confirmName!==confirm.requireName)} onClick={()=>void confirmAction()}>{operationBusy?'执行中…':confirm?.prune?'确认清理 '+confirm.prune.targets.length+' 个镜像':confirm?.method==='volume_remove'?'永久删除卷':'确认操作'}</Button></>}>
+    <ConfirmDialog className="docker-confirm-dialog" contentClassName="docker-confirm-content"
+      open={Boolean(confirm)} title={confirm?.title || ''} description="请核对 Docker 环境、对象和影响范围后确认。"
+      danger busy={operationBusy} onDismiss={()=>{setConfirm(null);setConfirmError('');}}
+      disabled={loading || Boolean(error) || Boolean(confirm?.requireName && confirmName!==confirm.requireName)}
+      onConfirm={()=>void confirmAction()} confirmLabel={confirm?.prune?'确认清理 '+confirm.prune.targets.length+' 个镜像':confirm?.method==='volume_remove'?'永久删除卷':'确认操作'}>
       {confirm?<>{confirmError?<p className="docker-error" role="alert">{confirmError}</p>:null}{error?<p className="docker-error" role="alert">资源列表读取失败，请取消并成功刷新后重新确认。</p>:null}{confirm.prune?<><ImagePrunePreview plan={confirm.prune}/>{confirmError?<Button size="sm" disabled={operationBusy} onClick={()=>{setConfirm(null);void prepareImagePrune();}}>重新预览</Button>:null}</>:<p className="docker-confirm-text">{confirm.description}</p>}{confirm.requireName?<Field label="输入完整名称确认删除" htmlFor="docker-confirm-name"><Input id="docker-confirm-name" autoComplete="off" value={confirmName} disabled={operationBusy} onChange={event=>setConfirmName(event.target.value)}/></Field>:null}</>:null}
-    </DialogShell>
+    </ConfirmDialog>
   </main>;
 }

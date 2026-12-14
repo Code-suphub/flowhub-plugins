@@ -1,7 +1,7 @@
 import {Fragment,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Modal, Table} from 'antd';
-import {Button, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogShell, ItemCount, StatusDot, PageHeader, SearchInput, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import {Button, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogShell, ItemCount, StatusDot, PageHeader, ConfirmDialog, SortableSettingsList, SearchToolbar, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
 import '../src/styles.css';
@@ -14,6 +14,12 @@ const rows = [
   {name:'Docker', count:6, memory:842, cpu:1.3},
   {name:'备忘录', count:1, memory:74, cpu:0.2},
 ];
+const metrics = [
+  {key:'count',label:'进程数',unit:''},
+  {key:'memory',label:'内存',unit:' MiB'},
+  {key:'cpu',label:'CPU',unit:'%'},
+] as const;
+type Metric = typeof metrics[number];
 const params = new URLSearchParams(location.search);
 const html = document.documentElement;
 const scheme = [{value:'light',label:'浅色'},{value:'dark',label:'深色'}];
@@ -72,6 +78,7 @@ function FeedbackSample() {
 }
 
 function Sample() {
+  const [columns,setColumns] = useState<readonly Metric[]>(metrics);
   const [feedback,setFeedback] = useState(false);
   const [overlay,setOverlay] = useState('');
   const [query,setQuery] = useState('');
@@ -93,11 +100,10 @@ function Sample() {
       </Toolbar>
     </PageHeader>
     {feedback?<FeedbackSample/>:<section className="sample-body">
-      <Toolbar label="筛选与显示" appearance="plain">
-        <SearchInput aria-label="搜索应用" placeholder="搜索应用" value={query}
-          onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>
+      <SearchToolbar label="筛选与显示" query={query} onQueryChange={setQuery}
+        search={{label:'搜索应用',placeholder:'搜索应用'}}>
         {options}
-      </Toolbar>
+      </SearchToolbar>
       <Toolbar label="采样状态与筛选" appearance="plain">
         <SegmentedControl label="CPU 筛选" radioName="cpu-filter" value={scope} onChange={setScope} options={[
           {value:'all',label:<>全部 <ItemCount value={matched.length}/></>},
@@ -109,26 +115,43 @@ function Sample() {
         scroll={{x:530}} locale={{emptyText:'没有匹配的应用'}} showSorterTooltip={false}
         columns={[
           {title:'应用',dataIndex:'name',fixed:'start',width:136},
-          {title:'进程数',dataIndex:'count',align:'right',sorter:(a,b)=>a.count-b.count},
-          {title:'内存',dataIndex:'memory',align:'right',render:value=>value+' MiB',sorter:(a,b)=>a.memory-b.memory},
-          {title:'CPU',dataIndex:'cpu',align:'right',render:value=>value+'%',sorter:(a,b)=>a.cpu-b.cpu,defaultSortOrder:'descend'},
+          ...columns.map(({key,label,unit})=>({
+            title:label, dataIndex:key, align:'right' as const,
+            render:(value:number)=>value+unit,
+            sorter:(a:typeof rows[number],b:typeof rows[number])=>a[key]-b[key],
+            defaultSortOrder:key==='cpu'?'descend' as const:undefined,
+          })),
         ]}/>:<DataTable rows={visible} getRowKey={row=>row.name} tableClassName="min-w-[530px]"
           caption="应用与进程" emptyState="没有匹配的应用" columns={[
             {key:'app',header:'应用',accessor:'name'},
-            {key:'count',header:'进程数',accessor:'count'},
-            {key:'memory',header:'内存',render:row=>row.memory+' MiB'},
-            {key:'cpu',header:'CPU',render:row=>row.cpu+'%'},
+            ...columns.map(({key,label,unit})=>({key,header:label,render:(row:typeof rows[number])=>row[key]+unit})),
           ]}/>}
-      <p role="status">共 {visible.length} 个应用</p>
+      <Toolbar label="显示结果" appearance="plain">
+        <p role="status">共 {visible.length} 个应用</p>
+        <Button size="xs" variant="ghost" onClick={()=>setOverlay('reset')}>恢复列顺序</Button>
+      </Toolbar>
     </section>}
     <DialogShell title="表格显示" open={overlay==='dialog'} onOpenChange={open=>{if(!open) close();}}>
       <div className="p-4">{options}</div>
     </DialogShell>
+    <ConfirmDialog open={overlay==='reset'} title="恢复默认列顺序？" confirmLabel="恢复顺序"
+      onDismiss={close} onConfirm={()=>{setColumns(metrics);close();}}>
+      按进程数、内存、CPU 排列，保留当前筛选条件。
+    </ConfirmDialog>
     <Modal title="恢复默认显示？" open={overlay==='modal'} onCancel={close} cancelText="取消" okText="恢复默认"
-      onOk={()=>{setTable('antd');setQuery('');setScope('all');close();}}>恢复固定列并清空搜索和筛选条件。</Modal>
+      onOk={()=>{setColumns(metrics);setTable('antd');setQuery('');setScope('all');close();}}>恢复固定列和默认列顺序，并清空搜索和筛选条件。</Modal>
     <ResourceDrawer title="显示设置" open={overlay==='drawer'} onClose={close}>
       <div className="sample-body">
         <strong>表格类型</strong>{options}
+        <FormSection legend="列顺序" appearance="plain">
+          <SortableSettingsList items={columns} onMove={(from,to)=>{
+            const next=[...columns];
+            const start=next.findIndex(item=>item.key===from);
+            const end=next.findIndex(item=>item.key===to);
+            next.splice(end,0,...next.splice(start,1));
+            setColumns(next);
+          }}/>
+        </FormSection>
         <strong>状态标记示例</strong>
         <span className="sample-status"><StatusDot/>等待采样</span>
         <span className="sample-status"><StatusDot tone="positive"/>采样正常</span>
