@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { cx } from "./cx";
 import "./widget-editor-layout.css";
 
@@ -20,4 +20,14 @@ export function WidgetEditorLayout({
     </section>
     {children}
   </div>;
+}
+
+export interface WidgetPreviewCardProps extends Omit<HTMLAttributes<HTMLDivElement>, "inert"> {
+  /** Opt in only for preview-specific controls, never for live card actions. */
+  interactive?: boolean;
+}
+
+/** A clipped preview surface. The host supplies the same material as the desktop. */
+export function WidgetPreviewCard({ interactive = false, className, ...props }: WidgetPreviewCardProps) {
+  return <div {...props} className={cx("fh-widget-preview-card", className)} inert={!interactive} />;
 }

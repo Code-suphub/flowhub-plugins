@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -509,4 +509,14 @@ test("SettingRow 通过原生标签切换，禁用行不响应，样例不改变
   await click(query("label"));
   assert.deepEqual(changes,[true]);
   assert.ok(query(".fh-setting-row--compact"));
+});
+
+test("WidgetPreviewCard defaults to inert and keeps the same node for preview controls",async()=>{
+  await render(h(WidgetPreviewCard,{className:"example","data-folded":true},"卡片"));
+  const card=query(".fh-widget-preview-card.example");
+  assert.ok(card.hasAttribute("inert"));
+  assert.equal(card.dataset.folded,"true");
+  await render(h(WidgetPreviewCard,{interactive:true},"设置"));
+  assert.equal(card,query(".fh-widget-preview-card"));
+  assert.equal(card.hasAttribute("inert"),false);
 });

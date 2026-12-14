@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, SettingRow, Combobox, DisclosureChevron, Field, Tabs, WidgetEditorLayout } from '@flowhub/plugin-common/react';
+import { Button, SettingRow, Combobox, DisclosureChevron, Field, Tabs, WidgetEditorLayout, WidgetPreviewCard } from '@flowhub/plugin-common/react';
 import { Card } from '../widget/CardContent';
 import { expiry, flag, traffic } from '../widget/metadata.cjs';
 import { displayOrder } from '../widget/order';
@@ -139,7 +139,7 @@ export function App() {
         <Button size="xs" variant="ghost" aria-pressed={!compare} onClick={() => setCompare(false)}>实时预览</Button>
         <Button size="xs" variant="ghost" aria-pressed={compare} onClick={() => setCompare(true)}>修改前</Button>
       </div>
-      <div className="preview-card" style={{ width: size.width, height: size.height }} data-folded={folded}
+      <WidgetPreviewCard interactive className="preview-card" style={{ width: size.width, height: size.height }} data-folded={folded}
         data-compact={size.width < 220 || size.height <= 178}>
         {preview.row ? <Card readHistory={readHistory} context={{ config: widgetConfig(preview), title: compare ? initialTitle.current : title,
           snapshot: { rows: preview.rows }, preview: true }} /> : <span className="m-auto">{EDITOR_LABELS.selectMachine}</span>}
@@ -151,7 +151,7 @@ export function App() {
             </svg>
           </Button>
         </div>}
-      </div>
+      </WidgetPreviewCard>
       <div className="preview-size">
         <span>{customSize && !compact && !preview.useStandardSize ? '预览尺寸' : '卡片尺寸'}　{size.width} × {size.height} px</span>
         {customSize && <Button size="xs" variant="ghost"

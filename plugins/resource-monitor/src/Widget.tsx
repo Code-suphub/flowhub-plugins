@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Select} from 'antd';
-import {Checkbox,FormSection,Input,SortableSettingsList,WidgetEditorLayout} from '@flowhub/plugin-common/react';
+import {Checkbox,FormSection,Input,SortableSettingsList,WidgetEditorLayout,WidgetPreviewCard} from '@flowhub/plugin-common/react';
 import {SummaryLayoutPicker} from './SystemSummary';
 import {cardMetricFields,cardPreferences,cardRowLimit,cardSortOptions,visibleMetrics} from './card-preferences';
 import type {Api,Config,Context} from './types';
@@ -15,9 +15,9 @@ export function CardEditor({api,context}:{api:Api;context:Context}){
   return <WidgetEditorLayout className="monitor-editor" previewClassName="monitor-editor-preview"
     previewLabel="实时预览" preview={<>
       <span>实时预览</span>
-      <div className="monitor-preview-card" inert>
+      <WidgetPreviewCard className="monitor-preview-card">
         {(context.config||context.snapshot||context.preview!==undefined)&&<Card api={api} context={{...context,config:draft,canSaveConfig:false}}/>}
-      </div>
+      </WidgetPreviewCard>
       {context.overviewVisible&&(draft?.summaryLayout??'auto')==='auto'&&<small>整机指标已在本机概览中显示</small>}
     </>}>
     <Editor api={api} context={context} onDraft={setDraft}/>

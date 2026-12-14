@@ -558,8 +558,8 @@
     .studio-metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
   }
   .monitor-preview-card {
-    width:min(100%,360px);height:clamp(320px,65dvh,390px);color:var(--fh-text);
-    border:1px solid var(--fh-border);border-radius:18px;overflow:hidden;box-shadow:0 6px 20px #182c4012
+    width:min(100%,360px);height:clamp(320px,65dvh,390px);
+    border:1px solid var(--fh-border)
   }
   .monitor-preview-card .widget--card {height:100%}
   .monitor-preview-card .widget-settings-trigger {visibility:hidden}

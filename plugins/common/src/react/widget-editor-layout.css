@@ -18,6 +18,16 @@
     border-inline-end: 1px solid var(--fh-border, #dce4ea);
     color: var(--fh-muted, #697789);
   }
+  .fh-widget-preview-card {
+    position: relative;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--fh-text);
+    border-radius: var(--fh-radius-xl, 18px);
+    background: var(--fh-surface);
+    box-shadow: var(--fh-glass-shadow, 0 6px 20px rgb(24 44 64 / 8%));
+  }
   @media (max-width: 680px) {
     .fh-widget-editor-layout { grid-template-columns: minmax(0, 1fr); height: auto; }
     .fh-widget-preview {

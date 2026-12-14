@@ -19,6 +19,9 @@ const css = output.filter(file => file.fileName.endsWith('.css')).map(file=>file
 for (const file of ['shared/palette.css','plugin/hosted.css']) {
   css.push(await readFile(resolve(host,'app/ui',file),'utf8'));
 }
+css.push(`@media not (prefers-reduced-transparency: reduce) {
+  ${await readFile(resolve(host,'app/ui/shared/canvas-glass.css'),'utf8')}
+}`);
 const out = resolve(root,'dist/gallery.html');
 await mkdir(resolve(root,'dist'),{recursive:true});
 await writeFile(out, `<!doctype html><html lang="zh-CN" data-theme="light"><meta charset="utf-8">

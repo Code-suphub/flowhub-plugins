@@ -162,15 +162,7 @@ input {
   color: var(--fh-text); background: var(--fh-surface); font-weight: 600;
   box-shadow: 0 1px 3px #0727211a;
 }
-.preview-card {
-  display: flex;
-  position: relative;
-  max-width: 100%;
-  background: var(--fh-surface);
-  box-shadow: 0 2px 3px #0727210c,0 8px 18px #07272118;
-  border-radius: 19px;
-  overflow: hidden;
-}
+.preview-card { display: flex; }
 .preview-card[data-folded=true] { clip-path: inset(0 0 calc(100% - 46px) round 19px); }
 .preview-card[data-folded=true][data-compact=true] { clip-path: inset(0 0 calc(100% - 26px) round 13px); }
 .preview-card .card { width: 100%; }

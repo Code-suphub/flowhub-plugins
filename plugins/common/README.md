@@ -133,7 +133,7 @@ pnpm --filter @flowhub/plugin-common run test
   <TrendToolbar label="趋势范围" heading="使用率趋势">{rangePicker}</TrendToolbar>
   {chart}
 </DetailLayout>
-<WidgetEditorLayout preview={<Card config={draft}/>}>{form}</WidgetEditorLayout>
+<WidgetEditorLayout preview={<WidgetPreviewCard><Card config={draft}/></WidgetPreviewCard>}>{form}</WidgetEditorLayout>
 ```
 
 运行资源监控的 `pnpm run gallery`，切换「整机趋势」或「组件设置」可在正式页面中使用模拟数据，检查明暗主题和宽窄布局。
@@ -157,3 +157,9 @@ pnpm --filter @flowhub/plugin-common run test
 - `Sparkline` 按时间升序接收采样点。时间戳、`windowSize` 和 `maxGap` 使用相同单位。空值或超出间隔会断线，`minSpan` 控制纵轴最小跨度。曲线是装饰元素，旁边应提供指标名称与读数。
 - `StatusLabel` 使用文字表达状态，色点只作辅助。`SettingRow` 的 `sample` 仅做视觉示例，`compact` 适合紧凑的设置面板。
 - 在资源监控预览的「显示设置」里切换「显示采样状态」，关闭面板即可检查状态标签。模拟数据只影响预览。
+
+### 组件设置预览材质
+
+`WidgetPreviewCard` 提供卡片裁切、圆角与底色。插件指定尺寸，预览内容默认不可交互。需要折叠或定位表单的预览可显式传入 `interactive`，同时保持实际卡片的业务操作禁用。此容器不创建额外的弹窗或表单。
+
+宿主通过隔离帧传递玻璃开关和透明度，公共调色板为预览区和卡片提供材质，独立使用时回退为普通底色。资源监控的 `pnpm run gallery` 可在「组件设置」内切换材质，保留当前未保存的标题和排序。

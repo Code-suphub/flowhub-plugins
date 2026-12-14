@@ -1,4 +1,4 @@
-import {Fragment,useState} from 'react';
+import {Fragment,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Modal, Table} from 'antd';
 import {Button, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, SearchToolbar, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
@@ -32,8 +32,11 @@ function Gallery() {
   const [mode,setMode] = useState('light');
   const [material,setMaterial] = useState('glass');
   const [width,setWidth] = useState(900);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const syncMaterial = () => frame.current?.contentWindow?.postMessage({type:'gallery-material',material},'*');
+  useEffect(syncMaterial,[material]);
   const src = new URL(location.href);
-  src.search = new URLSearchParams({sample:'1',mode,material,page}).toString();
+  src.search = new URLSearchParams({sample:'1',mode,page}).toString();
   return <main className="gallery">
     <PageHeader title="公共组件预览">
       <Toolbar appearance="plain" label="预览环境">
@@ -46,7 +49,7 @@ function Gallery() {
       {value:'table',label:'表格与弹层'},{value:'history',label:'整机趋势'},{value:'editor',label:'组件设置'},
     ]}/>
     <div className="stage" data-mode={mode}>
-      <iframe title="正式组件交互示例" src={src.href} style={{width}}/>
+      <iframe ref={frame} onLoad={syncMaterial} title="正式组件交互示例" src={src.href} style={{width}}/>
     </div>
     <p>模拟数据 · {page==='history'?'切换整机指标和时间范围，聚焦曲线后可用方向键查看采样。':
       page==='editor'?'调整显示指标和顺序，卡片随草稿更新。切换页面将重置草稿。':
@@ -174,8 +177,12 @@ function Sample() {
 const sample = params.has('sample') && window !== window.parent;
 if (sample) {
   html.dataset.theme = params.get('mode')==='dark'?'dark':'light';
-  html.toggleAttribute('data-fh-detail',params.get('page')!=='editor');
-  html.toggleAttribute('data-fh-glass-detail',params.get('page')!=='editor'&&params.get('material')==='glass');
+  const surface=params.get('page')==='editor'?'editor':'detail';
+  html.toggleAttribute('data-fh-'+surface,true);
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent||event.data?.type!=='gallery-material')return;
+    html.toggleAttribute('data-fh-glass-'+surface,event.data.material==='glass');
+  });
 }
 const page=params.get('page');
 createRoot(document.getElementById('root')!).render(!sample?<Gallery/>:
