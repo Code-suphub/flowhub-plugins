@@ -1,0 +1,15 @@
+.fh-form-section--plain { border: 0; padding: 0; margin: 0; min-width: 0; }
+.fh-form-section--plain > legend {
+  padding: 0;
+  margin: 0 0 var(--fh-section-gap, 6px);
+  font-size: var(--fh-size-caption, 12px);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--fh-text);
+}
+.fh-form-section--plain > p {
+  margin: 4px 0;
+  font-size: var(--fh-size-caption, 12px);
+  color: var(--fh-muted);
+  overflow-wrap: anywhere;
+}

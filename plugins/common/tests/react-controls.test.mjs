@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -328,4 +328,25 @@ test("single-choice segments preserve native radio semantics and numeric values"
   await click(query('input[value="7"]'));
   assert.deepEqual(changes, [7]);
   assert.equal(query("input:checked").value, "1");
+});
+
+test("feedback announces only the message and preserves the retry action", async () => {
+  let retried = 0;
+  await render(h(InlineNotice,{tone:"error",action:h("button",{onClick:()=>retried++},"重试")},"读取失败"));
+  assert.equal(query('[role="alert"]').textContent,"读取失败");
+  await click(query("button"));
+  assert.equal(retried,1);
+  await render(h(InlineNotice,{tone:"progress"},"加载中"));
+  assert.equal(query('[role="status"]').textContent,"加载中");
+  await render(h(InlineNotice,{tone:"warning",role:"none"},"静态说明"));
+  assert.equal(query("[role]"),null);
+  await render(h(EmptyState,{title:"正在读取",appearance:"plain",loading:true}));
+  assert.ok(query('section[role="status"] [aria-hidden="true"]'));
+});
+
+test("plain settings keep native legend and fieldset with structured details", async () => {
+  await render(h(FormSection,{legend:"详情布局",appearance:"plain",disabled:true},
+    h(DetailList,{layout:"columns"},h("div",null,h("dt",null,"端口"),h("dd",null,"22")))));
+  assert.equal(query("fieldset:disabled > legend").textContent,"详情布局");
+  assert.equal(query('dl[data-layout="columns"] dt + dd').textContent,"22");
 });

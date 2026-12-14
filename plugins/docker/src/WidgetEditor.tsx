@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {SegmentedControl, Checkbox, Select} from '@flowhub/plugin-common/react';
+import {FormSection,SegmentedControl, Checkbox, Select} from '@flowhub/plugin-common/react';
 import type {HostContext} from './api';
 
 interface Snapshot {rows?: Array<{project?: string}>; error?: string}
@@ -28,21 +28,21 @@ export function WidgetEditor({context}: {context: HostContext}) {
   const groups = [{value:'*', label:'全部项目'}, ...projects.filter(Boolean).map(value => ({value, label:value}))];
   if (config.type === 'all') groups.push({value:'',label:'独立容器'});
   return <main className="docker-widget-editor">
-    <fieldset><legend>容器类型</legend>
+    <FormSection appearance="plain" legend="容器类型">
       <SegmentedControl label="容器类型" options={types} value={config.type} onChange={type =>
         setConfig({...config,type,project:type==='standalone'||(type==='compose'&&!config.project)?'*':config.project})}/>
-    </fieldset>
+    </FormSection>
     {config.type !== 'standalone' && <div><label htmlFor="project">显示范围</label>
       <Select id="project" aria-label="显示范围" options={groups} value={config.project} onChange={project=>setConfig({...config,project})}/>
     </div>}
-    <fieldset><legend>列表顺序</legend>
+    <FormSection appearance="plain" legend="列表顺序">
       <SegmentedControl label="列表顺序" options={orders} value={config.order} onChange={order=>setConfig({...config,order})}/>
       <p>按项目分组，组内按所选方式排列。</p>
-    </fieldset>
-    <fieldset><legend>显示内容</legend>
+    </FormSection>
+    <FormSection appearance="plain" legend="显示内容">
       <Checkbox label="显示容器类型切换栏" checked={config.showFilters} onChange={showFilters=>setConfig({...config,showFilters})}/>
       <Checkbox label="列表只显示异常容器" checked={config.onlyIssues} onChange={onlyIssues=>setConfig({...config,onlyIssues})}/>
-    </fieldset>
+    </FormSection>
     {snapshot?.error && <p role="status">{snapshot.error}</p>}
   </main>;
 }

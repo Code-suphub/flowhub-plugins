@@ -18,8 +18,7 @@
 }
 
 .docker-widget-editor {display:grid;gap:20px;padding:18px;align-content:start;background:var(--fh-surface);min-height:100dvh;font-size:13px}
-.docker-widget-editor fieldset {min-width:0;margin:0;border:0;padding:0}
-.docker-widget-editor legend,.docker-widget-editor label[for="project"] {display:block;padding:0;font-weight:600;margin-bottom:8px}
+.docker-widget-editor label[for="project"] {display:block;padding:0;font-weight:600;margin-bottom:8px}
 .docker-widget-editor fieldset>label {display:flex;min-height:36px;padding:0 10px;margin-top:4px;border-radius:9px}
 .docker-widget-editor fieldset>label:has(input:checked) {background:var(--fh-card-rest,var(--fh-surface-soft))}
 .docker-widget-editor p {margin:6px 0 0;color:var(--fh-muted);font-size:12px;overflow-wrap:anywhere}
@@ -45,12 +44,7 @@
 .docker-header p {margin-top:7px}
 .docker-header-actions {display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .docker-muted {color:var(--docker-muted);font-size:12px;line-height:1.65}
-.docker-preview {margin-bottom:16px!important;color:var(--docker-muted);font-size:11px;line-height:1.6}
-.docker-alert,.docker-notice {margin:12px 0 18px;padding:12px 14px;border:1px solid var(--docker-line);border-radius:9px;font-size:12px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
-.docker-alert {color:var(--docker-danger);border-color:color-mix(in srgb,var(--docker-danger) 40%,var(--docker-line))}
-.docker-notice {display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block:6px;color:var(--docker-ink);background:var(--docker-panel-raised)}
-.docker-notice[data-tone="success"] {color:var(--fh-positive);background:var(--fh-positive-soft,color-mix(in srgb,var(--fh-positive) 10%,var(--docker-panel)))}
-.docker-notice[data-tone="warning"] {color:var(--fh-warning);background:var(--fh-warning-soft)}
+.docker-preview,.docker-alert,.docker-notice {margin:0 0 12px}
 .docker-notice>button {flex:none;font-size:16px}
 .docker-workspace {min-width:0}
 .docker-workspace[hidden],.docker-sidebar[hidden],.docker-detail[hidden] {display:none}
@@ -112,9 +106,6 @@
 .docker-overview-content {padding-top:8px}
 .docker-overview-content h3 {margin:25px 0 12px;font-size:13px;font-weight:600}
 .docker-project-note {padding:8px 0;font-size:12px;color:var(--docker-muted)}
-.docker-detail-grid {display:grid;grid-template-columns:112px minmax(0,1fr);gap:14px 20px;margin:0;font-size:12px}
-.docker-detail-grid dt {color:var(--docker-muted)}
-.docker-detail-grid dd {margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
 .docker-member-row {display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding:13px 14px;margin:8px 0;border:1px solid var(--docker-line);border-radius:9px;background:var(--docker-panel);color:var(--docker-ink);font-size:12px;text-align:left}
 .docker-member-row:hover {border-color:var(--docker-accent)}
 .docker-member-row>span {min-width:0;overflow-wrap:anywhere}
@@ -125,8 +116,6 @@
 .docker-metrics strong {display:block;margin-top:9px;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .docker-error {color:var(--docker-danger);font-size:12px;line-height:1.7;margin:12px 0!important}
 .docker-image-delete-reason {flex-basis:100%;font-size:12px;color:var(--docker-muted);line-height:1.6}
-.docker-loading,.docker-detail-error {padding:22px 0;font-size:12px;color:var(--docker-muted)}
-.docker-detail-error {display:grid;justify-items:start;gap:12px}
 .docker-prune-preview {display:grid; gap:12px; font-size:12px; line-height:1.6}
 .docker-prune-preview strong {color:var(--fh-text)}
 .docker-prune-targets {display:grid; gap:10px; margin:0; padding:0; list-style:none}
@@ -207,7 +196,6 @@
   .docker-browser-toolbar .fh-search-input {max-width:none}
   .docker-detail-heading {gap:10px}
   .docker-detail-heading h2 {font-size:20px}
-  .docker-detail-grid {grid-template-columns:85px minmax(0,1fr);gap:12px}
   .docker-member-row {gap:10px}
   .docker-badge {max-width:110px}
   .docker-settings-form {grid-template-columns:minmax(0,1fr)}

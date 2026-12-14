@@ -1,10 +1,12 @@
 import type { FieldsetHTMLAttributes, ReactNode } from "react";
 
+import "./form-section.css";
 import { cx } from "./cx";
 
 export interface FormSectionProps
   extends Omit<FieldsetHTMLAttributes<HTMLFieldSetElement>, "children"> {
   legend: ReactNode;
+  appearance?: "surface" | "plain";
   children?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
@@ -12,12 +14,22 @@ export interface FormSectionProps
 
 export function FormSection({
   legend,
+  appearance = "surface",
   description,
   actions,
   children,
   className,
   ...props
 }: FormSectionProps) {
+  if (appearance === "plain") {
+    return (
+      <fieldset {...props} className={cx("fh-form-section fh-form-section--plain", className)}>
+        <legend>{legend}{actions}</legend>
+        {description && <p>{description}</p>}
+        {children}
+      </fieldset>
+    );
+  }
   return (
     <fieldset
       className={cx(

@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
-import {Button,SegmentedControl,Checkbox,DialogShell,DisclosureChevron} from '@flowhub/plugin-common/react';
+import {FormSection,Button,SegmentedControl,Checkbox,DialogShell,DisclosureChevron} from '@flowhub/plugin-common/react';
 import {RequestDetails} from './RequestDetails';
 import {SummaryLayoutPicker,SystemSummary} from './SystemSummary';
 import {systemHistoryViews} from './history-model';
@@ -125,13 +125,12 @@ export function Card({api,context}:{api:Api;context:Context}) {
     <DialogShell open={settingsOpen} onOpenChange={setSettingsOpen} title="显示设置" className="widget-settings-dialog" contentClassName="widget-settings-content"
       footer={!api.preview?<span className="mr-auto muted text-xs" role="status">{canSave?(saveState==='saving'?'保存中…':saveState==='failed'?'未保存':'修改自动保存'):'当前无法保存卡片设置'}</span>:undefined}>
       <SummaryLayoutPicker value={preferences.summaryLayout} disabled={!canSave} onChange={summaryLayout=>change({summaryLayout})}/>
-      <fieldset className="widget-settings-group">
-        <legend>显示指标</legend>
+      <FormSection appearance="plain" legend="显示指标">
         <div className="widget-setting-metrics">
           {cardSortOptions.map(({value,label})=>value==='cpu'?null:<Checkbox key={value} label={label}
             checked={preferences[cardMetricFields[value]]} disabled={!canSave} onChange={checked=>change({[cardMetricFields[value]]:checked})} containerClassName="widget-setting-checkbox"/>)}
         </div>
-      </fieldset>
+      </FormSection>
       <CardRangePicker config={config} disabled={!canSave} onChange={change}/>
     </DialogShell>
   </main>;
@@ -142,11 +141,10 @@ export function CardRangePicker({config,disabled=false,onChange}:{
 }) {
   const rowLimit=cardRowLimit(config.limit);
   const limit=config.display==='top'?rowLimit:'all';
-  return <fieldset className="widget-settings-group">
-    <legend>显示范围</legend>
+  return <FormSection appearance="plain" legend="显示范围">
     <SegmentedControl className="widget-setting-options widget-setting-range" label="显示范围"
       value={limit} disabled={disabled}
       options={(['all',...cardLimitOptions(rowLimit)] as const).map(value=>({value,label:value==='all'?'完整列表':`前 ${value}`}))}
       onChange={value=>onChange(value==='all'?{display:'all'}:{display:'top',limit:value})}/>
-  </fieldset>;
+  </FormSection>;
 }

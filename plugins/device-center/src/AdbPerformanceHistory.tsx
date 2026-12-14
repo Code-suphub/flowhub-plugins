@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Checkbox,HistoryChart,Select,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
+import {InlineNotice,Checkbox,HistoryChart,Select,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {time} from './model';
 import {DeviceDetailDisclosure} from './AdbDetail';
@@ -48,7 +48,7 @@ export function AdbPerformanceHistory({api,id,sampledAt,online}:{api:Api;id:stri
    <h4>历史走势</h4>
    {report&&!report.enabled?<span className="dc-telemetry-paused" role="status">已暂停记录</span>:null}
   </div>
-  {error||report?.error?<p role="alert" className="dc-warning">{error||report?.error}</p>:null}
+  {error||report?.error?<InlineNotice className="dc-warning" tone="error">{error||report?.error}</InlineNotice>:null}
   {report&&readings.length?<><Tabs value={metric} onValueChange={value=>setMetric(value as Metric)}>
    <TabsList aria-label="性能曲线指标" className="mb-2 inline-flex gap-1">{metrics.map(([key,label])=><TabsTrigger className="dc-button" key={key} value={key}>{label}</TabsTrigger>)}</TabsList>
    {metrics.map(([key,label])=><TabsPanel key={key} value={key}>

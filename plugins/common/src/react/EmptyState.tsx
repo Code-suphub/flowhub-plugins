@@ -11,6 +11,8 @@ export interface EmptyStateProps extends Omit<HTMLAttributes<HTMLElement>, "titl
   icon?: ReactNode;
   eyebrow?: ReactNode;
   size?: EmptyStateSize;
+  appearance?: "surface" | "plain";
+  loading?: boolean;
 }
 
 export function EmptyState({
@@ -20,18 +22,25 @@ export function EmptyState({
   icon,
   eyebrow,
   size = "default",
+  appearance = "surface",
+  loading = false,
   className,
   ...props
 }: EmptyStateProps) {
   return (
     <section
+      role={loading ? "status" : undefined}
       {...props}
       className={cx(
-        "fh-empty-state flex flex-col items-center justify-center rounded-[12px] border border-dashed border-[var(--fh-border,#355442)] bg-[var(--fh-canvas,#0b1711)] px-6 text-center",
+        "fh-empty-state flex flex-col items-center justify-center px-6 text-center",
+        appearance === "surface" && "rounded-[12px] border border-dashed border-[var(--fh-border,#355442)] bg-[var(--fh-canvas,#0b1711)]",
         size === "compact" ? "min-h-40 py-8" : "min-h-64 py-12",
         className,
       )}
     >
+      {loading && !icon && (
+        <span aria-hidden="true" className="size-4 rounded-full border-2 border-current border-r-transparent text-[var(--fh-muted)] motion-safe:animate-spin" />
+      )}
       {icon ? (
         <div
           aria-hidden="true"

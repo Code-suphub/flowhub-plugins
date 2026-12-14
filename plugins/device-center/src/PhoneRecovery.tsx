@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Button,Checkbox,HelpPopover} from '@flowhub/plugin-common/react';
+import {InlineNotice,Button,Checkbox,HelpPopover} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 type Reply={status:'idle'|'running'|'success'|'failed'|'deferred';stage?:string;error?:string;identityVerified?:boolean;autoEnabled?:boolean;automatic?:{reason?:string;attempts?:number;maxAttempts?:number}};
 const reasons:Record<string,string>={'online':'ADB 在线','waiting-offline':'等待持续离线','cooldown':'等待下次尝试','exhausted':'自动尝试已达上限','viewing':'正在远控，暂缓恢复','phone-busy':'手机忙，等待空闲','foreground-unknown':'等待确认手机空闲','user-active':'手机正在使用','manual-required':'需要检查绑定、授权或解锁','bridge-offline':'等待 Phone Bridge 上线','upgrade-required':'请升级手机 Phone Bridge','awaiting-scan':'等待连接检查','storage-error':'自动恢复状态保存失败','start-failed':'自动恢复未能启动','recovering':'正在自动恢复'};
@@ -24,6 +24,6 @@ export function PhoneRecovery({api,id,available,disabled,onBusy}:{api:Api;id:str
   <div className="flex items-center gap-1"><Checkbox label="自动恢复" checked={reply.autoEnabled??false} disabled={api.preview||!available||configSaving} onChange={value=>void configure(value)} containerClassName="min-h-6 gap-1 text-[11px]" className="h-3.5 w-3.5"/><HelpPopover label="自动恢复规则">持续离线 90 秒后尝试恢复。失败后间隔 5 分钟，每次离线最多尝试 3 次。正在远控时等待，需要打开设置时还会确认手机空闲且已解锁。关闭开关会停止后续尝试。</HelpPopover></div>
   {reply.autoEnabled&&reply.status!=='running'?<p className="dc-detail-note" data-auto-recovery-state role="status">{reasons[reply.automatic?.reason||'']||'自动监测中'}{(reply.automatic?.attempts||0)>0?' · '+reply.automatic?.attempts+'/'+(reply.automatic?.maxAttempts||3):''}</p>:null}
   {reply.status==='running'?<p className="dc-detail-note" role="status">{stages[reply.stage||'']||'正在恢复…'}</p>:reply.status==='success'&&reply.identityVerified?<p className="dc-detail-note" role="status">ADB 已恢复，手机身份已核对</p>:null}
-  {error||reply.error?<p className="dc-warning" role="alert">{error||reply.error}</p>:null}
+  {error||reply.error?<InlineNotice className="dc-warning" tone="error">{error||reply.error}</InlineNotice>:null}
  </div>;
 }

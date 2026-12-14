@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent} from 'react';
 import {
   Button, Checkbox, DialogShell, EmptyState, Field, FormSection, HelpPopover, Input,
-  ItemCount, StatusDot, PageHeader, SearchInput, Select, Tabs,
+  DetailList, InlineNotice, ItemCount, StatusDot, PageHeader, SearchInput, Select, Tabs,
 } from '@flowhub/plugin-common/react';
 import type {
   Container, ContainerDetail, HostContext, ImageDetail, ImageSummary, ListResult,
@@ -137,23 +137,23 @@ function DetailOverview({selection, container, detail, imageDetail, imageSize, p
     return <div className="docker-overview-content"><p className="docker-project-note">{projectRows.length} 个成员容器 <HelpPopover label="项目成员说明">点击服务查看容器资源、日志与操作。</HelpPopover></p>{projectRows.map((row) => <button type="button" className="docker-member-row" key={row.id} data-docker-select={resourceKey({kind:'container',id:row.id})} onClick={event => onSelect({kind: 'container', id: row.id},event.currentTarget)}><span>{row.service || row.name}<small>{row.name} · {row.image}</small></span><small>{statusLabels[row.state] || row.state} ↗</small></button>)}</div>;
   }
   if (selection.kind === 'image' && imageDetail) {
-    return <div className="docker-overview-content"><dl className="docker-detail-grid">
+    return <div className="docker-overview-content"><DetailList>
       <dt>镜像 ID</dt><dd>{imageDetail.id}</dd><dt>全部引用</dt><dd>{[...new Set([...(imageDetail.tags ?? []), ...(imageDetail.digests ?? [])])].join('\n') || '无标签或摘要引用'}</dd>
       <dt>平台</dt><dd>{imageDetail.os || '未知'} / {imageDetail.architecture || '未知'}</dd>
       <dt>大小</dt><dd>{imageSize || (typeof imageDetail.size === 'number' ? (imageDetail.size / 1048576).toFixed(1) + ' MiB' : '未知')}</dd>
       <dt>创建时间</dt><dd>{formatDate(imageDetail.created, '未提供创建时间')}</dd><dt>摘要</dt><dd>{imageDetail.digests?.join('\n') || '无'}</dd>
-    </dl><h3>引用此镜像或其派生镜像的容器</h3>
+    </DetailList><h3>引用此镜像或其派生镜像的容器</h3>
       {imageDetail.containers.length ? imageDetail.containers.map((row) => <button type="button" className="docker-member-row" key={row.id} data-docker-select={resourceKey({kind:'container',id:row.id})} onClick={event => onSelect({kind: 'container', id: row.id},event.currentTarget)}><span>{row.name}</span><small>{statusLabels[row.state] || row.state} ↗</small></button>) : <p className="docker-muted">暂无容器引用。</p>}
     </div>;
   }
   if (!container || !detail) return <EmptyState size="compact" title="暂无可用详情"/>;
   return <div className="docker-overview-content"><div className="docker-metrics"><div><span>CPU</span><strong>{detail.stats?.CPUPerc || '—'}</strong></div><div><span>内存 / 上限</span><strong>{detail.stats?.MemUsage || '—'}</strong></div></div>
-    <dl className="docker-detail-grid"><dt>运行状态</dt><dd>{statusLabels[detail.state || container.state] || detail.state || container.state}</dd>
+    <DetailList><dt>运行状态</dt><dd>{statusLabels[detail.state || container.state] || detail.state || container.state}</dd>
       <dt>健康检查</dt><dd>{detail.health || '未配置'}</dd><dt>退出码 / 重启</dt><dd>{detail.exitCode ?? '—'} / {detail.restarts ?? '—'} 次</dd>
       <dt>最近启动</dt><dd>{formatDate(detail.started)}</dd><dt>端口映射</dt><dd>{container.ports || '无公开端口'}</dd>
       <dt>挂载目录</dt><dd>{detail.mounts?.map((mount) => (mount.Source || '未知') + ' → ' + (mount.Destination || '未知') + (mount.RW ? '' : ' (只读)')).join('\n') || '无挂载'}</dd>
       <dt>容器 ID</dt><dd>{container.id}</dd>
-    </dl>{detail.statsError ? <p className="docker-error" role="alert">{detail.statsError}</p> : null}</div>;
+    </DetailList>{detail.statsError ? <p className="docker-error" role="alert">{detail.statsError}</p> : null}</div>;
 }
 
 function SettingsPanel({settings, theme, context, onSave, onReset}: {settings: Settings; theme: string; context: string; onSave(settings: Settings, theme: string): void; onReset(): void}) {
@@ -340,7 +340,7 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
   const containerActions = actions ? <div className="docker-actions docker-actions--overview"><Button size="sm" disabled={!actions.start || actionsDisabled} onClick={() => prepareAction('start')}>启动</Button><Button size="sm" disabled={!actions.stop || actionsDisabled} onClick={() => prepareAction('stop')}>停止</Button><Button size="sm" disabled={!actions.restart || actionsDisabled} onClick={() => prepareAction('restart')}>重启</Button><Button size="sm" variant="danger" disabled={!actions.remove || actionsDisabled} onClick={() => prepareAction('container_remove')}>删除容器</Button></div> : null;
   const imageDetailReady = Boolean(selectedImage) && selection?.kind === 'image' && imageDetail?.id === selection.id;
   const imageDeleteReason = detailError ? '详情读取失败，请重试后核对删除条件。' : imageDetailReady && imageDetail.containers.length ? `被 ${imageDetail.containers.length} 个容器引用（包括已停止容器），请先处理下方关联容器。` : '';
-  const overviewContent = detailLoading ? <p className="docker-loading" role="status">正在读取详情…</p> : detailError ? <div className="docker-detail-error" role="alert"><p className="docker-error">详情读取失败：{detailError}</p><Button size="sm" onClick={() => setDetailReload(value => value + 1)}>重试读取详情</Button></div> : selection && (selection.kind==='volume'||selection.kind==='network') && resourceDetail?<ResourceDetails kind={selection.kind} info={resourceDetail} disabled={actionsDisabled} onSelect={select} onRemove={()=>prepareAction('resource_remove')}/>:selection ? <DetailOverview selection={selection} container={current} detail={detail} imageDetail={imageDetail} imageSize={selectedImage?.Size} projectRows={projectRows} onSelect={select}/> : null;
+  const overviewContent = detailLoading ? <InlineNotice tone="progress" appearance="plain">正在读取详情…</InlineNotice> : detailError ? <InlineNotice tone="error" action={<Button size="sm" onClick={() => setDetailReload(value => value + 1)}>重试读取详情</Button>}>详情读取失败：{detailError}</InlineNotice> : selection && (selection.kind==='volume'||selection.kind==='network') && resourceDetail?<ResourceDetails kind={selection.kind} info={resourceDetail} disabled={actionsDisabled} onSelect={select} onRemove={()=>prepareAction('resource_remove')}/>:selection ? <DetailOverview selection={selection} container={current} detail={detail} imageDetail={imageDetail} imageSize={selectedImage?.Size} projectRows={projectRows} onSelect={select}/> : null;
   const counts: ScopeCounts = {
     all: data.containers.length,
     compose: new Set(data.containers.map((row) => row.project).filter(Boolean)).size,
@@ -361,12 +361,12 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
         <ImagePull api={activeApi} context={data.context} visible={!selection && scope==='images'} disabled={actionsDisabled || !data.context} onComplete={async()=>{await refresh();}}/>
         <Button size="sm" onClick={()=>{notify('');setDetailReload(value=>value+1);void refresh();}} disabled={loading || operationBusy}>{loading?'刷新中…':'↻ 刷新'}</Button>
       </div></PageHeader>
-      {readOnly?<p className="docker-preview" role="status">只读模拟预览 · 不连接 Docker，不执行操作</p>:null}
-      {error?<div className="docker-alert" role="alert">{error}</div>:null}
-      {notice?<div className="docker-notice" data-tone={notice.tone}>
-        <span role={notice.tone==='warning'?'alert':'status'}>{notice.text}</span>
-        <Button size="xs" variant="ghost" aria-label="关闭通知" title="关闭通知" onClick={()=>setNotice(null)}>×</Button>
-      </div>:null}
+      {readOnly?<InlineNotice className="docker-preview" appearance="plain">只读模拟预览 · 不连接 Docker，不执行操作</InlineNotice>:null}
+      {error?<InlineNotice className="docker-alert" tone="error">{error}</InlineNotice>:null}
+      {notice?<InlineNotice className="docker-notice" tone={notice.tone} role={notice.tone==='warning'?'alert':'status'}
+        action={<Button size="xs" variant="ghost" aria-label="关闭通知" title="关闭通知" onClick={()=>setNotice(null)}>×</Button>}>
+        {notice.text}
+      </InlineNotice>:null}
       {scope==='settings'?<SettingsPanel settings={settings} theme={theme} context={data.context} onSave={saveSettings} onReset={resetSettings}/>:null}
       <section className="docker-workspace" hidden={scope==='settings'}>
         <section ref={sidebar} className="docker-sidebar docker-browser" hidden={Boolean(selection)}>

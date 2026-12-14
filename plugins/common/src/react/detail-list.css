@@ -1,0 +1,37 @@
+.fh-detail-list {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fh-size-caption, 12px);
+  line-height: 1.6;
+  column-gap: 16px;
+  color: var(--fh-text);
+}
+.fh-detail-list dt { min-width: 0; color: var(--fh-muted); overflow-wrap: anywhere; }
+.fh-detail-list dd {
+  min-width: 0;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.fh-detail-list[data-layout=rows] {
+  grid-template-columns: clamp(70px, 25%, 112px) minmax(0, 1fr);
+  row-gap: 10px;
+}
+.fh-detail-list[data-layout=columns] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(198px, 50% - 8px)), 1fr));
+  border-top: 1px solid var(--fh-card-line, var(--fh-border));
+}
+.fh-detail-list[data-layout=columns] > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 35px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--fh-card-line, var(--fh-border));
+}
+.fh-detail-list[data-layout=columns] dt { flex: none; max-width: 45%; }
+.fh-detail-list[data-layout=columns] dd { text-align: end; }

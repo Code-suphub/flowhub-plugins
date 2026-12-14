@@ -56,7 +56,7 @@
 .collection-details { margin-top: 5px; color: var(--fh-muted); font-size: 12px; }
 .collection-details summary { width: fit-content; cursor: pointer; }
 .collection-details > div { margin-top: 4px; padding-left: 12px; }
-.machine-error { margin: 7px 0 0; color: var(--fh-danger); white-space: pre-wrap; overflow-wrap: anywhere; }
+.machine-error { margin: 7px 0 0; }
 .machine-detail main { flex: 1; display: flex; flex-direction: column; padding: 0 18px; }
 .history-toolbar { flex-wrap: wrap; padding: 11px 0; }
 .history-toolbar h2 { margin: 0; font-size: 14px; font-weight: 650; }
@@ -81,7 +81,7 @@
 .chart-unit { margin-left: 3px; font-size: 11px; font-weight: 500; letter-spacing: 0; }
 .chart-plot { flex: 1; min-height: 94px; position: relative; }
 .chart-empty { display: grid; position: absolute; inset: 0; overflow: auto; place-items: center; color: var(--fh-muted); font-size: 12px; text-align: center; overflow-wrap: anywhere; }
-.chart-empty[role=alert] { color: var(--fh-danger); }
+.chart-empty .fh-notice { text-align: start; }
 .chart-card .fh-history-chart { position: absolute; inset: 0; }
 .chart-card .fh-history-chart svg { cursor: crosshair; }
 .chart-card .fh-history-chart svg > path { stroke: var(--metric-color); stroke-width: 1.5; }

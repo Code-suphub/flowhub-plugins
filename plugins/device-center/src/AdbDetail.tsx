@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react';
-import {Tabs} from '@flowhub/plugin-common/react';
+import {InlineNotice,DetailList,Tabs} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {AdbAliasRow} from './AdbPreferenceEditor';
 import {AdbMirror} from './AdbMirror';
@@ -104,8 +104,8 @@ export function AdbDeviceDetail({
           <AdbMirror key={id} api={api} id={id} unauthorized={adb.state==='unauthorized'}/>
         </div>
       </div>
-      {removed?<p className="dc-warning" role="status">设备已离开当前连接列表，以下为上次信息。</p>:null}
-      {scanError?<p className="dc-warning" role="alert">{scanError}</p>:null}
+      {removed?<InlineNotice className="dc-warning" tone="warning">设备已离开当前连接列表，以下为上次信息。</InlineNotice>:null}
+      {scanError?<InlineNotice className="dc-warning" tone="error">{scanError}</InlineNotice>:null}
     </div>
     <Tabs defaultValue="connections" className="dc-phone-tabs">
       <Tabs.List aria-label="设备详情" className="dc-phone-tablist">
@@ -131,7 +131,7 @@ export function AdbDeviceDetail({
         <BatteryHistoryContent key={id} api={api} id={id} embedded/>
       </Tabs.Panel>
       <Tabs.Panel value="info" forceMount className="dc-phone-tabpanel">
-        <dl className="dc-detail-facts dc-phone-facts">
+        <DetailList layout="columns" className="dc-detail-facts dc-phone-facts">
           <div><dt>型号</dt><dd>{adb.model||'未提供'}</dd></div>
           <div><dt>产品</dt><dd>{adb.product||'未提供'}</dd></div>
           <div className="dc-phone-identity-status"><dt>硬件身份</dt>
@@ -139,7 +139,7 @@ export function AdbDeviceDetail({
           </div>
           {verified?<div className="dc-verified-device-id"><dt>设备标识</dt><dd><code>{id}</code></dd></div>:null}
           {!adb.connections?.length&&adb.transportId?<div><dt>传输 ID</dt><dd>{adb.transportId}</dd></div>:null}
-        </dl>
+        </DetailList>
         {!api.preview?<AdbAliasRow key={id} saved={alias} disabled={removed} sharedAlias={adb.sharedAlias} save={saveAlias}/>:null}
         <p className="dc-detail-note">{historical?'上次采集于 ':'采集于 '}{time(checkedAt)} · 本机 ADB</p>
       </Tabs.Panel>

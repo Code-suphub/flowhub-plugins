@@ -1,5 +1,5 @@
 import {useEffect,useId,useLayoutEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
-import {SegmentedControl} from '@flowhub/plugin-common/react';
+import {FormSection,SegmentedControl} from '@flowhub/plugin-common/react';
 import {summaryLayouts} from './card-preferences';
 import {systemHistoryViews,type SystemHistoryView} from './history-model';
 import {bytes,cpu,startupDiskDisplay} from './model';
@@ -61,8 +61,7 @@ function CardInfoPopover({label,children}:{label:string;children:ReactNode}) {
 }
 
 export function SummaryLayoutPicker({value,disabled=false,onChange}:{value:SummaryLayout;disabled?:boolean;onChange:(value:SummaryLayout)=>void}) {
-  return <fieldset className="widget-settings-group">
-    <legend>整机摘要布局</legend>
+  return <FormSection appearance="plain" legend="整机摘要布局">
     <div className="widget-layout-picker">
       <SegmentedControl className="widget-setting-options" label="整机摘要布局"
         options={summaryLayouts} value={value} disabled={disabled} onChange={onChange}/>
@@ -77,7 +76,7 @@ export function SummaryLayoutPicker({value,disabled=false,onChange}:{value:Summa
         </CardInfoPopover>
       </div>
     </div>
-  </fieldset>;
+  </FormSection>;
 }
 
 type OpenHistory=(view:SystemHistoryView)=>void;

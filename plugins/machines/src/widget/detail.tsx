@@ -4,7 +4,7 @@ import { flag } from './metadata.cjs';
 import { usageLevel } from './level';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, DialogShell, HistoryChart, PageHeader, SegmentedControl, StatusDot, Toolbar } from '@flowhub/plugin-common/react';
+import { Button, DialogShell, HistoryChart, InlineNotice, PageHeader, SegmentedControl, StatusDot, Toolbar } from '@flowhub/plugin-common/react';
 import type { FlowHubWidgetApi, WidgetContext, WidgetDetail } from './types';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from '../monitoring/history-metrics';
 
@@ -93,7 +93,9 @@ function Chart({ metric, result, from, to, onZoom }: {
     </div>
     <div className="chart-plot" ref={plot}>
       {latest === undefined
-        ? <div className="chart-empty" role={result?.error ? 'alert' : 'status'}>{result?.error || empty}</div>
+        ? <div className="chart-empty">
+            <InlineNotice tone={!result ? 'progress' : result.error ? 'error' : 'info'} appearance="plain">{result?.error || empty}</InlineNotice>
+          </div>
         : <HistoryChart points={points} from={from} to={to} fixedRange detail
             axis={chartAxis(values, metric)} height={height}
             gapMs={Infinity} unit={unit} label={`${label}历史曲线`}
@@ -200,9 +202,9 @@ function Detail({ context }: { context: WidgetContext }) {
         <summary>采集详情</summary>
         <div>最近尝试 <time dateTime={separateAttempt.toISOString()}>{separateAttempt.toLocaleString()}</time></div>
       </details>}
-      {collectionError && <p className="machine-error" role="alert">{collectionError}</p>}
-      {error && <p className="machine-error" role="alert">{error}</p>}
-      {removed && <p className="machine-error" role="alert">目标已移除，请重新选择机器。</p>}
+      {collectionError && <InlineNotice tone="error" className="machine-error">{collectionError}</InlineNotice>}
+      {error && <InlineNotice tone="error" className="machine-error">{error}</InlineNotice>}
+      {removed && <InlineNotice tone="error" className="machine-error">目标已移除，请重新选择机器。</InlineNotice>}
     </PageHeader>
     <main>
       <Toolbar appearance="plain" className="history-toolbar" label="历史趋势范围">

@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type PointerEvent,type ReactNode} from 'react';
-import {Button,DialogShell,HelpPopover,Input,Textarea} from '@flowhub/plugin-common/react';
+import {InlineNotice,Button,DialogShell,HelpPopover,Input,Textarea} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {PhoneRecovery} from './PhoneRecovery';
 
@@ -59,7 +59,7 @@ function Viewer({api,phone,onClose}:{api:Api;phone:Phone;onClose:()=>void}) {
    {(['back','home','recents'] as const).map((type,i)=><Button key={type} className="dc-button" disabled={connecting||busy} onClick={()=>void action({type})}>{['返回','主页','最近应用'][i]}</Button>)}
    <HelpPopover label="Phone Bridge 控制说明">点击画面或按住拖动操作手机。连续截图通常每秒 1–2 帧，适合日常操作；需要流畅视频可使用 ADB 投屏。画面过期、手机旋转或锁定时拒绝操作。受保护页面由 Android 禁止截图。关闭窗口即停止采集，不保存画面。</HelpPopover>
   </div>
-  {error||actionError?<p className="dc-warning" role="alert">{error||actionError}</p>:null}
+  {error||actionError?<InlineNotice className="dc-warning" tone="error">{error||actionError}</InlineNotice>:null}
   <div className="dc-phone-screen">{frame?<img src={'data:image/jpeg;base64,'+frame.image} alt={phone.name+'实时画面'} draggable={false} onPointerDown={start} onPointerUp={finish} onPointerCancel={()=>{down.current=null;}} style={{touchAction:'none',cursor:ready&&!busy?'crosshair':'wait'}}/>:<p role="status">{connecting?'正在连接手机…':'等待可用画面'}</p>}</div>
   <form className="flex gap-2 pt-2" onSubmit={event=>{event.preventDefault();void action({type:'text',text});}}><Input className="min-w-0 flex-1" aria-label="远程输入文字" placeholder="选择手机输入框后填入文字" value={text} maxLength={1024} onChange={event=>setText(event.target.value)}/><Button type="submit" className="dc-button" disabled={!ready||busy||!text}>填入</Button></form>
  </DialogShell>;
@@ -93,18 +93,18 @@ export function PhoneBridge({api,children}:{api:Api;children:(content:PhoneBridg
     </div>
    </header>
    <div className="dc-phone-health">
-    {p.health?.accessibilityConnected===false?<p className="dc-warning">请在手机开启无障碍</p>:null}
+    {p.health?.accessibilityConnected===false?<InlineNotice className="dc-warning" tone="warning" role="none">请在手机开启无障碍</InlineNotice>:null}
     {p.health?.batteryExempt===false?<p className="dc-phone-status">手机尚未允许后台运行</p>:null}
-    {['missing','unknown'].includes(p.health?.vendorFreezeExemption||'')?<p className="dc-warning">{p.health?.vendorFreezeExemption==='missing'?'小米免冻结尚未生效，请在手机允许后台运行':'尚无法确认小米免冻结状态'}</p>:null}
+    {['missing','unknown'].includes(p.health?.vendorFreezeExemption||'')?<InlineNotice className="dc-warning" tone="warning" role="none">{p.health?.vendorFreezeExemption==='missing'?'小米免冻结尚未生效，请在手机允许后台运行':'尚无法确认小米免冻结状态'}</InlineNotice>:null}
    </div>
    <PhoneRecovery api={api} id={p.id} available={p.canRecover===true} disabled={busy} onBusy={value=>markRecovery(p.id,value)}/>
   </section>;}
  return <>
   {children({phones,renderPhone,
    addPhoneButton:<Button className="dc-button" disabled={api.preview} onClick={()=>{setError('');setPairing(true);}}>添加手机</Button>,
-   warning:error&&!pairing?<p className="dc-warning" role="alert">{error}</p>:null,
+   warning:error&&!pairing?<InlineNotice className="dc-warning" tone="error">{error}</InlineNotice>:null,
   })}
-  {pairing?<DialogShell open onOpenChange={value=>{if(!mutating){setPairing(value);if(!value)setConfig('');}}} title="添加 Phone Bridge 手机" className="dc-dialog" footer={<Button className="dc-button" disabled={busy||!config.trim()} onClick={()=>void pair()}>{mutating?'保存中…':'保存配对'}</Button>}><p className="dc-phone-status">在手机上开启 Phone Bridge 的无障碍和连接服务，再复制 FlowHub 配对配置并粘贴到这里。</p><Textarea aria-label="手机配对配置" value={config} onChange={event=>setConfig(event.target.value)} rows={8} spellCheck={false} autoComplete="off" maxLength={32768}/>{error?<p className="dc-warning" role="alert">{error}</p>:null}</DialogShell>:null}
+  {pairing?<DialogShell open onOpenChange={value=>{if(!mutating){setPairing(value);if(!value)setConfig('');}}} title="添加 Phone Bridge 手机" className="dc-dialog" footer={<Button className="dc-button" disabled={busy||!config.trim()} onClick={()=>void pair()}>{mutating?'保存中…':'保存配对'}</Button>}><p className="dc-phone-status">在手机上开启 Phone Bridge 的无障碍和连接服务，再复制 FlowHub 配对配置并粘贴到这里。</p><Textarea aria-label="手机配对配置" value={config} onChange={event=>setConfig(event.target.value)} rows={8} spellCheck={false} autoComplete="off" maxLength={32768}/>{error?<InlineNotice className="dc-warning" tone="error">{error}</InlineNotice>:null}</DialogShell>:null}
   {selected?<Viewer key={selected.id} api={api} phone={selected} onClose={()=>{setSelected(null);void load();}}/>:null}
  </>;
 }

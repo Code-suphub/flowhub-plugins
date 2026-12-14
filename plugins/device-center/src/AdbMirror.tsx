@@ -1,5 +1,5 @@
 import {useEffect,useId,useRef,useState} from 'react';
-import {Button} from '@flowhub/plugin-common/react';
+import {InlineNotice,Button} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {Icon} from './Icons';
 
@@ -46,8 +46,8 @@ export function AdbMirror({api,id,unauthorized=false}:{api:Api;id:string;unautho
   </div>
   <p className="dc-mirror-status" role="status">{api.preview?'只读预览':busy?'正在处理…':status}
    {reply.route&&status?' · '+reply.route:''}</p>
-  {!api.preview&&unauthorized?<p className="dc-warning" role="status">请先在手机上确认调试授权，然后刷新设备。</p>:null}
-  {error||reply.error?<p className="dc-warning" role="alert">{error||reply.error}</p>:null}
+  {!api.preview&&unauthorized?<InlineNotice className="dc-warning" tone="warning">请先在手机上确认调试授权，然后刷新设备。</InlineNotice>:null}
+  {error||reply.error?<InlineNotice className="dc-warning" tone="error">{error||reply.error}</InlineNotice>:null}
   <div id={helpId} className="dc-mirror-guide-content" hidden={!helpOpen}>
    <ul className="dc-mirror-help">
     <li>首次使用时，在手机开启调试并完成配对。开始投屏前会检查线路并核对手机身份。</li>

@@ -1,7 +1,7 @@
-import {useState} from 'react';
+import {Fragment,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Modal, Table} from 'antd';
-import {Button, DataTable, DialogShell, ItemCount, StatusDot, PageHeader, SearchInput, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import {Button, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogShell, ItemCount, StatusDot, PageHeader, SearchInput, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
 import '../src/styles.css';
@@ -41,7 +41,38 @@ function Gallery() {
   </main>;
 }
 
+function FeedbackSample() {
+  const [state,setState] = useState('error');
+  const [layout,setLayout] = useState<'rows'|'columns'>('columns');
+  return <section className="sample-body">
+    <FormSection appearance="plain" legend="采样反馈">
+      <SegmentedControl label="模拟采样状态" value={state} onChange={setState}
+        options={[{value:'loading',label:'加载中'},{value:'empty',label:'无数据'},
+          {value:'error',label:'失败'},{value:'stale',label:'过期'},{value:'success',label:'正常'}]}/>
+    </FormSection>
+    {state==='loading'?<EmptyState loading appearance="plain" size="compact" title="正在读取设备"/>:
+      state==='empty'?<EmptyState size="compact" appearance="plain" title="暂无连接事件" description="设备连接发生变化后会在这里记录。"/>:
+      <>
+        {state==='success'?<InlineNotice tone="success">已获取最新数据</InlineNotice>:
+          <InlineNotice tone={state==='error'?'error':'warning'}
+            action={<Button size="xs" onClick={()=>setState('success')}>重新读取</Button>}>
+            {state==='error'?'读取失败，以下为上次采集结果。':'数据已过期，建议重新读取。'}
+          </InlineNotice>}
+        <FormSection appearance="plain" legend="详情布局">
+          <SegmentedControl label="详情布局" value={layout} onChange={setLayout}
+            options={[{value:'columns',label:'分栏'},{value:'rows',label:'逐行'}] as const}/>
+        </FormSection>
+        <DetailList layout={layout}>
+          {[['设备名称','工作室显示器'],['连接方式','USB-C'],['分辨率','3840 × 2160'],['刷新率','60 Hz']].map(([key,value])=>
+            layout==='columns'?<div key={key}><dt>{key}</dt><dd>{value}</dd></div>:
+            <Fragment key={key}><dt>{key}</dt><dd>{value}</dd></Fragment>)}
+        </DetailList>
+      </>}
+  </section>;
+}
+
 function Sample() {
+  const [feedback,setFeedback] = useState(false);
   const [overlay,setOverlay] = useState('');
   const [query,setQuery] = useState('');
   const [table,setTable] = useState('antd');
@@ -53,14 +84,15 @@ function Sample() {
   const options = <SegmentedControl label="表格类型" value={table} onChange={setTable}
     options={[{value:'antd',label:'固定列'},{value:'plain',label:'基础表格'}]}/>;
   return <Theme>
-    <PageHeader title="应用与进程" className="sample-header">
+    <PageHeader title={feedback?'反馈与详情':'应用与进程'} className="sample-header">
       <Toolbar appearance="plain" label="查看弹层">
-        <Button size="sm" onClick={()=>setOverlay('dialog')}>对话框</Button>
+        <Button size="sm" onClick={()=>setFeedback(!feedback)}>{feedback?'返回表格':'反馈与详情'}</Button>
+        {!feedback&&<><Button size="sm" onClick={()=>setOverlay('dialog')}>对话框</Button>
         <Button size="sm" onClick={()=>setOverlay('modal')}>确认窗</Button>
-        <Button size="sm" onClick={()=>setOverlay('drawer')}>显示设置</Button>
+        <Button size="sm" onClick={()=>setOverlay('drawer')}>显示设置</Button></>}
       </Toolbar>
     </PageHeader>
-    <section className="sample-body">
+    {feedback?<FeedbackSample/>:<section className="sample-body">
       <Toolbar label="筛选与显示" appearance="plain">
         <SearchInput aria-label="搜索应用" placeholder="搜索应用" value={query}
           onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>
@@ -88,7 +120,7 @@ function Sample() {
             {key:'cpu',header:'CPU',render:row=>row.cpu+'%'},
           ]}/>}
       <p role="status">共 {visible.length} 个应用</p>
-    </section>
+    </section>}
     <DialogShell title="表格显示" open={overlay==='dialog'} onOpenChange={open=>{if(!open) close();}}>
       <div className="p-4">{options}</div>
     </DialogShell>

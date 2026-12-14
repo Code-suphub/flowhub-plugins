@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
-import {Button,DialogShell,EmptyState,HelpPopover,ItemCount,PageHeader,SearchInput,Tabs,Toolbar} from '@flowhub/plugin-common/react';
+import {InlineNotice,DetailList,Button,DialogShell,EmptyState,HelpPopover,ItemCount,PageHeader,SearchInput,Tabs,Toolbar} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {DeviceArt,Icon} from './Icons';
 import {AdbPreferenceEditor} from './AdbPreferenceEditor';
@@ -47,13 +47,13 @@ function AdbSection({snapshot,devices,artwork,busy,query,preview,phoneBridge,onR
  </div>
   {phoneBridge.warning}
   {thresholdOpen?<AdbPreferenceEditor kind="threshold" saved={String(snapshot.adbPreferences?.lowBatteryThreshold??30)} save={onThreshold}/>:null}
-  {report?.error?<div className="dc-warning" role="alert">{report.error}{adbDevices.length?' 以下为上次采集结果。':''}</div>:report?.at&&stale?<div className="dc-warning" role="status">ADB 数据已过期，以下为上次采集结果。</div>:null}
+  {report?.error?<InlineNotice className="dc-warning" tone="error">{report.error}{adbDevices.length?' 以下为上次采集结果。':''}</InlineNotice>:report?.at&&stale?<InlineNotice className="dc-warning" tone="warning">ADB 数据已过期，以下为上次采集结果。</InlineNotice>:null}
   {visible.some(d=>d.adb?.state==='unauthorized')?<p className="dc-adb-hint" role="status">请在 Android 设备上确认调试授权，然后刷新。</p>:null}
   {visible.length?<div className="dc-device-grid">{visible.map(device=>{
    const phone=phones.get(device.pairedPhoneId??'');
    const card=<DeviceCard key={device.id} device={device} artwork={artwork} catalog={snapshot.catalog} stale={stale} preferences={snapshot.adbPreferences} paired={!!phone} onOpen={onOpen}/>;
    return phone?<article className="dc-paired-adb-card" key={device.id}>{card}{phoneBridge.renderPhone(phone,true)}</article>:card;
-  })}</div>:!unmatched.length&&!report?.error?<EmptyState className="dc-empty dc-adb-empty" title={!report?.checkedAt?'正在读取 ADB 设备':query&&adbDevices.length?'没有匹配的 ADB 设备':'没有检测到 ADB 设备'} description={!report?.checkedAt?'首次查询可能需要几秒。':query&&adbDevices.length?'尝试搜索设备名、别名、型号、序列号或连接状态。':'连接 Android 设备并启用 USB 调试，或启动模拟器后刷新。'}/>:null}
+  })}</div>:!unmatched.length&&!report?.error?<EmptyState loading={!report?.checkedAt} appearance="plain" className="dc-empty dc-adb-empty" title={!report?.checkedAt?'正在读取 ADB 设备':query&&adbDevices.length?'没有匹配的 ADB 设备':'没有检测到 ADB 设备'} description={!report?.checkedAt?'首次查询可能需要几秒。':query&&adbDevices.length?'尝试搜索设备名、别名、型号、序列号或连接状态。':'连接 Android 设备并启用 USB 调试，或启动模拟器后刷新。'}/>:null}
   {unmatched.length?<section className="dc-unlinked-phones" aria-label="未关联 ADB 的配对手机">
    <h3>未关联 ADB 的配对手机</h3>
    <div className="dc-device-grid">{unmatched.map(phone=>phoneBridge.renderPhone(phone))}</div>
@@ -69,7 +69,7 @@ function PowerView({snapshot,stale}:{snapshot:Snapshot;stale:boolean}) {
  const powerError=p.telemetryError||p.powerSourceError;
  const measurements=[{label:'整机功耗',value:system,icon:'laptop',main:true},{label:'当前输入',value:input,icon:'power'},{label,value:battery,icon:'battery',estimate:true}];
  return <div className="dc-power"><div className="dc-power-heading"><small>{stale?'上次采样':'最近采样'} {time(p.sampledAt)}</small><span>{supply.label} · {supply.state}</span></div>
-  {powerError?<div className="dc-warning" role="status">部分供电信息读取受限：{powerError}</div>:null}
+  {powerError?<InlineNotice className="dc-warning" tone="warning">部分供电信息读取受限：{powerError}</InlineNotice>:null}
   <section className={'dc-power-metrics '+(stale?'is-stale':'')} aria-label={stale?'上次功率读数':'功率读数'}>{measurements.map(m=><article key={m.icon} className={'dc-power-metric '+(m.main?'is-primary':'')}><div className="dc-metric-label"><Icon name={m.icon}/><span>{m.label}</span></div><div className={'dc-metric-number '+(m.value===null?'is-unknown':'')}>{m.value===null?'—':watts(m.value)}{m.value!==null?<span>W</span>:null}</div><small>{m.value===null?(m.estimate&&p.batteryPresent===false?'无内置电池':'系统未提供'):m.estimate?<><em>估算</em>电压 × 电流</>:'系统报告'}</small></article>)}</section>
   <section className="dc-power-facts" aria-label="电源信息"><div><span>供电方式</span><strong>{supply.label}</strong><small>{supply.label==='未提供'?'系统未返回此信息':stale?'上次采集结果':'系统已确认'}</small></div><div><span>适配器规格</span><strong>{ratingValue?ratingValue+' W':'未提供'}</strong><small>{ratingValue?'额定功率，非实时读数':'系统未返回此信息'}</small></div><div><span>线缆能力</span><strong>{finite(p.cableLimitWatts)!==null?p.cableLimitWatts+' W':'未提供'}</strong><small>{finite(p.cableLimitWatts)!==null?'系统报告':'系统未返回此信息'}</small></div></section>
   <div className="dc-power-note"><Icon name="info"/><span>功率可能异步采样，三项读数不保证相加相等。</span><HelpPopover label="功率与采样说明"><p>适配器额定功率不代表实际输入。整机功耗不包含独立供电的显示器等外设功耗。</p><p>{p.note||p.powerUnavailableReason||'系统传感器可用性因机型而异。缺失数据不使用估算规格填补。'}</p><p>设备目录每 45 秒更新，功率按当前组件采样间隔刷新。</p></HelpPopover></div>
@@ -164,9 +164,9 @@ export function App({api}:{api:Api}) {
  const fields=detail?(detail.category==='display'?[['像素分辨率',detail.pixelResolution||'未提供'],['界面逻辑尺寸',detail.logicalResolution||'未提供'],['刷新率',detail.refreshRate||'未提供'],['屏幕类型',displayType(detail)]]:[['连接方式',categories.find(c=>c.id===detail.category)?.short||'未提供'],['系统描述',detail.detail||'未提供'],['厂商 ID',detail.vendor||'未提供'],['产品 ID',detail.productId||'未提供']]):[];
  return <Tabs value={page} onValueChange={value=>{setPage(value as Page);setEventFilter(null);}} className="dc-app">
   <PageHeader className="dc-header"><div className="dc-brand"><Icon name="laptop"/><strong>外设中心</strong></div><Tabs.List className="dc-navigation" aria-label="外设中心工作区"><Tabs.Trigger value="devices">设备</Tabs.Trigger><Tabs.Trigger value="power">供电</Tabs.Trigger><Tabs.Trigger value="events">事件</Tabs.Trigger></Tabs.List><div className="dc-header-actions">{api.preview?<span className="dc-preview">示例数据</span>:null}{!(page==='devices'&&filter==='adb')?<Button className="dc-button dc-refresh" disabled={busy} aria-label="刷新设备" onClick={()=>reload.current(true)}><Icon className={busy?'is-spinning':''} name="refresh"/><span>刷新</span></Button>:null}</div></PageHeader>
-  {(snapshot.error||stale&&snapshot.at>0)&&!(page==='devices'&&filter==='adb')?<div className="dc-warning" role={snapshot.error?'alert':'status'}>{snapshot.error?'读取失败：'+snapshot.error:'设备数据已过期'}{snapshot.at?'；以下为 '+time(snapshot.at)+' 的上次采集结果。':'。'}<Button className="dc-button" disabled={busy} onClick={()=>reload.current(true)}>重新读取</Button></div>:null}
-  {notice?<div role="status" className="dc-notice">{notice}</div>:null}
-  {settingsError&&!open?<div role="alert" className="dc-warning">{settingsError}</div>:null}
+  {(snapshot.error||stale&&snapshot.at>0)&&!(page==='devices'&&filter==='adb')?<InlineNotice className="dc-warning" tone={snapshot.error?'error':'warning'} action={<Button className="dc-button" disabled={busy} onClick={()=>reload.current(true)}>重新读取</Button>}>{snapshot.error?'读取失败：'+snapshot.error:'设备数据已过期'}{snapshot.at?'；以下为 '+time(snapshot.at)+' 的上次采集结果。':'。'}</InlineNotice>:null}
+  {notice?<InlineNotice className="dc-notice" tone="info">{notice}</InlineNotice>:null}
+  {settingsError&&!open?<InlineNotice className="dc-warning" tone="error">{settingsError}</InlineNotice>:null}
   <div className="dc-workspace" ref={scrollRef} onScroll={event=>{scrolls.current[page]=event.currentTarget.scrollTop;}}>
    <Tabs.Panel value="devices" forceMount className="dc-devices" tabIndex={-1}>
     <Toolbar appearance="plain" label="设备搜索与筛选" className="dc-toolbar">
@@ -178,7 +178,7 @@ export function App({api}:{api:Api}) {
      </div>
      <div className="dc-filters" role="group" aria-label="设备分类">{[{id:'all',short:'全部'},...categories].map(category=><Button variant="ghost" className="dc-button dc-filter" key={category.id} data-category={category.id} aria-pressed={filter===category.id} onClick={()=>setFilter(category.id as Filter)}>{category.short}<ItemCount value={category.id==='all'?connected.length:connected.filter(d=>d.category===category.id).length}/></Button>)}</div><HelpPopover label="设备图标说明">桌面组件、设备卡片和详情共用设备图片。匹配到已收录型号时使用缓存的参考图片，其他设备使用 macOS 家族示意图或包内彩色插图。</HelpPopover>
     </Toolbar>
-    {filter==='adb'?null:!snapshot.at&&!snapshot.error?<EmptyState className="dc-empty" title="正在读取设备" description="首次设备扫描可能需要一些时间。"/>:!visible.length?<EmptyState className="dc-empty" title={query?'未找到匹配设备':'当前没有检测到设备'} description={query?'尝试其他名称或清除筛选。':snapshot.error?'设备读取失败，请重试。':'仅显示本机已检测到的连接设备。'} action={query||filter!=='all'?<Button className="dc-button" onClick={()=>{setQuery('');setFilter('all');}}>清除筛选</Button>:undefined}/>:categories.filter(category=>category.id!=='adb').map(category=>{
+    {filter==='adb'?null:!snapshot.at&&!snapshot.error?<EmptyState loading appearance="plain" className="dc-empty" title="正在读取设备" description="首次设备扫描可能需要一些时间。"/>:!visible.length?<EmptyState className="dc-empty" title={query?'未找到匹配设备':'当前没有检测到设备'} description={query?'尝试其他名称或清除筛选。':snapshot.error?'设备读取失败，请重试。':'仅显示本机已检测到的连接设备。'} action={query||filter!=='all'?<Button className="dc-button" onClick={()=>{setQuery('');setFilter('all');}}>清除筛选</Button>:undefined}/>:categories.filter(category=>category.id!=='adb').map(category=>{
      const devices=visible.filter(d=>d.category===category.id);
      const card=(device:Device)=><DeviceCard key={device.id} device={device} artwork={artwork} catalog={snapshot.catalog} stale={stale} onOpen={openDevice}/>;
      return devices.length?<section key={category.id} className="dc-group"><div className="dc-group-heading"><h2><Icon name={category.id}/>{category.label}<small>({devices.length})</small></h2>{category.id==='display'?<Button className="dc-button dc-display-settings" disabled={api.preview||settingsBusy} title={api.preview?'只读预览不打开系统设置':'在 macOS 中调整分辨率、刷新率、镜像／扩展和屏幕排列'} onClick={()=>void openDisplaySettings()}><Icon name="external"/>{settingsBusy?'正在打开…':'显示设置'}</Button>:null}</div>{category.id==='usb'?<UsbTree devices={devices} renderCard={card}/>:<div className="dc-device-grid">{devices.map(card)}</div>}</section>:null;
@@ -194,7 +194,7 @@ export function App({api}:{api:Api}) {
      {eventFilter?<Button className="dc-button" onClick={()=>setEventFilter(null)}>全部事件</Button>:null}
      <HelpPopover label="事件记录说明">最近 60 条连接事件保存在本机，重启后仍可查看。每次启动的首次扫描建立基线。蓝牙、USB 和显示器每 45 秒扫描，ADB 约每 10 秒检查，可能漏过两次扫描之间的短暂变化。</HelpPopover>
     </div>
-    {snapshot.eventHistoryError?<p className="dc-warning" role="alert">{snapshot.eventHistoryError}</p>:null}
+    {snapshot.eventHistoryError?<InlineNotice className="dc-warning" tone="error">{snapshot.eventHistoryError}</InlineNotice>:null}
     {events.length?events.map((event,index)=><div className="dc-event" key={event.at+'-'+index}><Icon name={event.category}/><div><strong>{eventFilter?.name||event.name}</strong><small>{eventLabel(event)}</small></div><time>{eventTime(event.at)}</time></div>):<EmptyState className="dc-empty" title="暂无连接事件" description="后续扫描观察到变化时会在这里记录。"/>}
    </Tabs.Panel>
   </div>
@@ -207,7 +207,7 @@ export function App({api}:{api:Api}) {
      recentEvents={recentEvents} checkedAt={snapshot.adb?.at} scanError={snapshot.adb?.error}
      alias={deviceAlias(detail,snapshot.adbPreferences)}
      saveAlias={alias=>saveAdbPreference('adb_set_alias',{id:detail.id,alias})}
-   />:detail?<><div className="dc-detail-hero"><DeviceArt device={detail} artwork={artwork} catalog={snapshot.catalog}/><div><h3>{detailName}</h3><p>{removed?'本次扫描未检测到':stale?'上次采集结果':'已连接'}</p></div>{level!==null?<strong className={'dc-detail-battery '+(lowBattery?'low':'')} aria-label={lowBattery?`低电量 ${level}%`:undefined}>{level}<small>%</small></strong>:detail.category==='display'?<strong className="dc-detail-spec">{displaySpec(detail)}</strong>:null}</div>{removed?<p className="dc-warning" role="status">设备已离开当前连接列表，以下为上次信息。</p>:null}
+   />:detail?<><div className="dc-detail-hero"><DeviceArt device={detail} artwork={artwork} catalog={snapshot.catalog}/><div><h3>{detailName}</h3><p>{removed?'本次扫描未检测到':stale?'上次采集结果':'已连接'}</p></div>{level!==null?<strong className={'dc-detail-battery '+(lowBattery?'low':'')} aria-label={lowBattery?`低电量 ${level}%`:undefined}>{level}<small>%</small></strong>:detail.category==='display'?<strong className="dc-detail-spec">{displaySpec(detail)}</strong>:null}</div>{removed?<InlineNotice className="dc-warning" tone="warning">设备已离开当前连接列表，以下为上次信息。</InlineNotice>:null}
     {detailProfile?.image?<div className="dc-device-reference">
      <span>参考图片 · {detailProfile.image.author}</span>
      <Button variant="ghost" className="dc-button" disabled={api.preview} onClick={()=>void openReference('photo')}>来源</Button>
@@ -227,14 +227,14 @@ export function App({api}:{api:Api}) {
       <div><dt>Mac / Windows 键位</dt><dd><kbd>Fn + S / A</kbd></dd></div>
      </dl>
     </section>:null}
-    {referenceError?<p role="alert" className="dc-warning">{referenceError}</p>:null}
-    <dl className="dc-detail-facts">{fields.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    {referenceError?<InlineNotice className="dc-warning" tone="error">{referenceError}</InlineNotice>:null}
+    <DetailList layout="columns" className="dc-detail-facts">{fields.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</DetailList>
     <section className="dc-recent-events" aria-label="最近连接事件">
      <h4>最近连接事件</h4>
      {recentEvents.length?<ul>{recentEvents.map((event,index)=><li key={event.at+'-'+index}><span>{eventLabel(event)}</span><time>{eventTime(event.at)}</time></li>)}</ul>:<p>暂无连接变化</p>}
     </section>
     {open&&detail.category==='bluetooth'?<BatteryHistory key={'battery-history:'+detail.id} api={api} id={detail.id}/>:null}
-    {detail.category==='display'?<><p className="dc-detail-note">点击“显示设置”，在 macOS 中选择屏幕并调整分辨率、刷新率、镜像／扩展和排列。</p>{settingsError?<p role="alert" className="dc-warning">{settingsError}</p>:null}</>:null}{level===null&&detail.category==='bluetooth'?<p className="dc-detail-note">macOS 未提供当前电量。</p>:null}<p className="dc-detail-note">{stale||removed?'上次采集于 ':'采集于 '}{time(snapshot.at)} · 数据来自 macOS</p></>:null}
+    {detail.category==='display'?<><p className="dc-detail-note">点击“显示设置”，在 macOS 中选择屏幕并调整分辨率、刷新率、镜像／扩展和排列。</p>{settingsError?<InlineNotice className="dc-warning" tone="error">{settingsError}</InlineNotice>:null}</>:null}{level===null&&detail.category==='bluetooth'?<p className="dc-detail-note">macOS 未提供当前电量。</p>:null}<p className="dc-detail-note">{stale||removed?'上次采集于 ':'采集于 '}{time(snapshot.at)} · 数据来自 macOS</p></>:null}
   </DialogShell>
  </Tabs>;
 }

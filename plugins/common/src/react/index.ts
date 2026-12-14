@@ -63,3 +63,5 @@ export { HistoryChart, type HistoryChartPoint, type HistoryChartProps } from './
 export * from "./PageHeader";
 export * from "./SegmentedControl";
 export { ItemCount, StatusDot, type StatusTone } from "./Indicators";
+export { InlineNotice, type InlineNoticeProps, type NoticeTone } from "./InlineNotice";
+export { DetailList, type DetailListProps } from "./DetailList";

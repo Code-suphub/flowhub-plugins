@@ -74,3 +74,24 @@ pnpm --filter @flowhub/plugin-common run test
 然后打开 `plugins/resource-monitor/dist/gallery.html`。主程序仓库与插件仓库同级且名为 flowhub 或 host 时可省略环境变量。
 展示页使用正式组件、管理页主题与宿主 CSS，数据来自内存，禁止联网，输出不进入插件包。
 检查明暗、普通和玻璃背景、宽窄窗口、搜索清空、排序、悬停、键盘焦点和弹层关闭。
+
+### 状态反馈、详情和紧凑设置
+
+桌面卡片和未依赖 Ant Design 的插件需要体积较小、能独立打包的控件。插件内使用以下组件，已采用 Ant Design 的管理页面继续使用 Alert 和 Descriptions，数据加载与重试由页面负责。
+
+- InlineNotice 支持 info、warning、error、success 和 progress。错误默认用 alert，普通状态用 status，静态说明可用 role="none"。操作按钮放入 action，避免与提示文字一起被读屏反复播报。
+- EmptyState 在首次加载时使用 loading，读取完成后分别显示空结果或内容。已有数据刷新时保留内容，在旁边显示反馈。appearance="plain" 可去掉外框。
+- DetailList 使用原生 dl。逐行布局直接传入 dt 和 dd，分栏布局用 div 包住每对字段，在空间不足时自动收为一列。表格仍使用 DataTable 或 Table。
+- FormSection 设置 appearance="plain" 即可用于桌面组件设置。保留原生 fieldset 和 legend，子控件通过自己的 label 标注。
+
+```tsx
+<InlineNotice tone="error" action={<Button onClick={retry}>重新读取</Button>}>
+  {errorMessage}
+</InlineNotice>
+<DetailList layout="columns">
+  <div><dt>设备名称</dt><dd>{name}</dd></div>
+  <div><dt>连接方式</dt><dd>{connection}</dd></div>
+</DetailList>
+```
+
+交互示例位于公共组件预览页的「反馈与详情」。

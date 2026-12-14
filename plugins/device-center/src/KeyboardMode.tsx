@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Button,HelpPopover,Input} from '@flowhub/plugin-common/react';
+import {InlineNotice,Button,HelpPopover,Input} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 
 type Mode='mac'|'windows';
@@ -112,6 +112,6 @@ export function KeyboardMode({api,id}:{api:Api;id:string}) {
     <dt>配置指纹</dt><dd><code>{diagnostic.configurationDigest}</code></dd>
    </dl>:null}
   </details>
-  {error?<p className="dc-keyboard-feedback dc-warning" role="alert">{error}</p>:message?<p className="dc-keyboard-feedback" role="status">{message}</p>:null}
+  {error?<InlineNotice className="dc-keyboard-feedback dc-warning" tone="error">{error}</InlineNotice>:message?<p className="dc-keyboard-feedback" role="status">{message}</p>:null}
  </section>;
 }
