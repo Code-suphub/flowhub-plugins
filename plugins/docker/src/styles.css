@@ -19,8 +19,7 @@
 
 .docker-widget-editor {display:grid;gap:20px;padding:18px;align-content:start;background:var(--fh-surface);min-height:100dvh;font-size:13px}
 .docker-widget-editor label[for="project"] {display:block;padding:0;font-weight:600;margin-bottom:8px}
-.docker-widget-editor fieldset>label {display:flex;min-height:36px;padding:0 10px;margin-top:4px;border-radius:9px}
-.docker-widget-editor fieldset>label:has(input:checked) {background:var(--fh-card-rest,var(--fh-surface-soft))}
+.docker-widget-editor .fh-setting-row + .fh-setting-row {margin-top:4px}
 .docker-widget-editor p {margin:6px 0 0;color:var(--fh-muted);font-size:12px;overflow-wrap:anywhere}
 .docker-page {--docker-ink:var(--fh-text);--docker-muted:var(--fh-muted);--docker-line:var(--fh-border);--docker-panel:var(--fh-canvas);--docker-panel-raised:var(--fh-surface);--docker-accent:var(--fh-accent);--docker-danger:var(--fh-danger);color:var(--docker-ink);min-width:0}
 .docker-page h1,.docker-page h2,.docker-page h3,.docker-page p {margin:0}
@@ -29,7 +28,7 @@
 .docker-brand {display:flex;align-items:center;gap:10px;padding:0 12px;font-size:20px;font-weight:700;letter-spacing:-.03em}
 .docker-brand>span {color:var(--docker-accent)}
 .docker-environment {display:flex;align-items:center;gap:6px;margin:18px 8px 24px;padding:8px;border:1px solid var(--docker-line);border-radius:8px;color:var(--docker-muted);font-size:11px;line-height:1.5}
-.docker-environment>span:nth-child(2) {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.docker-environment>.fh-status-label {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .docker-scope-nav {display:flex;flex-direction:column;gap:5px}
 .docker-scope-nav button {display:flex;align-items:center;gap:10px;min-height:42px;border:0;border-radius:8px;background:transparent;padding:8px 12px;color:var(--docker-muted);font-size:12px;text-align:left}
 .docker-scope-nav button:hover {background:var(--docker-panel);color:var(--docker-ink)}

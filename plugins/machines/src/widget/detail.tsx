@@ -4,7 +4,7 @@ import { flag } from './metadata.cjs';
 import { usageLevel } from './level';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { IconButton, DialogShell, HistoryChart, InlineNotice, DetailLayout, SegmentedControl, StatusDot, TrendToolbar } from '@flowhub/plugin-common/react';
+import { IconButton, DialogShell, HistoryChart, InlineNotice, DetailLayout, SegmentedControl, StatusLabel, TrendToolbar } from '@flowhub/plugin-common/react';
 import type { FlowHubWidgetApi, WidgetContext, WidgetDetail } from './types';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from '../monitoring/history-metrics';
 
@@ -178,9 +178,9 @@ function Detail({ context }: { context: WidgetContext }) {
     <DetailLayout aria-label={name} headerClassName="machine-detail-header" header={<>
       <div className="machine-detail-heading">
         <div className="machine-detail-title">
-          <h1>{country && <span aria-hidden="true">{country}</span>}{name}</h1><span className="collection-status" data-status={statusKind}>
-            <StatusDot tone={statusKind==='healthy'?'positive':statusKind==='error'?'danger':statusKind==='stale'?'warning':'neutral'}/>
-            {status}</span>
+          <h1>{country && <span aria-hidden="true">{country}</span>}{name}</h1>
+          <StatusLabel className="collection-status" data-status={statusKind}
+            tone={statusKind==='healthy'?'positive':statusKind==='error'?'danger':statusKind==='stale'?'warning':'neutral'}>{status}</StatusLabel>
         </div>
         <div className="machine-actions">
           <IconButton title="刷新数据" label="刷新数据" disabled={loading}

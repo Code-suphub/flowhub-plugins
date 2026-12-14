@@ -1,13 +1,9 @@
 @import "./palette.css";
-.card{container-type:inline-size;height:100%;min-width:0;display:flex;flex-direction:column;background:transparent}
-.card-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px 2px}
-.card-head h2{min-width:0;margin:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.status{font-size:11px;white-space:nowrap}
-.healthy{color:var(--fh-positive,#b0d8bd)}
-.error{color:var(--fh-danger,#eea28b)}
-.stale{color:var(--fh-warning,#d7c388)}
-.unknown,.empty,.row time,.values small{color:var(--fh-muted,#aaa3aa)}
-.card-body{display:flex;flex:1;min-height:0;flex-direction:column;gap:3px;overflow:auto;padding:2px 10px 6px}.overview-total{margin:5px 0 10px;color:var(--fh-accent,#f7a454);font-size:48px;font-weight:500;line-height:1.1}
+.card-head{padding:6px 10px 2px}
+.card-head h2{font-size:12px}
+.status{font-size:11px;flex:none;max-width:54%}
+.empty,.row time,.values small{color:var(--fh-muted,#aaa3aa)}
+.card-body{display:flex;flex-direction:column;gap:3px;padding:2px 10px 6px}.overview-total{margin:5px 0 10px;color:var(--fh-accent,#f7a454);font-size:48px;font-weight:500;line-height:1.1}
 .overview-total small{margin-left:6px;color:var(--fh-muted,#bab0aa);font-size:11px}
 .overview-status{display:flex;gap:12px;flex-wrap:wrap;font-size:11px}
 .row{border-bottom:1px solid color-mix(in srgb, var(--fh-border) 8.24%, transparent);padding:8px 0}
@@ -26,8 +22,6 @@
 .card--machine .card-head { flex: none; height: 48px; box-sizing: border-box; padding: 0 66px 0 14px; }
 .card--machine h2 { font-weight: 650; font-size: 15px; letter-spacing: -.32px; }
 .card--machine h2 span { margin-right: 6px; font-size: 13px; }
-.card--machine .status { display: flex; align-items: center; gap: 5px; }
-.card--machine .status::before { content: ""; background: currentColor; width: 6px; height: 6px; border-radius: 50%; }
 .card--machine .card-body { padding: 0 14px 11px; gap: 9px; overflow: hidden; }
 .trends { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .trend {

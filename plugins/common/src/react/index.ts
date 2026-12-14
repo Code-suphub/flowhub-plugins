@@ -62,7 +62,7 @@ export { HistoryChart, type HistoryChartPoint, type HistoryChartProps } from './
 
 export * from "./PageHeader";
 export * from "./SegmentedControl";
-export { ItemCount, StatusDot, type StatusTone } from "./Indicators";
+export { ItemCount, StatusDot, StatusLabel, type StatusLabelProps, type StatusTone } from "./Indicators";
 export { InlineNotice, type InlineNoticeProps, type NoticeTone } from "./InlineNotice";
 export { DetailList, type DetailListProps } from "./DetailList";
 export * from "./IconButton";
@@ -72,3 +72,6 @@ export * from "./SortableSettingsList";
 export * from "./DetailLayout";
 export * from "./MetricSummary";
 export * from "./WidgetEditorLayout";
+export * from "./WidgetCard";
+export * from "./Sparkline";
+export * from "./SettingRow";

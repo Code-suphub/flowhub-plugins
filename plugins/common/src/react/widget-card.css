@@ -1,0 +1,32 @@
+@layer base {
+  .fh-widget-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+    container-type: inline-size;
+  }
+  .fh-widget-card > :not(.fh-widget-card-body) { flex-shrink: 0; }
+  .fh-widget-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+  }
+  .fh-widget-card-head > :is(h2, strong) {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fh-widget-card-body {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+    overscroll-behavior: none;
+  }
+}

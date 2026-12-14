@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent} from 'react';
 import {
   Button, Checkbox, ConfirmDialog, IconButton, EmptyState, Field, FormSection, HelpPopover, Input,
-  DetailList, MetricSummary, InlineNotice, ItemCount, StatusDot, PageHeader, SearchInput, Select, Tabs,
+  DetailList, MetricSummary, InlineNotice, ItemCount, StatusDot, StatusLabel, PageHeader, SearchInput, Select, Tabs,
 } from '@flowhub/plugin-common/react';
 import type {
   Container, ContainerDetail, HostContext, ImageDetail, ImageSummary, ListResult,
@@ -354,7 +354,7 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
   };
 
   return <main className="docker-page docker-shell">
-    <aside className="docker-navigation-sidebar"><div className="docker-brand"><ResourceIcon kind="all"/> Docker</div><div className="docker-environment"><StatusDot/><span>{data.context || '正在连接'}</span><HelpPopover label="管理页说明">当前环境：{data.context || '正在连接'}。连接当前本机 Docker 环境，管理项目、容器、镜像、卷和网络。列表每 {settings.refreshSeconds} 秒刷新；删除需核对对象并确认。</HelpPopover></div>
+    <aside className="docker-navigation-sidebar"><div className="docker-brand"><ResourceIcon kind="all"/> Docker</div><div className="docker-environment"><StatusLabel>{data.context || '正在连接'}</StatusLabel><HelpPopover label="管理页说明">当前环境：{data.context || '正在连接'}。连接当前本机 Docker 环境，管理项目、容器、镜像、卷和网络。列表每 {settings.refreshSeconds} 秒刷新；删除需核对对象并确认。</HelpPopover></div>
       <ScopeNav scope={scope} counts={counts} onChange={changeScope} disabled={operationBusy || Boolean(confirm) || Boolean(creating)}/>
       <div className="docker-nav-footer"><Button size="sm" variant="ghost" hidden={isWidget} disabled={readOnly} onClick={()=>void activeApi.invoke('flowhub_status').catch(reason=>setError(noticeText(reason)))}>桌面悬浮窗</Button><Button size="sm" variant="ghost" hidden={Boolean(window.FlowHubTheme?.hosted)} onClick={()=>window.FlowHubTheme?.set(document.documentElement.dataset.theme==='dark'?'light':'dark')}>切换外观</Button></div>
     </aside>

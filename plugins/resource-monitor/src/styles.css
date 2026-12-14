@@ -409,7 +409,7 @@
   .script-responsibility {padding:10px;background:var(--fh-surface-soft);border-radius:7px;margin:12px 0}
   .confirm-target {display:grid;gap:5px;padding:10px 0;border-bottom:1px solid var(--fh-border)}
   .widget {min-width:0;background:var(--fh-surface)}
-  .widget--card {display:flex;flex-direction:column;height:100dvh;overflow:hidden;container-type:inline-size}
+  .widget--card {height:100dvh}
   .widget-system-summary {padding:4px 0 10px;margin-bottom:6px;border-bottom:1px solid var(--fh-border);font-variant-numeric:tabular-nums}
   .widget-summary-columns {display:none;margin:0}
   .widget-summary-columns dt,.widget-summary-columns small {font-size:11px;color:var(--fh-muted)}
@@ -426,9 +426,8 @@
     .widget-system-summary[data-layout=auto] .widget-summary-columns {display:grid}
     .widget-system-summary[data-layout=auto] .widget-summary-compact {display:none}
   }
-  .widget--card> :not(.widget-list) {flex-shrink:0}
   /* Keep absolutely positioned screen-reader labels inside the scrollport. */
-  .widget-list {position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:none;scrollbar-gutter:stable;border-radius:6px}
+  .widget-list {position:relative;scrollbar-gutter:stable;border-radius:6px}
   :is(.row-detail-scroll,.widget-list,.widget-sort):focus-visible {outline:none;box-shadow:inset 0 0 0 2px var(--focus-ring)}
   @media (forced-colors: active) {
     :is(.row-detail-scroll,.widget-list,.widget-sort):focus-visible {outline:2px solid Highlight;outline-offset:-2px}
@@ -471,7 +470,6 @@
   .widget-settings-content>footer {padding:8px 13px;font-size:var(--fh-size-micro,11px)}
   .widget-layout-picker {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px}
   .widget-setting-metrics {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 6px}
-  .widget-setting-checkbox {min-height:28px;gap:6px}
   .widget-setting-checkbox input {margin:0;width:15px;height:15px}
   .widget-setting-checkbox input:not(:checked) {background:transparent;border-color:var(--fh-control-border,var(--fh-muted))}
   .widget-settings-dialog .resource-help-popover {max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}

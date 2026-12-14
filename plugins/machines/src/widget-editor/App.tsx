@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Checkbox, Combobox, DisclosureChevron, Field, Tabs, WidgetEditorLayout } from '@flowhub/plugin-common/react';
+import { Button, SettingRow, Combobox, DisclosureChevron, Field, Tabs, WidgetEditorLayout } from '@flowhub/plugin-common/react';
 import { Card } from '../widget/CardContent';
 import { expiry, flag, traffic } from '../widget/metadata.cjs';
 import { displayOrder } from '../widget/order';
@@ -128,8 +128,8 @@ export function App() {
   const description = options.find(o => o.value === row?.id)?.label.slice((row?.name.length ?? 0) + 3);
   const choice = (key: DisplayOptionKey) => {
     const value = sample(row, key);
-    return <Checkbox key={key} checked={selected.includes(key)} aria-label={optionLabels[key]}
-      label={<>{optionLabels[key]}<small aria-hidden="true" title={value}>{value}</small></>}
+    return <SettingRow key={key} checked={selected.includes(key)} aria-label={optionLabels[key]}
+      label={optionLabels[key]} sample={value}
       onChange={checked => toggle(key, checked)} />;
   };
 

@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -457,4 +457,56 @@ test("WidgetEditorLayout preserves the draft and keyboard focus as preview updat
   await click(button);
   assert.equal(query('section[aria-label="卡片预览"] strong').textContent,"内存");
   assert.equal(document.activeElement,button);
+});
+
+test("WidgetCard 保持正文、页脚和标题操作独立，切换状态不替换根元素", async () => {
+  const card = heading => h(WidgetCard, {as:"main",heading,
+    actions:heading && h(StatusLabel, {tone:"warning"}, "过期")},
+    h(WidgetCardBody,{tabIndex:0}, "数据"),h("footer",null,"页脚"));
+  await render(card(null));
+  const main = query("main");
+  assert.equal(query(".fh-widget-card-head"),null);
+  await render(card(h("strong",null,"监控")));
+  assert.equal(query("main"),main);
+  assert.equal(query(".fh-widget-card-head strong").textContent,"监控");
+  assert.equal(query(".fh-status-label").textContent,"过期");
+  assert.equal(query(".fh-status-label .fh-status-dot").getAttribute("aria-hidden"),"true");
+  assert.equal(query(".fh-widget-card-body").nextElementSibling.tagName,"FOOTER");
+});
+
+test("Sparkline 只绘制窗口内读数，缺值和过长间隔分段，填充不相连", async () => {
+  const points = [[-10,99],[0,2],[1,3],[2,null],[3,2],[4,5],[8,1],[9,2],[10,NaN]];
+  await render(h(Sparkline,{points,windowSize:10,maxGap:2}));
+  assert.equal(document.querySelectorAll("svg g").length,3);
+  assert.match(query("g path").getAttribute("d"),/^M0\.00,/);
+  assert.equal(query("svg").getAttribute("aria-hidden"),"true");
+  assert.doesNotMatch(query("svg").outerHTML,/NaN|Infinity/);
+  for(const part of document.querySelectorAll("svg g")){
+    assert.equal(part.querySelectorAll("path").length,2);
+    assert.ok(part.lastElementChild.getAttribute("d").startsWith("M"));
+  }
+});
+
+test("Sparkline 的零值、单点、空态和并排渐变相互独立",async () => {
+  await render(h("div",null,
+    h(Sparkline,{points:[[0,0],[1,0]]}),h(Sparkline,{points:[[5,0]]}),
+    h(Sparkline,{points:[[NaN,1],[2,null]]})));
+  const [flat,single,empty]=document.querySelectorAll("svg");
+  assert.equal(flat.querySelector("path[fill=none]").getAttribute("d"),"M0.00,11.00 112.00,11.00");
+  assert.equal(single.querySelector("circle").getAttribute("cx"),"56.00");
+  assert.ok(empty.querySelector("path[stroke-dasharray]"));
+  assert.equal(new Set(Array.from(document.querySelectorAll("linearGradient"),g=>g.id)).size,3);
+});
+
+test("SettingRow 通过原生标签切换，禁用行不响应，样例不改变名称",async () => {
+  const ref=createRef();
+  const changes=[];
+  await render(h(SettingRow,{ref,label:"CPU",sample:"24%",checked:false,onChange:v=>changes.push(v)}));
+  assert.equal(query("label").htmlFor,ref.current.id);
+  assert.equal(query("small").getAttribute("aria-hidden"),"true");
+  await click(query("label"));
+  await render(h(SettingRow,{ref,label:"CPU",checked:true,compact:true,disabled:true,onChange:v=>changes.push(v)}));
+  await click(query("label"));
+  assert.deepEqual(changes,[true]);
+  assert.ok(query(".fh-setting-row--compact"));
 });

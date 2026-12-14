@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {FormSection,SegmentedControl, Checkbox, Select} from '@flowhub/plugin-common/react';
+import {FormSection,SegmentedControl, SettingRow, Select} from '@flowhub/plugin-common/react';
 import type {HostContext} from './api';
 
 interface Snapshot {rows?: Array<{project?: string}>; error?: string}
@@ -40,8 +40,8 @@ export function WidgetEditor({context}: {context: HostContext}) {
       <p>按项目分组，组内按所选方式排列。</p>
     </FormSection>
     <FormSection appearance="plain" legend="显示内容">
-      <Checkbox label="显示容器类型切换栏" checked={config.showFilters} onChange={showFilters=>setConfig({...config,showFilters})}/>
-      <Checkbox label="列表只显示异常容器" checked={config.onlyIssues} onChange={onlyIssues=>setConfig({...config,onlyIssues})}/>
+      <SettingRow label="显示容器类型切换栏" checked={config.showFilters} onChange={showFilters=>setConfig({...config,showFilters})}/>
+      <SettingRow label="列表只显示异常容器" checked={config.onlyIssues} onChange={onlyIssues=>setConfig({...config,onlyIssues})}/>
     </FormSection>
     {snapshot?.error && <p role="status">{snapshot.error}</p>}
   </main>;

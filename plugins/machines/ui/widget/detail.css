@@ -30,10 +30,7 @@
 .machine-detail-title { min-width: 0; flex-wrap: wrap; gap: 4px 10px; }
 .machine-detail-title h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .machine-detail-title h1 span { margin-right: 9px; font-size: 17px; }
-.collection-status { display: inline-flex; align-items: center; gap: 5px; color: var(--fh-muted); font-size: 12px; font-weight: 500; }
-.collection-status[data-status=healthy] { color: var(--fh-positive); }
-.collection-status[data-status=stale] { color: var(--fh-warning); }
-.collection-status[data-status=error] { color: var(--fh-danger); }
+.collection-status { font-size: 12px; font-weight: 500; }
 .machine-actions { gap: 8px; flex: none; }
 .machine-actions button, .machine-edit, .chart-head button {
   border: 1px solid var(--fh-border); border-radius: 8px; cursor: pointer; justify-content: center;

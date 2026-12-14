@@ -1,0 +1,22 @@
+.fh-checkbox.fh-setting-row {
+  display: flex;
+  gap: 8px;
+  min-height: 36px;
+  min-width: 0;
+  padding-inline: 9px;
+  border-radius: 9px;
+}
+.fh-setting-row > span {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.fh-setting-row small { margin-inline-start: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fh-setting-row:has(input:checked) { background: var(--fh-card-rest, var(--fh-surface-soft, transparent)); }
+.fh-setting-row:hover:has(input:enabled) { background: var(--fh-card-hover, var(--fh-surface-soft, transparent)); }
+.fh-setting-row:has(input:focus-visible) { outline: 2px solid var(--fh-accent); outline-offset: -2px; }
+.fh-checkbox.fh-setting-row--compact { min-height: 28px; gap: 6px; padding-inline: 0; }
+.fh-setting-row--compact:has(input:checked) { background: transparent; }

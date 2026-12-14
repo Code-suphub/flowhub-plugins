@@ -1,7 +1,7 @@
 import {Fragment,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Modal, Table} from 'antd';
-import {Button, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogShell, ItemCount, StatusDot, PageHeader, ConfirmDialog, SortableSettingsList, SearchToolbar, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import {Button, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, SearchToolbar, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
 import {LayoutSample} from './LayoutSample';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
@@ -86,6 +86,7 @@ function FeedbackSample() {
 
 function Sample() {
   const [columns,setColumns] = useState<readonly Metric[]>(metrics);
+  const [showStatus,setShowStatus] = useState(true);
   const [feedback,setFeedback] = useState(false);
   const [overlay,setOverlay] = useState('');
   const [query,setQuery] = useState('');
@@ -116,7 +117,7 @@ function Sample() {
           {value:'all',label:<>全部 <ItemCount value={matched.length}/></>},
           {value:'busy',label:<>CPU ≥ 2% <ItemCount value={busy.length}/></>},
         ]}/>
-        <span className="sample-status"><StatusDot tone="positive"/>采样正常</span>
+        {showStatus&&<StatusLabel tone="positive">采样正常</StatusLabel>}
       </Toolbar>
       {table==='antd'?<Table size="small" pagination={false} rowKey="name" dataSource={visible}
         scroll={{x:530}} locale={{emptyText:'没有匹配的应用'}} showSorterTooltip={false}
@@ -159,11 +160,12 @@ function Sample() {
             setColumns(next);
           }}/>
         </FormSection>
+        <SettingRow label="显示采样状态" sample="采样正常" checked={showStatus} onChange={setShowStatus}/>
         <strong>状态标记示例</strong>
-        <span className="sample-status"><StatusDot/>等待采样</span>
-        <span className="sample-status"><StatusDot tone="positive"/>采样正常</span>
-        <span className="sample-status"><StatusDot tone="warning"/>数据已过期</span>
-        <span className="sample-status"><StatusDot tone="danger"/>采样失败</span>
+        <StatusLabel>等待采样</StatusLabel>
+        <StatusLabel tone="positive">采样正常</StatusLabel>
+        <StatusLabel tone="warning">数据已过期</StatusLabel>
+        <StatusLabel tone="danger">采样失败</StatusLabel>
       </div>
     </ResourceDrawer>
   </Theme>;

@@ -1,4 +1,5 @@
-import {useEffect,useId,useState} from 'react';
+import {useEffect,useState} from 'react';
+import {Sparkline} from '@flowhub/plugin-common/react';
 import {ResourceHistory} from './ResourceHistory';
 import {systemHistoryViews,type ResourcePoint,type ResourceReport,type SystemHistoryView} from './history-model';
 import type {Api} from './types';
@@ -15,29 +16,14 @@ const icons={
 };
 
 function Spark({points,metric}:{points:ResourcePoint[];metric:SystemHistoryView}){
-  const id=useId(),field=fields[metric];
-  const samples=points.slice(-121).filter(p=>p[field]!=null&&Number.isFinite(p[field]));
-  const values=samples.map(p=>p[field]!);
-  const min=Math.min(...values),max=Math.max(...values);
-  const end=points.at(-1)?.at??0;
-  let line='',fill='',start=0,previous=0;
-  samples.forEach((p,i)=>{
-    const x=100-(end-p.at)/72000;
-    const y=max===min?16:29-25*(p[field]!-min)/(max-min);
-    const move=!i||p.at-samples[i-1].at>95000;
-    if(move){
-      if(i)fill+=' L'+previous+',32 '+start+',32Z';
-      start=x;
-    }
-    const command=(move?'M':'L')+x.toFixed(2)+','+y.toFixed(2);
-    line+=command;fill+=command;previous=x;
-  });
-  return <svg viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
-    <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1"><stop stopColor="currentColor" stopOpacity=".23"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/></linearGradient></defs>
-    {line.includes('L')?<><path d={fill+' L'+previous+',32 '+start+',32Z'} fill={'url(#'+id+')'}/>
-      <path d={line} fill="none" stroke="currentColor" vectorEffect="non-scaling-stroke" strokeWidth="1.5" strokeLinejoin="round"/></>:
-      <path d="M0 16H100" stroke="currentColor" opacity=".4" strokeDasharray="2 5"/>}
-  </svg>;
+  const samples=points.slice(-121);
+  const series:[number,number|null][]=[];
+  for(const [index,point] of samples.entries()){
+    const previous=samples[index-1];
+    if(previous&&(previous.run!==point.run||previous.segment!==point.segment))series.push([point.at,null]);
+    series.push([point.at,point[fields[metric]]??null]);
+  }
+  return <Sparkline points={series} windowSize={7_200_000} maxGap={95_000} size="regular"/>;
 }
 
 export function MetricStrip({api,active,select}:{api:Api;active?:SystemHistoryView;select:(id:SystemHistoryView)=>void}){

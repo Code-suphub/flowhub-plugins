@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
-import {FormSection,Button,SegmentedControl,Checkbox,DialogShell,DisclosureChevron} from '@flowhub/plugin-common/react';
+import {FormSection,Button,SegmentedControl,SettingRow,WidgetCard,WidgetCardBody,DialogShell,DisclosureChevron} from '@flowhub/plugin-common/react';
 import {RequestDetails} from './RequestDetails';
 import {SummaryLayoutPicker,SystemSummary} from './SystemSummary';
 import {systemHistoryViews} from './history-model';
@@ -72,9 +72,10 @@ export function Card({api,context}:{api:Api;context:Context}) {
   }
   const style={'--widget-metrics':metrics.length} as CSSProperties;
 
-  return <main className="widget widget--card p-3" style={style}>
-    <div className="widget-header flex items-center justify-between gap-2 mb-2">
-      <strong className="min-w-0 truncate">{config.title||context.title||'资源监控'}</strong>
+  return <WidgetCard as="main" className="widget widget--card p-3" style={style}
+    headerClassName="widget-header gap-2 mb-2"
+    heading={<strong>{config.title||context.title||'资源监控'}</strong>}
+    actions={
       <Button size="sm" className="compact-button widget-settings-trigger" aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={event=>{
         // WebKit does not focus buttons on pointer click. Give the dialog the same opener as keyboard input.
         event.currentTarget.focus({preventScroll:true});
@@ -82,14 +83,14 @@ export function Card({api,context}:{api:Api;context:Context}) {
       }}>
         显示设置<DisclosureChevron/>
       </Button>
-    </div>
+    }>
     {api.preview?<p className="muted text-xs mb-1">模拟数据</p>:null}
     {saveState==='failed'?<div className="flex items-center gap-2 text-xs warning" role="alert">卡片设置未保存<Button size="sm" disabled={!canSave} onClick={()=>change(pending.current)}>重试</Button></div>:null}
     {sortingError?<div className="warning text-xs"><p role="alert">{errorText(sortingError)}</p><RequestDetails error={sortingError}/></div>:null}
     {error||snapshot?.error||stale?<div className="warning text-xs"><p role="alert">{errorText(error||snapshot?.error||'数据已过期')}</p><RequestDetails error={error}/></div>:null}
     {!(context.overviewVisible&&preferences.summaryLayout==='auto')&&<SystemSummary system={snapshot?.system} layout={preferences.summaryLayout}
       onOpenHistory={api.preview?undefined:view=>api.navigate(systemHistoryViews[view].id)}/>}
-    <div className="widget-list" role="region" aria-label="应用资源列表，可滚动查看" tabIndex={0}>
+    <WidgetCardBody className="widget-list" role="region" aria-label="应用资源列表，可滚动查看" tabIndex={0}>
       <div className="widget-grid widget-columns muted text-xs">
         <span className="widget-identity">应用</span>
         {metrics.map(metric=><button key={metric.value} type="button" className="widget-sort" title={`按${metric.label}${sorting.key===metric.value&&sorting.order==='descend'?'升序':'降序'}排列，排行和卡片同步`}
@@ -117,7 +118,7 @@ export function Card({api,context}:{api:Api;context:Context}) {
         </button>;
       })}
       {!rows.length?<p className="muted text-xs py-4">{snapshot?.at?'当前范围暂无应用':'等待首次采样…'}</p>:null}
-    </div>
+    </WidgetCardBody>
     <footer className="flex flex-wrap items-center justify-between gap-1 mt-2 text-xs muted">
       <span>{config.display==='top'?'前 ':'全部 '}{rows.length} 项 · {hiddenSort?`按${hiddenSort} ${arrow}`:snapshot?.at?`${new Date(snapshot.at).toLocaleTimeString()} 更新`:'未采集'}</span>
       <button type="button" className="text-link" disabled={api.preview} onClick={()=>api.navigate()}>完整排行</button>
@@ -127,13 +128,13 @@ export function Card({api,context}:{api:Api;context:Context}) {
       <SummaryLayoutPicker value={preferences.summaryLayout} disabled={!canSave} onChange={summaryLayout=>change({summaryLayout})}/>
       <FormSection appearance="plain" legend="显示指标">
         <div className="widget-setting-metrics">
-          {cardSortOptions.map(({value,label})=>value==='cpu'?null:<Checkbox key={value} label={label}
+          {cardSortOptions.map(({value,label})=>value==='cpu'?null:<SettingRow compact key={value} label={label}
             checked={preferences[cardMetricFields[value]]} disabled={!canSave} onChange={checked=>change({[cardMetricFields[value]]:checked})} containerClassName="widget-setting-checkbox"/>)}
         </div>
       </FormSection>
       <CardRangePicker config={config} disabled={!canSave} onChange={change}/>
     </DialogShell>
-  </main>;
+  </WidgetCard>;
 }
 
 export function CardRangePicker({config,disabled=false,onChange}:{

@@ -137,3 +137,23 @@ pnpm --filter @flowhub/plugin-common run test
 ```
 
 运行资源监控的 `pnpm run gallery`，切换「整机趋势」或「组件设置」可在正式页面中使用模拟数据，检查明暗主题和宽窄布局。
+
+### 桌面卡片与显示设置
+
+桌面卡片独立打包，不引入管理页的 Ant Design 运行时。卡片外框使用语义化容器，设置行沿用已有的 Checkbox。机器状态的判断、单位和采样窗口由插件提供。
+
+```tsx
+<WidgetCard heading={<strong>机器监控</strong>} actions={<StatusLabel tone="positive">在线</StatusLabel>}>
+  <WidgetCardBody>
+    <span>CPU 18%</span>
+    <Sparkline points={[[0, 11], [60, 18]]} windowSize={3600} maxGap={95}/>
+  </WidgetCardBody>
+  <footer>最近 1 小时</footer>
+</WidgetCard>
+<SettingRow label="显示采样状态" checked={visible} onChange={setVisible} sample="采样正常"/>
+```
+
+- 给父容器设置高度，让 `WidgetCardBody` 单独滚动。标题、操作和页脚放在滚动区外。
+- `Sparkline` 按时间升序接收采样点。时间戳、`windowSize` 和 `maxGap` 使用相同单位。空值或超出间隔会断线，`minSpan` 控制纵轴最小跨度。曲线是装饰元素，旁边应提供指标名称与读数。
+- `StatusLabel` 使用文字表达状态，色点只作辅助。`SettingRow` 的 `sample` 仅做视觉示例，`compact` 适合紧凑的设置面板。
+- 在资源监控预览的「显示设置」里切换「显示采样状态」，关闭面板即可检查状态标签。模拟数据只影响预览。

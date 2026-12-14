@@ -6,6 +6,19 @@
   border-radius: 50%;
   background: var(--fh-muted);
 }
+
+.fh-status-label {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  color: var(--fh-muted, #697789);
+}
+.fh-status-label[data-tone=positive] { color: var(--fh-positive, #098066); }
+.fh-status-label[data-tone=warning] { color: var(--fh-warning, #b45714); }
+.fh-status-label[data-tone=danger] { color: var(--fh-danger, #c23f43); }
+.fh-status-label .fh-status-dot { background: currentColor; }
+.fh-status-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fh-status-dot[data-tone=positive] { background: var(--fh-positive); }
 .fh-status-dot[data-tone=warning] { background: var(--fh-warning); }
 .fh-status-dot[data-tone=danger] { background: var(--fh-danger); }
