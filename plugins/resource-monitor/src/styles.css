@@ -400,15 +400,6 @@
   .widget-row:disabled {cursor:default;opacity:1}
   .widget-row:hover:not(:disabled) {background:var(--fh-surface-soft)}
   .widget-settings-trigger {flex-shrink:0;gap:6px}
-  dialog.widget-settings-dialog {width:min(300px,calc(100vw - 16px));max-height:calc(100dvh - 16px);margin:8px 8px auto auto}
-  .widget-settings-dialog::backdrop {background:color-mix(in srgb,var(--fh-canvas) 35%,transparent);backdrop-filter:none}
-  .widget-settings-content {max-height:calc(100dvh - 18px);grid-template-rows:auto minmax(0,1fr)}
-  .widget-settings-content:has(>footer) {grid-template-rows:auto minmax(0,1fr) auto}
-  .widget-settings-content> :is(header,div,footer) {padding:7px 9px}
-  .widget-settings-content>header>button {width:26px;height:26px}
-  .widget-settings-group {min-width:0;padding:0;margin:0 0 7px;border:0}
-  .widget-settings-group legend {padding:0;margin:0 0 4px;color:var(--fh-muted);font-size:11px}
-  .widget-setting-checkbox {min-height:28px}
   .text-link {border:0;padding:4px 0;background:transparent;color:var(--fh-accent);font-size:12px}
   .text-link:disabled {opacity:.5}
   .background-service-record {padding:12px;border:1px solid var(--fh-border);border-radius:8px;background:var(--fh-surface)}
@@ -420,6 +411,52 @@
 
 
 @layer utilities {
+  /* Override the shared button and dialog utilities only in card settings. */
+  dialog.widget-settings-dialog {width:min(320px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 16px);margin:8px 8px auto auto}
+  .widget-settings-dialog::backdrop {background:color-mix(in srgb,var(--fh-canvas) 35%,transparent);backdrop-filter:none}
+  .widget-settings-content {max-height:calc(100dvh - 18px);grid-template-rows:auto minmax(0,1fr)}
+  .widget-settings-content:has(>footer) {grid-template-rows:auto minmax(0,1fr) auto}
+  .widget-settings-content>header {align-items:center;padding:10px 13px}
+  .widget-settings-content>header h2 {font-size:var(--fh-size-label,14px)}
+  .widget-settings-content>header>button {width:28px;height:28px}
+  .widget-settings-content>div {display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:12px;padding:12px 13px;overscroll-behavior:contain}
+  .widget-settings-content>footer {padding:8px 13px;font-size:var(--fh-size-micro,11px)}
+  .widget-settings-group {min-width:0;padding:0;margin:0;border:0}
+  .widget-settings-group legend {padding:0;margin:0 0 5px;color:var(--fh-text);font-size:var(--fh-size-caption,12px);font-weight:600}
+  .widget-layout-picker {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px}
+  .widget-setting-options {
+    display:flex;flex-wrap:wrap;gap:2px;min-width:0;padding:3px;border-radius:10px;
+    background:var(--fh-card-rest,color-mix(in srgb,var(--fh-text) 6%,transparent))
+  }
+  .widget-setting-options .compact-button {
+    flex:1 0 auto;min-width:32px;min-height:28px;padding:4px 5px;border:0;border-radius:7px;
+    color:var(--fh-text);background:transparent;white-space:nowrap;font-size:12px;font-weight:500
+  }
+  .widget-setting-options .compact-button[aria-pressed=false]:hover:not(:disabled) {background:var(--fh-card-hover,var(--fh-surface-soft))}
+  .widget-setting-options .compact-button[aria-pressed=true] {
+    color:var(--fh-text);background:var(--fh-card-pressed,var(--fh-border));font-weight:650;
+    box-shadow:inset 0 0 0 1px var(--fh-card-line,var(--fh-control-border))
+  }
+  .widget-setting-options .compact-button:focus-visible {outline:2px solid var(--fh-accent);outline-offset:-2px}
+  .widget-setting-metrics {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 6px}
+  .widget-setting-checkbox {min-height:28px;gap:6px}
+  .widget-setting-checkbox input {margin:0;width:15px;height:15px}
+  .widget-setting-checkbox input:not(:checked) {background:transparent;border-color:var(--fh-control-border,var(--fh-muted))}
+  .widget-settings-dialog .resource-help-popover {max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
+  /* A saved custom limit adds a sixth choice. Keep both rows balanced. */
+  .widget-setting-range:has(> :nth-child(6)) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media(max-width:279px) {
+    .widget-setting-range .compact-button:first-child {flex-basis:100%}
+    .widget-setting-metrics {justify-content:start;column-gap:12px}
+  }
+  @media(max-width:225px) {
+    .widget-setting-range:has(> :nth-child(6)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .widget-setting-range .compact-button:not(:first-child) {flex-basis:46%}
+  }
+  @media(forced-colors:active) {
+    .widget-setting-options .compact-button[aria-pressed=true] {outline:2px solid Highlight;outline-offset:-2px}
+  }
+
   .search-field>.fh-input {min-height:inherit;padding-inline-end:var(--search-padding-end,14px)}
   .search-field>.search-clear,button.copy-button {
     min-height:24px;padding:0 5px;border-radius:6px;letter-spacing:0;color:var(--fh-muted)

@@ -129,14 +129,14 @@ export function Card({api,context}:{api:Api;context:Context}) {
       <SummaryLayoutPicker value={preferences.summaryLayout} disabled={!canSave} onChange={summaryLayout=>change({summaryLayout})}/>
       <fieldset className="widget-settings-group">
         <legend>显示指标</legend>
-        <div className="flex flex-wrap gap-x-3">
+        <div className="widget-setting-metrics">
           {cardSortOptions.map(({value,label})=>value==='cpu'?null:<Checkbox key={value} label={label}
             checked={preferences[cardMetricFields[value]]} disabled={!canSave} onChange={checked=>change({[cardMetricFields[value]]:checked})} containerClassName="widget-setting-checkbox"/>)}
         </div>
       </fieldset>
       <fieldset className="widget-settings-group">
         <legend>显示范围</legend>
-        <div className="flex flex-wrap gap-1">{(['all',...cardLimitOptions(rowLimit)] as const).map(value=><Button key={value} size="sm" className="compact-button"
+        <div className="widget-setting-options widget-setting-range" role="group" aria-label="显示范围">{(['all',...cardLimitOptions(rowLimit)] as const).map(value=><Button key={value} size="sm" className="compact-button"
           variant={value===limit?'primary':'secondary'} aria-pressed={value===limit} disabled={!canSave} onClick={()=>change(value==='all'?{display:'all'}:{display:'top',limit:value})}>
           {value==='all'?'完整列表':`前 ${value}`}
         </Button>)}</div>

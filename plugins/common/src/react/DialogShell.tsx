@@ -69,6 +69,7 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
     const titleId = `fh-dialog-${generatedId}-title`;
     const descriptionId = `fh-dialog-${generatedId}-description`;
     const dialogRef = useRef<HTMLDialogElement | null>(null);
+    const bodyRef = useRef<HTMLDivElement | null>(null);
     const previousActiveElement = useRef<HTMLElement | null>(null);
     const wasOpen = useRef(false);
     const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -91,6 +92,9 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
           ? document.activeElement
           : null;
         dialog.showModal();
+        // A mounted dialog keeps its scroll offset between openings. Reset it
+        // once, before initial focus can scroll a specific control into view.
+        if (bodyRef.current) bodyRef.current.scrollTop = 0;
         wasOpen.current = true;
         window.requestAnimationFrame(() => {
           if (!dialog.open) return;
@@ -211,7 +215,7 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
               <span aria-hidden="true">×</span>
             </button>
           </header>
-          <div className="min-h-0 overflow-y-auto px-5 py-5">{children}</div>
+          <div ref={bodyRef} className="min-h-0 overflow-y-auto px-5 py-5">{children}</div>
           {footer ? (
             <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--fh-border,#294336)] bg-[var(--fh-canvas,#0d1b13)] px-5 py-3">
               {footer}

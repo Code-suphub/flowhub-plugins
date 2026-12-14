@@ -63,12 +63,14 @@ function CardInfoPopover({label,children}:{label:string;children:ReactNode}) {
 export function SummaryLayoutPicker({value,disabled=false,onChange}:{value:SummaryLayout;disabled?:boolean;onChange:(value:SummaryLayout)=>void}) {
   return <fieldset className="widget-settings-group">
     <legend>整机摘要布局</legend>
-    <div className="flex flex-wrap items-center gap-1" role="group" aria-label="整机摘要布局">
-      {summaryLayouts.map(option=><Button key={option.value} size="sm" className="compact-button" variant={value===option.value?'primary':'secondary'} aria-pressed={value===option.value} disabled={disabled} onClick={()=>onChange(option.value)}>{option.label}</Button>)}
-      <div className="ml-auto">
+    <div className="widget-layout-picker">
+      <div className="widget-setting-options" role="group" aria-label="整机摘要布局">
+        {summaryLayouts.map(option=><Button key={option.value} size="sm" className="compact-button" variant={value===option.value?'primary':'secondary'} aria-pressed={value===option.value} disabled={disabled} onClick={()=>onChange(option.value)}>{option.label}</Button>)}
+      </div>
+      <div>
         <CardInfoPopover label="整机摘要布局说明">
           <div className="resource-help-list">
-            <div><strong>自适应规则</strong> 宽度达到 400px 时分栏，较窄时显示两行；也可手动固定分栏或两行。</div>
+            <div><strong>自适应规则</strong> 同一桌面有本机概览时隐藏摘要。单独显示时，宽度达到 400px 后分栏，较窄时显示两行。手动选择可始终显示摘要。</div>
             <div><strong>内存与 Swap</strong> 物理内存为已用／总容量，Swap 单独显示；足迹含压缩与换出，不可相加作整机内存。</div>
             <div><strong>CPU 口径</strong> 整机 CPU 上限 100%；列表 CPU 仍按单核 100% 计。</div>
             <div><strong>启动盘</strong> 已用按总容量减去当前可用空间计算，包含 APFS 容器中其他共享卷的占用。</div>

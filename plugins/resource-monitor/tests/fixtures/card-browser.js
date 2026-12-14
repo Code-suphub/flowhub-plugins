@@ -416,7 +416,7 @@
     assert(compact().querySelector('.widget-summary-disk').textContent==='磁盘 362.6 / 500.0 GB','compact card did not show disk capacity');
     assert(columns().textContent.includes('启动盘362.6 / 500.0 GB'),'column card did not show disk capacity');
     assert(!summary().textContent.includes('内存压力'),'system summary retained memory pressure');
-    for(const theme of ['light','dark'])for(const width of [260,315,480,640]){
+    for(const theme of ['light','dark'])for(const width of [260,290,315,480,640]){
       host.send({type:'flowhub:theme',theme});
       host.element.style.width=width+'px';
       await wait(()=>doc(host).documentElement.dataset.theme===theme,'summary theme not applied');
@@ -429,7 +429,32 @@
         assert([...compact().querySelectorAll('strong,.widget-summary-disk')].every(label=>label.getBoundingClientRect().right<=physical.left),'CPU or disk overlaps the memory column at '+width);
       }
       assert(list.clientHeight>0&&doc(host).querySelector('footer').getBoundingClientRect().bottom<=320,'summary hid scrollable list or footer');
+      const ranges=[...settings().querySelectorAll('.widget-setting-range button')];
+      assert(ranges.length===5,'display range lost an option');
+      assert(settings().scrollWidth<=settings().clientWidth+1,'card settings overflowed at '+width);
+      if(width>=290)assert(ranges.every(button=>button.offsetTop===ranges[0].offsetTop),'range buttons wrapped at '+width);
     }
+    host.send({type:'flowhub:widget-init',context:{config:{...host.config,display:'top',limit:7},snapshot,canSaveConfig:true}});
+    await wait(()=>settingButton('前 7')?.getAttribute('aria-pressed')==='true','custom limit was not selected');
+    for(const [width,cols] of [[315,3],[220,2]]){
+      host.element.style.width=width+'px';
+      const buttons=[...settings().querySelectorAll('.widget-setting-range button')];
+      assert(buttons.length===6&&buttons.every((b,i)=>b.offsetTop===buttons[i-i%cols].offsetTop&&b.scrollWidth<=b.clientWidth+1)
+        &&buttons[cols].offsetTop>buttons[0].offsetTop,'unbalanced custom range at '+width);
+    }
+    host.send({type:'flowhub:widget-init',context:{config:host.config,snapshot,canSaveConfig:true}});
+    await wait(()=>!settingButton('前 7'),'default ranges did not return');
+    host.element.style.width='220px';
+    host.element.style.height='200px';
+    const settingsBody=()=>settings().querySelector('.widget-settings-content>div');
+    settingsBody().scrollTop=settingsBody().scrollHeight;
+    assert(settingsBody().scrollTop>0,'short settings need independent scrolling');
+    settings().dispatchEvent(new Event('cancel',{cancelable:true}));
+    await wait(()=>!settings()&&doc(host).activeElement===settingsButton,'short settings did not return focus');
+    settingsButton.click();
+    await wait(settings,'short settings did not reopen');
+    assert(settingsBody().scrollTop===0,'reopened settings kept stale scroll position');
+    host.element.style.height='320px';
     host.element.style.width='480px';
     settingButton('两行').click();
     await wait(()=>host.config.summaryLayout==='compact'&&summary().dataset.layout==='compact','manual two-line choice not saved');
