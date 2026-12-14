@@ -1840,6 +1840,8 @@
     await wait(()=>detail.messages.some(message=>message.type==='flowhub:widget-ready'),'detail ready missing');
     detail.send({type:'flowhub:widget-init',context:{preview:true,config:{selection:{groupId:'app:codex'}}}});
     await wait(()=>doc(detail).querySelector('.ant-modal-title')?.textContent.includes('Codex'),'selected detail failed to open');
+    assert(doc(detail).querySelector('.monitor-toolbar h1')?.textContent==='资源监控','widget detail title missing');
+    assert(!doc(main).querySelector('.monitor-heading'),'management page must not repeat the widget title');
     doc(detail).getElementById('process-detail-tabs-tab-processes').click();
     const previewName=()=>doc(detail).querySelector('.process-detail-modal .detail-tab-panel[aria-hidden=false] .process-row-heading .name-link');
     await wait(previewName,'read-only preview did not load process rows');

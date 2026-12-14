@@ -985,6 +985,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
   const stale=!!data&&(data.stale||!!data.at&&Date.now()-data.at>20000);
   return <main className="monitor p-3 md:p-4">
     <div className="monitor-toolbar">
+      {api.widget?<h1 className="monitor-heading">资源监控</h1>:null}
       <div className="monitor-sample">
         <span aria-hidden="true" className={`live-dot ${stale?'stale':!data?.at?'waiting':''}`}/>
         <span className="muted text-xs">{api.preview?'只读预览 · 模拟数据':data?.at?`本机 · ${new Date(data.at).toLocaleTimeString()} 更新 · ${stale?'采样已过期':data.sampling?'采样中':`每 ${data.interval||5} 秒采样`}`:'正在等待首次采样'}</span>

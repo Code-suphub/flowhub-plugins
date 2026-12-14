@@ -8,7 +8,7 @@ const code=buildSync({stdin:{contents:`import React from 'react';import{createRo
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const pullJob={id:'pull-test',context:'local',reference:'nginx:stable',platform:'',state:'running',layers:[{id:'aaaaaaaaaaaa',status:'正在下载 1MB/2MB'}],error:null,imageId:null};
 async function wait(predicate){for(let i=0;i<150;i++){if(predicate())return;await delay(10);}assert.ok(predicate(),'Docker UI did not settle');}
-function setup(t,{narrow=false,preview=false}={}){
+function setup(t,{narrow=false,preview=false,widget=false}={}){
   const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window;
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
   w.HTMLElement.prototype.scrollIntoView=function(){};
@@ -18,6 +18,7 @@ function setup(t,{narrow=false,preview=false}={}){
   w.scrollTo=({top})=>{Object.defineProperty(w,'scrollY',{value:top,configurable:true});};
   Object.defineProperty(w.HTMLTextAreaElement.prototype,'scrollHeight',{get(){return 1200;}});
   Object.defineProperty(w.HTMLTextAreaElement.prototype,'clientHeight',{get(){return 300;}});
+  if(widget)w.FlowHubWidget={};
   w.eval(code);
   const calls=[],copies=[],intervals=[],sample=w.sampleApi(),state={context:'local',listFailure:false,handlers:{},logs:async p=>({text:p.id[0]+' info ready\n'+p.id[0]+' error retry'})};
   const nativeInterval=w.setInterval.bind(w);w.setInterval=(callback,ms)=>{intervals.push({callback,ms});return nativeInterval(callback,ms);};
@@ -251,4 +252,16 @@ test('terminal shell can be selected by keyboard in read-only preview',async t=>
   await wait(()=>trigger.textContent.includes('/bin/bash')&&trigger.getAttribute('aria-expanded')==='false'&&s.doc.activeElement===trigger);
   assert.equal(s.button('连接终端').disabled,true);
   assert.ok(!s.calls.some(call=>call.method==='terminal_open'));
+});
+
+test('widget search, count and sort share a toolbar and reflect filtered containers',async t=>{
+  const s=setup(t,{preview:true,widget:true});await s.ready();
+  const toolbar=s.doc.querySelector('.docker-table-options');
+  assert.ok(toolbar.querySelector('[aria-label="搜索资源"]'));
+  assert.ok(toolbar.querySelector('[aria-label="资源排序"]'));
+  assert.equal(s.doc.querySelectorAll('[aria-label="搜索资源"]').length,1);
+  s.fill('搜索资源','redis');
+  await wait(()=>toolbar.textContent.includes('1 项 · 0 个运行中'));
+  s.fill('搜索资源','postgres');
+  await wait(()=>toolbar.textContent.includes('1 项 · 1 个运行中'));
 });

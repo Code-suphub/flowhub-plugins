@@ -65,6 +65,13 @@
 .docker-table-options {display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-bottom:12px}
 .docker-table-options>span:first-child {margin-right:auto}
 .docker-table-options .fh-select {width:118px}
+.docker-table-options:has(.fh-search-input) {flex-wrap:wrap;gap:8px 12px}
+.docker-table-options .fh-search-input {min-width:0;flex:1 1 185px;max-width:360px;margin-inline-end:auto}
+.docker-table-options .docker-muted {font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:540px){
+  .docker-table-options .fh-search-input {flex-basis:100%;max-width:none}
+  .docker-table-options .docker-muted {margin-inline-end:auto}
+}
 .docker-resource-table .fh-table {min-width:650px;font-size:12px}
 .docker-resource-table th {font-size:11px;letter-spacing:0;text-transform:none;padding:13px 14px}
 .docker-resource-table td {padding:10px 14px}
