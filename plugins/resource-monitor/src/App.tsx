@@ -40,7 +40,15 @@ export function Theme({children}:{children:React.ReactNode}) {
   useEffect(()=>{const update=()=>setDark(document.documentElement.dataset.theme!=='light');window.addEventListener('flowhub-theme-change',update);return()=>window.removeEventListener('flowhub-theme-change',update);},[]);
   const color=(name:string)=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const shared=createCommonAntdTheme({token:{colorPrimary:color('--fh-accent'),colorText:color('--fh-text'),colorTextSecondary:color('--fh-muted'),colorBorder:color('--fh-border'),colorBgContainer:color('--fh-surface'),colorBgLayout:color('--fh-canvas'),colorError:color('--fh-danger'),colorSuccess:color('--fh-positive'),colorWarning:color('--fh-warning'),fontFamily:'-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif',controlHeight:28}});
-  return <StyleProvider layer><ConfigProvider componentSize="small" theme={{...shared,token:{...shared.token,fontSize:12},algorithm:dark?theme.darkAlgorithm:theme.defaultAlgorithm,components:{Table:{fontSize:12,cellPaddingBlockSM:7,cellPaddingInlineSM:10,headerBg:color('--fh-surface-soft')},Modal:{titleFontSize:14,contentBg:color('--fh-surface'),headerBg:color('--fh-surface')}}}}>{children}</ConfigProvider></StyleProvider>;
+  return <StyleProvider layer><ConfigProvider componentSize="small"
+    drawer={{classNames:{section:'resource-panel',close:'resource-panel-close',mask:'resource-panel-mask'}}}
+    modal={{classNames:{container:'resource-panel',close:'resource-panel-close',mask:'resource-panel-mask'}}}
+    theme={{...shared,token:{...shared.token,fontSize:12},algorithm:dark?theme.darkAlgorithm:theme.defaultAlgorithm,
+      components:{
+        Table:{fontSize:12,cellPaddingBlockSM:7,cellPaddingInlineSM:10,headerBg:color('--fh-surface-soft')},
+        Modal:{titleFontSize:14,contentBg:color('--fh-surface'),headerBg:'transparent'},
+        Drawer:{colorBgElevated:color('--fh-surface'),fontSizeLG:14},
+      }}}>{children}</ConfigProvider></StyleProvider>;
 }
 
 const trendStorageKey='flowhub.resource-monitor.trend-collapsed';
@@ -1145,7 +1153,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     <Drawer id={rowDrawerId} className="row-detail-drawer" size="min(460px, 100vw)" zIndex={1200}
       classNames={{header:'resource-drawer-header',body:'resource-drawer-body',wrapper:'resource-drawer-wrapper'}}
       open={rowDrawerOpen} onClose={closeRowDetail} afterOpenChange={rowDrawerVisibilityChanged}
-      keyboard focusable={{trap:true,focusTriggerAfterClose:false}} closable={{'aria-label':'关闭详情'}}
+      keyboard focusable={{trap:true,focusTriggerAfterClose:false}} closable={{placement:'end','aria-label':'关闭详情'}}
       title={instanceInDrawer?`${instanceName(instanceInDrawer,drawerInstanceRoot)} · PID ${instanceInDrawer.root.pid}`:
         processInDrawer?`${processName(processInDrawer)} · PID ${processInDrawer.pid}`:'详情'}
       footer={rowDrawerFooter}>

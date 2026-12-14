@@ -118,7 +118,7 @@ export function BackgroundServices({api,data,error,scope,onClose,onRefresh,onCha
         <div className="muted text-xs mt-1">{service.label} · {service.domain}{service.identity?` · PID ${service.identity.pid}`:''}{!service.paused&&service.restartHint?` · ${service.restartHint}`:''}</div>
         <details className="text-xs mt-2"><summary>配置与范围</summary><div className="path muted mt-1">程序：{service.program}<br/>配置：{service.plistPath}{service.identity?.started?<><br/>进程启动时间：{new Date(service.identity.started/1000).toLocaleString()}</>:null}</div></details>
         {service.blockedReason?<p className="warning text-xs mt-2">{service.blockedReason}</p>:null}
-        <div className="flex justify-end mt-2">{service.paused?<Button size="sm" disabled={api.preview||locked||!service.canResume} onClick={()=>void prepare(service,'resume')}>恢复</Button>:<Button size="sm" variant="danger" disabled={api.preview||locked||!service.canStop} onClick={()=>void prepare(service,'stop')}>暂停服务</Button>}</div>
+        <div className="startup-row-actions">{service.paused?<Button size="sm" disabled={api.preview||locked||!service.canResume} onClick={()=>void prepare(service,'resume')}>恢复</Button>:<Button size="sm" variant="danger" disabled={api.preview||locked||!service.canStop} onClick={()=>void prepare(service,'stop')}>暂停服务</Button>}</div>
       </article>;})}</div>
       {!rows.length?<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={data?(scoped.length?'没有符合筛选条件的后台服务':'当前范围没有可管理的后台服务'):error?'服务列表暂不可读取':'正在读取后台服务…'}/>:null}
     </div>

@@ -76,14 +76,14 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
   <span className="muted">{systemView?'数据保留':'保留'}</span> <strong>{storedRetention?.label??'—'}</strong>
   <DisclosureChevron/>
  </Button>;
- const retentionEditor=<Modal title="历史数据保留" open={retentionDraft!==null} width={360} centered zIndex={1250}
+ const retentionEditor=<Modal title="历史数据保留" className="history-retention-dialog" open={retentionDraft!==null} width={360} centered zIndex={1250}
   okText="应用" cancelText="取消" confirmLoading={busy} closable={false} keyboard={!busy}
   mask={{closable:false}} cancelButtonProps={{disabled:busy}}
   okButtonProps={{disabled:!storedRetention||retentionDraft===storedRetention.value||api.preview}}
   onCancel={()=>{if(!saving.current)setRetentionDraft(null);}}
   onOk={async()=>{if(storedRetention&&retentionDraft!==null&&retentionDraft!==storedRetention.value&&await change(Number(retentionDraft)))setRetentionDraft(null);}}>
   <p className="muted mb-3" id={retentionLabel}>此设置同时用于整机和应用历史。当前保留 {storedRetention?.label??'—'}。</p>
-  <Radio.Group aria-labelledby={retentionLabel} options={retention} value={retentionDraft} disabled={busy}
+  <Radio.Group className="history-retention-options" aria-labelledby={retentionLabel} options={retention} value={retentionDraft} disabled={busy}
    onChange={event=>setRetentionDraft(event.target.value)}/>
   {shrinking?<p className="system-history-warning warning" role="status">应用后会清理早于 48 小时的历史记录。</p>:null}
   {error?<p className="danger mt-2" role="alert">{error}</p>:null}

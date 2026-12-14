@@ -104,7 +104,7 @@ export function FinderExtensions({api,appPath,onClose,onChanged}:{
           <Tag>{row.runningCount===null?'运行状态未知':row.runningCount>0?`运行中 · ${row.runningCount}`:'未运行'}</Tag>
         </div>
         <p className="path muted text-xs mt-1">{row.appPath} · {row.id}</p>
-        <div className="flex flex-wrap items-center justify-end gap-2 mt-2">
+        <div className="startup-row-actions">
           {!row.revision&&!api.preview?<span className="muted text-xs">登记有多份或状态无法核验</span>:null}
           {row.state==='disabled'&&(row.runningCount??0)>0?<Button size="sm" disabled={inactive||!row.revision}
             onClick={()=>setSelected({row,enabled:false})}>结束残留</Button>:null}

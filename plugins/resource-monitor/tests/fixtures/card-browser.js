@@ -348,6 +348,9 @@
     const body=drawer.querySelector('.resource-drawer-body'),toolbar=body.querySelector('.resource-drawer-toolbar');
     const list=body.querySelector('.resource-drawer-list');
     const bounds=drawer.getBoundingClientRect();
+    const close=drawer.querySelector('.resource-panel-close'),title=drawer.querySelector('.ant-drawer-title');
+    assert(close&&close.getBoundingClientRect().left>=title.getBoundingClientRect().right-1,'drawer close button must follow the title');
+    assert(list.scrollWidth<=list.clientWidth+1,'drawer list exceeds available width');
     assert(Math.abs(bounds.width-Math.min(620,browser.innerWidth))<1,'drawer width differs from viewport contract');
     assert(list&&list.clientHeight>0&&browser.getComputedStyle(list).overflowY==='auto','drawer list is not an independent scroll container');
     assert(!list.contains(toolbar)&&body.scrollTop===0,'drawer toolbar is part of scrolling content');
@@ -1075,6 +1078,12 @@
     const retention=()=>history().querySelector('.system-history-retention[aria-haspopup=dialog]');
     const week=()=>doc(main).querySelector('.ant-modal input[type=radio][value="168"]');
     retention().click();await wait(week,'retention options missing');
+    const options=week().closest('.history-retention-options');
+    assert(options?.closest('.resource-panel')&&options.querySelectorAll('input[type=radio]').length===2,'retention choices must share the panel layout');
+    for(const label of options.querySelectorAll('label')){
+      const center=node=>node.offsetTop+node.offsetHeight/2;
+      assert(Math.abs(center(label.firstElementChild)-center(label.lastElementChild))<=1,'retention radio and label are not centered');
+    }
     week().click();
     const applyRetention=()=>week().closest('.ant-modal').querySelector('.ant-btn-primary');
     await wait(()=>!applyRetention().disabled,'retention save disabled');
