@@ -9,10 +9,10 @@ const artCode=fs.readFileSync(new URL('../ui/device-art.js',import.meta.url),'ut
 
 // Exercise the shipped widget message protocol and rendering with host snapshots.
 async function mountWidget(data,config={},surface='card'){
-  const sent=[],listeners={},intervals=[],controls={},categories={};
-  const node={innerHTML:'',querySelectorAll:selector=>selector==='[data-widget-category]'?[...node.innerHTML.matchAll(/data-widget-category="([^"]+)"/g)].map(([,key])=>({dataset:{widgetCategory:key},addEventListener:(event,callback)=>{categories[key]=callback;}})):[],querySelector:selector=>controls[selector]||null};
+  const sent=[],listeners={},intervals=[],controls={};
+  const node={innerHTML:'',querySelectorAll:()=>[],querySelector:selector=>controls[selector]||null};
   const parent={postMessage:message=>sent.push(message)};
-  const window={parent,renderDeviceCard:props=>{controls.card=props;return node;},renderDeviceEditor:props=>{controls.editor=props;},addEventListener:(name,fn)=>{listeners[name]=fn;},removeEventListener(){}};
+  const window={parent,renderDeviceCard:props=>{controls.card=props;return {body:node};},renderDeviceEditor:props=>{controls.editor=props;},addEventListener:(name,fn)=>{listeners[name]=fn;},removeEventListener(){}};
   const document={body:{dataset:{surface},classList:{add(){}}},getElementById:()=>node,
     documentElement:{scrollHeight:440},hidden:false,createTextNode:text=>text};
   const context=vm.createContext({window,document,location:{hash:'#flowhubWidgetToken=test-token',search:''},
@@ -25,7 +25,7 @@ async function mountWidget(data,config={},surface='card'){
     listeners.message({source:parent,data:{type:'flowhub:widget-result',token:'test-token',id:request.id,result:data}});
   }
   await Promise.resolve();
-  return {node,sent,intervals,controls,selectCategory:key=>categories[key](),receive:message=>listeners.message({source:parent,data:{token:'test-token',...message}})};
+  return {node,sent,intervals,controls,selectCategory:key=>controls.card.onCategory(key),receive:message=>listeners.message({source:parent,data:{token:'test-token',...message}})};
 }
 const renderWidget=async(data,config={})=>(await mountWidget(data,config)).node.innerHTML;
 
@@ -133,7 +133,7 @@ test('all categories remain complete even with legacy three-device config and su
   assert.ok(mounted.node.innerHTML.includes('data-device="usb-0"'));
   assert.ok(mounted.node.innerHTML.includes('7 个'));
   mounted.receive({type:'flowhub:widget-init',context:{config:{limit:3}}});
-  assert.ok(mounted.node.innerHTML.includes('data-widget-category="usb" aria-pressed="true"'));
+  assert.equal(mounted.controls.card.category,'usb');
   mounted.selectCategory('overview');
   assert.equal((mounted.node.innerHTML.match(/data-device=/g)||[]).length,10);
 });

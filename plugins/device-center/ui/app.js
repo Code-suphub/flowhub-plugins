@@ -251,7 +251,6 @@ function widgetView(){
   const reading=powerValues(w),flow=powerFlow(w);
   const powerError=w.telemetryError?`<p class="warning-message" role="status">当前功率读取失败：${safe(w.telemetryError)}</p>`:'';
   const counts=[['全部',devices.length,'overview'],['蓝牙',devices.filter(d=>d.category==='bluetooth').length,'bluetooth'],['USB',devices.filter(d=>d.category==='usb').length,'usb'],['显示器',devices.filter(d=>d.category==='display').length,'display'],['ADB',devices.filter(d=>d.category==='adb').length,'adb']];
-  const filters=counts.map(([title,value,key])=>`<button type="button" data-fh-card-control class="widget-metric" data-widget-category="${key}" aria-pressed="${widgetCategory===key}" aria-label="查看${title}设备">${svg(key)}<span>${safe(title)}</span><strong>${value}</strong></button>`).join('');
   const deviceById=new Map(devices.map(device=>[device.id,device]));
   const items=s.length?s.map((d,index)=>row(d,index+1,s.length,deviceById.get(d.usb?.parentId))).join(''):`<p class="empty">${widgetCategory==='overview'?'当前没有检测到已连接设备':'当前分类没有检测到已连接设备'}</p>`;
   const issue=orderError||data.widgetOrder?.error;
@@ -262,11 +261,12 @@ function widgetView(){
   </span>`;
   const content={
     power:`<section data-widget-card="power" aria-label="供电概览"><button type="button" data-fh-card-control class="widget-power" id="widgetPower" aria-label="查看供电详情" title="${safe(w.powerUnavailableReason||w.note||'查看输入功率、电池充放电与适配器详情')}"><span class="widget-power-metric"><span>整机耗电</span><strong>${reading.system}</strong></span><span class="widget-power-metric"><span>供电来源</span><span class="widget-source-value" title="${safe(flow.state)}"><strong>${flow.source}</strong>${flow.detail?`<small>${safe(flow.detail)}</small>`:''}</span></span></button>${powerError}</section>`,
-    devices:`<section class="widget-devices" data-widget-card="devices" aria-label="设备列表">${status}<div class="widget-counts">${filters}</div><div class="widget-section"><span>${heading}${shown}</span><span class="widget-order-notice" role="status">${safe(orderNotice)}</span>${pager}</div>${orderStatus}<div class="widget-device-list" data-axis="${deviceAxis(config)}" data-widget-list-category="${widgetCategory}" role="list" aria-label="设备列表">${items}</div></section>`,
+    devices:`<section class="widget-devices" data-widget-card="devices" aria-label="设备列表">${status}<div data-category-slot></div><div class="widget-section"><span>${heading}${shown}</span><span class="widget-order-notice" role="status">${safe(orderNotice)}</span>${pager}</div>${orderStatus}<div class="widget-device-list" data-axis="${deviceAxis(config)}" data-widget-list-category="${widgetCategory}" role="list" aria-label="设备列表">${items}</div></section>`,
     keyboard:`<section class="widget-keyboard" data-widget-card="keyboard" aria-label="K75 键位模式">${svg('keyboard')}<span>K75 键位</span><strong id="widgetKeyboardMode" role="status">${modeText()}</strong></section>`
   };
   const visible=cards(config).filter(card=>card.visible);
-  const body=window.renderDeviceCard({
+  const {body,filters}=window.renderDeviceCard({
+    counts,category:widgetCategory,onCategory:value=>{widgetCategory=value;redraw();},
     title,preview,layoutError,layouts,layout:normalizeLayout(config.deviceLayout),
     showLayout:visible.some(card=>card.id==='devices'),
     disabled:!widgetContext.canSaveConfig||savingLayout||preview,
@@ -275,6 +275,7 @@ function widgetView(){
     }
   });
   body.innerHTML=visible.map(card=>content[card.id]).join('')||'<p class="empty">可在组件编辑中选择要显示的卡片</p>';
+  body.querySelector('[data-category-slot]')?.replaceWith(filters);
 }
 function editorConfig(){
   return {deviceLayout:normalizeLayout(widgetContext.config?.deviceLayout),
@@ -307,9 +308,8 @@ function redraw(focusId,ensureVisible=false){
     ownFocus?{handle:focusId}:
     active?.dataset?.orderHandle?{handle:active.dataset.orderHandle}:
     active?.dataset?.device?{device:active.dataset.device}:
-    active?.dataset?.widgetCategory?{category:active.dataset.widgetCategory}:null;
+    active?.id?.startsWith('widget-category-')?{category:active.id}:null;
   widgetView();
-  node.querySelectorAll('[data-widget-category]').forEach(btn=>btn.addEventListener('click',()=>{widgetCategory=btn.dataset.widgetCategory;redraw();}));
   const widgetList=node.querySelector('.widget-device-list');
   if(widgetList){
     const position=widgetScroll[widgetCategory];
@@ -327,9 +327,9 @@ function redraw(focusId,ensureVisible=false){
   listOrder?.dispose();
   listOrder=widgetList?window.bindDeviceOrder(widgetList,moveDevice,()=>preview||orderSaving||savingLayout||Boolean(orderDraft),id=>redraw(id)):null;
   if(focus&&document.hasFocus?.()){
-    const selector=focus.handle?'[data-order-handle]':focus.device?'[data-device]':'[data-widget-category]';
-    const target=focus.layout?node.querySelector('[name=deviceLayout]:checked'):
-      focus.page?node.querySelector(`[data-page="${focus.page}"]`):[...node.querySelectorAll(selector)].find(el=>(el.dataset.orderHandle||el.dataset.device||el.dataset.widgetCategory)===(focus.handle||focus.device||focus.category));
+    const selector=focus.handle?'[data-order-handle]':'[data-device]';
+    const target=focus.category?document.getElementById(focus.category):focus.layout?node.querySelector('[name=deviceLayout]:checked'):
+      focus.page?node.querySelector(`[data-page="${focus.page}"]`):[...node.querySelectorAll(selector)].find(el=>(el.dataset.orderHandle||el.dataset.device)===(focus.handle||focus.device));
     target?.focus({preventScroll:true});
     if(ensureVisible&&ownFocus&&target){
       // Scroll the entire row so fractional pixel rounding cannot clip the handle.

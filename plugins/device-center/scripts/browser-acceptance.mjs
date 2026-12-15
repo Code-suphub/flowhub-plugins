@@ -488,12 +488,13 @@ try{
  await click('#dc-category-display');await check('!document.querySelector(".dc-app > .dc-warning") && document.querySelectorAll(".dc-card").length===2 && !document.querySelector(".dc-card.is-stale")','failed ADB-only refresh does not invalidate system devices');
  await navigate('/qa?scenario=adb-empty');await click('#dc-category-adb');await check('document.querySelector(".dc-adb-empty").textContent.includes("没有检测到 ADB 设备")','empty ADB success is explicit');
  await navigate('/qa?scenario=adb-missing');await click('#dc-category-adb');await check('document.querySelector(".dc-adb [role=alert]").textContent.includes("Platform-Tools")','missing ADB has an installation hint rather than a false empty result');
- await navigate('/qa?surface=card&scenario=adb');await click('[data-widget-category=adb]');
+ await navigate('/qa?surface=card&scenario=adb');await click('#widget-category-adb');
+ await check('document.querySelector("#widget-category-adb").getAttribute("aria-pressed")==="true" && document.activeElement.id==="widget-category-adb"','category switch keeps focus and pressed state');
  await check('document.querySelectorAll(".device-row").length===3 && document.querySelector(".widget-device-list").textContent.includes("未授权") && document.querySelector(".widget-device-list").textContent.includes("离线")','desktop widget lists ADB states in its own category');
  await parent('window.__qa.snapshot.adbPreferences={aliases:{"adb-usb":"测试手机"},lowBatteryThreshold:30,revision:2}');
  await wait('document.querySelector("[data-device=adb-usb] .device-name").textContent==="测试手机"');
  await check('document.querySelector("[data-device=adb-usb] .device-title [data-tone=connected]")?.textContent==="已连接" && document.querySelector("[data-device=adb-usb] .battery-reading.low")?.textContent==="26%" && document.querySelector("[data-device=adb-offline] .battery-unknown")?.textContent==="电量未知"','desktop widget reads the saved alias and low-battery threshold');
- for(const theme of ['light','dark'])for(const width of [360,280]){await size(width);await evaluate(`document.documentElement.dataset.theme='${theme}'`);await sleep(80);await check('document.documentElement.scrollWidth<=innerWidth+1 && [...document.querySelectorAll(".widget-metric")].every(e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth+1})','ADB widget '+theme+' '+width+' fits');if(width===360)await capture('adb-widget-'+theme);}
+ for(const theme of ['light','dark'])for(const width of [360,280]){await size(width);await evaluate(`document.documentElement.dataset.theme='${theme}'`);await sleep(80);await check('document.documentElement.scrollWidth<=innerWidth+1 && document.querySelectorAll(".widget-counts .fh-segments button").length===5 && [...document.querySelectorAll(".widget-counts button")].every(e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth+1})','ADB widget '+theme+' '+width+' fits');if(width===360)await capture('adb-widget-'+theme);}
  await click('[data-device=adb-auth]');if(await parent('window.__qa.navigation?.selection?.deviceId')!=='adb-auth')throw Error('Missing ADB widget detail selection');report.checks.push('desktop ADB card selects its matching detail');
  await size(800);await navigate('/qa?scenario=adb-toolkit');await click('#dc-category-adb');
  await check('document.querySelectorAll("[data-device]").length===1 && document.querySelector("[data-device=adb-usb]").textContent.includes("测试手机")','one Toolkit phone card uses the shared name');
@@ -514,7 +515,7 @@ try{
  await click('.dc-events-heading .dc-button');
  await check('document.querySelectorAll(".dc-event").length===5','clearing the device filter restores all events');
  await check('document.querySelector(".dc-event time").textContent.length>8 && document.querySelector(".dc-footer").textContent.includes("本机保留最近 60 条")','saved events show the calendar date and local retention');
- await size(360,320);await navigate('/qa?surface=card&scenario=adb-toolkit');await click('[data-widget-category=adb]');
+ await size(360,320);await navigate('/qa?surface=card&scenario=adb-toolkit');await click('#widget-category-adb');
  await check('document.querySelectorAll("[data-device]").length===1 && document.querySelector("[data-device=adb-usb]").textContent.includes("EasyTier / Tailscale / USB")','desktop widget uses one shared phone row with the available routes');
  await wait('document.querySelector("[data-device=adb-usb] img")?.naturalWidth>0');
  await check('document.querySelector("[data-device=adb-usb] img").getAttribute("src")==="assets/phone.svg"','desktop widget and detail use the same bundled phone artwork');
@@ -570,7 +571,7 @@ try{
  await evaluate('document.querySelector(".dc-battery-history").scrollIntoView({block:"end"})');
  await capture('battery-history');
  await size(360,320);await navigate('/qa?surface=card&scenario=catalog');
- await click('[data-widget-category=usb]');
+ await click('#widget-category-usb');
  await wait('document.querySelector("[data-device=pixel] img[alt=设备型号参考图片]")?.naturalWidth>0');
  report.checks.push('desktop widget renders the same cached model image');
  await size(800);
@@ -635,7 +636,7 @@ try{
  await check('!document.querySelector(".is-order-dragging") && !document.querySelector("[data-drop]") && !document.querySelector(".widget-drag-ghost")','Escape removes the floating card and restores the original slots');
  if(await parent('window.__qa.requests.includes("widget_order_set")'))throw Error('Cancelled drag persisted an order');
  report.checks.push('cancelled edge drag does not write device preferences');
- await click('[data-widget-category=usb]');
+ await click('#widget-category-usb');
  const deviceIds=()=>evaluate('[...document.querySelectorAll("[data-device]")].map(e=>e.dataset.device)');
  const points=await evaluate(`(()=>{
    const rect=id=>document.querySelector('[data-order-item="'+id+'"]').getBoundingClientRect();
@@ -691,7 +692,7 @@ try{
  const previousFrame=frame;await parent('document.querySelector("iframe").src="/ui/widget-card.html?reopen=1#flowhubWidgetToken=qa-token"');frame=undefined;
  for(let i=0;i<100&&!frame;i++){for(const ctx of contexts.values()){if(ctx.id===previousFrame||!ctx.auxData?.isDefault)continue;try{if(await evaluate('!!document.querySelector(".widget")',ctx.id)){frame=ctx.id;break;}}catch{}}if(!frame)await sleep(50);}
  if(!frame)throw Error('Reopened widget did not mount');await wait('document.querySelectorAll("[data-device]").length===12');
- await click('[data-widget-category=usb]');if(JSON.stringify(await deviceIds())!==JSON.stringify(['iphone','pixel','ssd','reader']))throw Error('Reopen lost the saved device order');
+ await click('#widget-category-usb');if(JSON.stringify(await deviceIds())!==JSON.stringify(['iphone','pixel','ssd','reader']))throw Error('Reopen lost the saved device order');
  report.checks.push('a fresh opaque widget restores saved ordering and categories keep all devices');
  const firstHandle=await evaluate('(()=>{const r=document.querySelector("[data-order-handle=iphone]").getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()');
  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...firstHandle});await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...firstHandle});
@@ -699,10 +700,10 @@ try{
  await check('document.activeElement.dataset.orderHandle==="iphone" && document.activeElement.getBoundingClientRect().bottom<=innerHeight+1 && document.querySelector(".widget-device-list").scrollTop>0','keyboard End keeps the moved handle visible in a short widget');
  await keyboard('Home','Home',36);await wait('!document.querySelector("[data-order-handle=iphone]").disabled');
  await check('document.activeElement.getBoundingClientRect().top>=document.querySelector(".widget-device-list").getBoundingClientRect().top','keyboard Home scrolls the same handle back into view');
- await parent('window.__qa.holdOrder=true');await keyboard('ArrowDown','ArrowDown',40);await click('[data-widget-category=overview]');
+ await parent('window.__qa.holdOrder=true');await keyboard('ArrowDown','ArrowDown',40);await click('#widget-category-overview');
  await parent('window.__qa.holdOrder=false;window.__qa.finishOrder()');await wait('!document.querySelector("[data-order-handle=iphone]").disabled');
- await check('document.activeElement.dataset.widgetCategory==="overview" && document.querySelectorAll("[data-device]").length===12','a delayed save preserves the newly chosen category and its focus');
- await click('[data-widget-category=usb]');
+ await check('document.activeElement.matches("#widget-category-overview[aria-pressed=true]") && document.querySelectorAll("[data-device]").length===12','a delayed save preserves the newly chosen category and its focus');
+ await click('#widget-category-usb');
  for(const theme of ['light','dark'])for(const width of [280,360]){await size(width,320);await parent(`document.querySelector('iframe').contentWindow.postMessage({type:'flowhub:theme',theme:'${theme}'},'*')`);await sleep(100);await check('document.documentElement.scrollWidth<=innerWidth && document.querySelectorAll("[data-order-handle]").length===4','full-list order handles fit '+theme+' '+width);if(width===360)await capture('widget-order-'+theme);}
  await navigate('/ui/widget-card.html');await check('[...document.querySelectorAll("[data-order-handle]")].every(e=>e.disabled)','standalone widget preview never persists preferences');
 

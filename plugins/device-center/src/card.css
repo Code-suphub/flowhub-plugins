@@ -8,3 +8,13 @@
 .widget-head .quick label > span {padding:3px 6px;font-size:var(--fh-size-micro,11px)}
 .widget .widget-cards {overflow:hidden}
 @media(max-width:279px){.widget-head:has(.quick){flex-wrap:wrap}}
+.widget-counts {flex:none;min-width:0}
+.widget-counts .fh-segments {display:flex;flex-wrap:nowrap;gap:1px;padding:2px}
+.widget-counts .fh-segments > button {
+  display:flex;align-items:center;justify-content:center;gap:3px;
+  flex:1 1 auto;min-width:0;min-height:24px;padding:2px;font-size:var(--fh-size-micro,11px);
+}
+.widget-counts span {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.widget-counts strong {font-size:var(--fh-size-caption,12px);font-variant-numeric:tabular-nums}
+.widget-counts .icon {flex:none;width:12px;height:12px;fill:currentColor}
+@media(max-width:380px){.widget-counts .icon{display:none}}
