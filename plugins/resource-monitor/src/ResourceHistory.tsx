@@ -1,8 +1,9 @@
 import {formatNumber} from '@flowhub/plugin-common/format';
 import {memo,useEffect,useId,useMemo,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
-import {Modal,Radio,Segmented} from 'antd';
-import { pollWhileVisible, formatTimestamp, Button,DetailLayout,MetricSummary,TrendToolbar,DisclosureChevron,EmptyState,HistoryChart,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
+import {confirmationProps} from './confirmationLayout';
+import {Modal} from 'antd';
+import { SegmentedControl,pollWhileVisible, formatTimestamp, Button,DetailLayout,MetricSummary,TrendToolbar,DisclosureChevron,EmptyState,HistoryChart,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
 import {resourceHelp} from './helpProps';
 import {HelpPopover} from '@flowhub/plugin-common/react';
 import type {Api} from './types';
@@ -21,7 +22,7 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
  const [metric,setMetric]=useState<ResourceMetric>(systemView?.metrics[0][0]??'footprint'),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [viewHours,setViewHours]=useState(24);
  const [retentionDraft,setRetentionDraft]=useState<string|null>(null);
- const retentionLabel=useId();
+ const rangeName=useId(),retentionName=useId();
  const chartSpace=useRef<HTMLDivElement>(null);
  const [chartHeight,setChartHeight]=useState(92);
  const live=useRef(true),reading=useRef(false),saving=useRef(false),revision=useRef(0);
@@ -74,19 +75,18 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
   <span className="muted">{systemView?'数据保留':'保留'}</span> <strong>{storedRetention?.label??'—'}</strong>
   <DisclosureChevron/>
  </Button>;
- const retentionEditor=<Modal title="历史数据保留" className="history-retention-dialog" open={retentionDraft!==null} width={360} centered zIndex={1250}
-  okText="应用" cancelText="取消" confirmLoading={busy} closable={false} keyboard={!busy}
-  mask={{closable:false}} cancelButtonProps={{disabled:busy}}
+ const retentionEditor=<Modal {...confirmationProps(busy)} title="历史数据保留" className="history-retention-dialog" open={retentionDraft!==null} width={360} zIndex={1250}
+  okText="应用"
   okButtonProps={{disabled:!storedRetention||retentionDraft===storedRetention.value||api.preview}}
   onCancel={()=>{if(!saving.current)setRetentionDraft(null);}}
   onOk={async()=>{if(storedRetention&&retentionDraft!==null&&retentionDraft!==storedRetention.value&&await change(Number(retentionDraft)))setRetentionDraft(null);}}>
-  <p className="muted mb-3" id={retentionLabel}>此设置同时用于整机和应用历史。当前保留 {storedRetention?.label??'—'}。</p>
-  <Radio.Group className="history-retention-options" aria-labelledby={retentionLabel} options={retention} value={retentionDraft} disabled={busy}
-   onChange={event=>setRetentionDraft(event.target.value)}/>
+  <p className="muted mb-3">此设置同时用于整机和应用历史。当前保留 {storedRetention?.label??'—'}。</p>
+  <SegmentedControl label="数据保留时长" radioName={retentionName} options={retention} value={retentionDraft??''} disabled={busy}
+   onChange={value=>setRetentionDraft(value)}/>
   {shrinking?<p className="system-history-warning warning" role="status">应用后会清理早于 48 小时的历史记录。</p>:null}
   {error?<p className="danger mt-2" role="alert">{error}</p>:null}
  </Modal>;
- const rangeControl=<Segmented aria-label="查看范围" value={selectedHours} onChange={setViewHours}
+ const rangeControl=<SegmentedControl label="查看范围" radioName={rangeName} value={selectedHours} onChange={setViewHours}
   options={viewingRanges.map(option=>({...option,disabled:!!report&&option.value>report.hours}))} disabled={!report}/>;
  if(systemView){
   const describeMetric=systemView===systemHistoryViews.cpu?'使用率 · 整机上限 100%':startupDisk?'启动磁盘容量': '已用容量';

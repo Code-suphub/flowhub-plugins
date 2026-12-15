@@ -55,12 +55,6 @@
   font-size: var(--fh-size-caption);
   min-height: 26px;
 }
-:root[data-fh-detail] .fh-segments :is(input:checked + span, button[aria-pressed=true]) {
-  background: var(--fh-card-pressed);
-  box-shadow: inset 0 0 0 1px var(--fh-card-line);
-  color: var(--fh-text);
-  font-weight: 650;
-}
 :root[data-fh-detail] :is(.fh-section-title, .fh-trend-toolbar h2) {
   font-size: var(--fh-size-body);
   color: var(--fh-text);
@@ -82,15 +76,47 @@
   gap: 8px 12px;
   font-size: var(--fh-size-body);
 }
-:root[data-fh-detail] .fh-table-wrap {
-  --fh-grid-header: var(--detail-control);
+/* Both table renderers inherit the same surface. Fixed columns mask moving
+   content only while overlapping it, including WebKit without backdrop blur. */
+:root :is(.fh-table-wrap, .ant-table-wrapper .ant-table) {
+  --fh-grid-header: var(--fh-card-rest, var(--fh-surface-soft));
   --fh-grid-hover: var(--fh-card-hover);
-  --fh-grid-line: var(--fh-card-line);
+  --fh-grid-line: var(--fh-card-line, var(--fh-border));
   font-variant-numeric: tabular-nums;
 }
-:root[data-fh-detail] .fh-table-wrap tbody tr:hover { background: var(--fh-grid-hover); }
-:root[data-fh-glass-detail] .fh-table-wrap {
-  background: var(--detail-tile);
-  border-color: var(--detail-edge);
+:root:is([data-fh-glass-panel], [data-fh-glass-detail], [data-fh-glass-editor]) {
+  :is(.fh-table-wrap, .ant-table-wrapper .ant-table) {
+    background: transparent;
+    border-color: var(--fh-grid-line);
+    --ant-table-header-bg: var(--fh-grid-header);
+    --ant-table-header-split-color: var(--fh-grid-line);
+    --ant-table-header-sort-active-bg: var(--fh-grid-header);
+    --ant-table-header-sort-hover-bg: var(--fh-grid-hover);
+    --ant-table-body-sort-bg: transparent;
+    --ant-table-row-hover-bg: var(--fh-grid-hover);
+    --ant-table-border-color: var(--fh-grid-line);
+  }
+  .fh-table-wrap thead { background: var(--fh-grid-header); }
+  .fh-table-wrap tbody tr:hover { background: var(--fh-grid-hover); }
+  .ant-table-tbody > tr > td.ant-table-cell-fix { background-color: transparent; }
+  .ant-table-tbody > tr:hover > td.ant-table-cell-fix { background-color: var(--fh-grid-hover); }
+  .ant-table tr:hover {
+    --pinned-tint: var(--fh-grid-hover);
+    --pinned-fallback: var(--fh-highlight-bg);
+  }
+  .ant-table :is(.ant-table-fix-start-shadow-show .ant-table-cell-fix-start,
+    .ant-table-fix-end-shadow-show .ant-table-cell-fix-end) {
+    background-color: var(--pinned-fallback, var(--fh-surface-soft));
+    &:is(th) { background-color: color-mix(in srgb, var(--fh-text) 10%, var(--fh-surface)); }
+    @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+      &:is(td) {
+        background-color: var(--pinned-tint, var(--fh-card-rest));
+        -webkit-backdrop-filter: blur(14px);
+        backdrop-filter: blur(14px);
+      }
+    }
+  }
+  .ant-table-thead > tr > th[aria-sort] { color: var(--fh-text); font-weight: 650; }
+  .ant-table-column-sorter .active { color: var(--fh-accent); }
+  .ant-modal-header { background: transparent; }
 }
-:root[data-fh-glass-detail] .fh-table-wrap thead { background: var(--fh-grid-header); }

@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 const hookKey=Symbol.for('flowhub.history-hooks');
 const bundled=await build({entryPoints:[new URL('../src/ResourceHistory.tsx',import.meta.url).pathname],bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'history-hooks',setup(build){
  build.onResolve({filter:/^react(?:\/jsx-runtime)?$|^@flowhub\/plugin-common\/react$|^antd$/},args=>({path:args.path,namespace:'history-hooks'}));
- build.onLoad({filter:/.*/,namespace:'history-hooks'},({path})=>({resolveDir:fileURLToPath(new URL('..',import.meta.url)),contents:path==='react'?`const hooks=()=>globalThis[Symbol.for('flowhub.history-hooks')];export const memo=component=>component;export const useId=()=>':history-help:';${['useState','useRef','useEffect','useMemo'].map(name=>`export const ${name}=(...args)=>hooks().${name}(...args);`).join('')}`:path==='react/jsx-runtime'?`export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment='Fragment';`:path==='antd'?`export const Modal='Modal',Radio={Group:'RadioGroup'},Segmented='Segmented',Popover='Popover';`:`export {pollWhileVisible} from '../common/src/react/visible-poll';export {formatTimestamp} from '../common/src/react/format';${['Button','DetailLayout','MetricSummary','TrendToolbar','DisclosureChevron','EmptyState','HelpPopover','HistoryChart','Select','Tabs','TabsList','TabsPanel','TabsTrigger'].map(name=>`export const ${name}='${name}';`).join('')}`}));
+ build.onLoad({filter:/.*/,namespace:'history-hooks'},({path})=>({resolveDir:fileURLToPath(new URL('..',import.meta.url)),contents:path==='react'?`const hooks=()=>globalThis[Symbol.for('flowhub.history-hooks')];export const memo=component=>component;export const useId=()=>':history-help:';${['useState','useRef','useEffect','useMemo'].map(name=>`export const ${name}=(...args)=>hooks().${name}(...args);`).join('')}`:path==='react/jsx-runtime'?`export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment='Fragment';`:path==='antd'?`export const Modal='Modal',Popover='Popover';`:`export {pollWhileVisible} from '../common/src/react/visible-poll';export {formatTimestamp} from '../common/src/react/format';${['SegmentedControl','Button','DetailLayout','MetricSummary','TrendToolbar','DisclosureChevron','EmptyState','HelpPopover','HistoryChart','Select','Tabs','TabsList','TabsPanel','TabsTrigger'].map(name=>`export const ${name}='${name}';`).join('')}`}));
 }}]});
 const {ResourceHistory}=await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
 const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
@@ -69,7 +69,7 @@ test('host viewing range filters the summary and chart without changing retentio
  const values=()=>v.nodes('MetricSummary')[0].props.items.map(item=>item.value);
  assert.deepEqual(values(),['0.0%','36.0%','72.0%']);
  assert.equal(v.nodes('HistoryChart')[0].props.from,to-24*hour);
- v.nodes('Segmented')[0].props.onChange(1);v.render();
+ v.nodes('SegmentedControl').find(n=>n.props.label==='查看范围').props.onChange(1);v.render();
  assert.deepEqual(values(),['0.0%','0.0%','0.0%']);
  assert.equal(v.nodes('HistoryChart')[0].props.from,to-hour);
  assert.equal(v.calls.length,1);
@@ -79,18 +79,18 @@ test('host retention edits can be canceled and shortening requires apply',async 
  v.calls[0].resolve({...report(168),groupId});await v.settle();
  const modal=()=>v.nodes('Modal')[0].props;
  const open=()=>{v.nodes('Button').find(node=>node.props['aria-haspopup']==='dialog').props.onClick();v.render();};
- const choose48=()=>{v.nodes('RadioGroup')[0].props.onChange({target:{value:'48'}});v.render();};
+ const choose48=()=>{v.nodes('SegmentedControl').find(n=>n.props.label==='数据保留时长').props.onChange('48');v.render();};
  open();choose48();
  assert.ok(v.nodes('p').some(node=>node.props.children==='应用后会清理早于 48 小时的历史记录。'));
  modal().onCancel();v.render();assert.equal(modal().open,false);assert.equal(v.calls.length,1);
- v.nodes('Segmented')[0].props.onChange(72);v.render();
+ v.nodes('SegmentedControl').find(n=>n.props.label==='查看范围').props.onChange(72);v.render();
  open();choose48();
  const save=modal().onOk();
  assert.deepEqual(v.calls.at(-1).params,{groupId,hours:48});
  v.calls.at(-1).resolve({...report(),groupId});await save;await v.settle();
  assert.equal(modal().open,false);
- assert.equal(v.nodes('Segmented')[0].props.value,24);
- assert.equal(v.nodes('Segmented')[0].props.options.find(option=>option.value===72).disabled,true);
+ assert.equal(v.nodes('SegmentedControl').find(n=>n.props.label==='查看范围').props.value,24);
+ assert.equal(v.nodes('SegmentedControl').find(n=>n.props.label==='查看范围').props.options.find(option=>option.value===72).disabled,true);
 });
 test('history keeps its header action beside retention while loading and groups metric tabs',async t=>{
  const headerAction={type:'Button',props:{children:'收起趋势图'}};
@@ -117,7 +117,7 @@ test('saving retention cannot be overwritten by an older read and failures remai
  const v=fixture(t);v.calls[0].resolve(report());await v.settle();await v.poll();const older=v.calls.at(-1);
  const button=()=>v.nodes('Button').find(node=>node.props['aria-haspopup']==='dialog').props;
  const edit=value=>{
-  button().onClick();v.render();v.nodes('RadioGroup')[0].props.onChange({target:{value}});v.render();
+  button().onClick();v.render();v.nodes('SegmentedControl').find(n=>n.props.label==='数据保留时长').props.onChange(value);v.render();
   return v.nodes('Modal')[0].props.onOk();
  };
  const applying=edit('168');const save=v.calls.at(-1);assert.equal(save.method,'resource_history_settings');assert.deepEqual(save.params,{groupId:'app:first',hours:168});
@@ -144,7 +144,7 @@ test('application capacity history follows the viewing interval without clamping
  const chart=label=>v.nodes('HistoryChart').find(node=>node.props.label===label).props;
  assert.ok(chart('活跃足迹历史曲线').axis.min>0);
  assert.ok(chart('活跃足迹历史曲线').axis.max<2.2);
- v.nodes('Segmented')[0].props.onChange(0);v.render();
+ v.nodes('SegmentedControl').find(n=>n.props.label==='查看范围').props.onChange(0);v.render();
  assert.ok(chart('活跃足迹历史曲线').axis.max>7);
  v.nodes('Tabs')[0].props.onValueChange('cpu');v.render();
  assert.equal(chart('CPU历史曲线').axis,undefined);

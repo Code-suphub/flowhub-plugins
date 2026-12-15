@@ -60,7 +60,7 @@ FlowHub 从本地目录安装时，先在插件目录运行 `pnpm run build`，�
 FLOWHUB_HOST_ROOT=/path/to/flowhub python3 scripts/check-rendered-ui.py
 ```
 
-脚本在隔离的 iframe 里加载构建产物与宿主的实际样式，拦截网络并模拟消息。它检查浅色、深色、普通和玻璃状态的控件尺寸及背景，比较外设中心切换材质前后的截图，比较 390px 与 820px 下的主导航和开关，验证 Compose 拖动与键盘排序、保存重置和 Docker 确认框的焦点。原生窗口毛玻璃仍需在 macOS 上验收。
+脚本在隔离的 iframe 里加载构建产物与宿主的实际样式，拦截网络并模拟消息。它检查浅色、深色、普通和玻璃状态的控件尺寸及背景，比较外设中心切换材质前后的截图，比较 390px 与 820px 下的主导航和开关，验证 Compose 拖动与键盘排序、保存重置和 Docker 确认框的焦点。还会验证排行表格与固定列的玻璃切换、窄窗横滚、历史分段键盘操作和菜单焦点。宿主已执行 `pnpm run build:ui` 时，还会对照桌面工具栏菜单的实际按键行为。原生窗口毛玻璃仍需在 macOS 上验收。
 
 组件通过清单的 `widget.presentation` 声明编辑方式。由宿主提供只读预览时使用 `preview: "host"`，内部已包含预览时使用 `preview: "embedded"`。`standardSize` 可提供标准宽高，`foldViews` 可指定允许折叠的视图。声明展示方式不会开放额外接口。
 

@@ -106,7 +106,7 @@ function SettingsSession({ api, onSaved }: { api: MachinesApi; onSaved: () => vo
       <p className="monitor-settings__intro">显示已保存的监控采样。未采集、FlowHub 未运行的时段保留空档。</p>
     </div></Tabs.Panel>
     {status ? <InlineNotice tone={status.error ? 'error' : 'success'}>{status.text}</InlineNotice> : null}
-    <DialogShell open={zoom !== null} onOpenChange={open => !open && setZoom(null)} title={zoom ? HISTORY_METRICS[zoom] : ''} className="monitor-settings__zoom">
+    <DialogShell dismissOnBackdrop open={zoom !== null} onOpenChange={open => !open && setZoom(null)} title={zoom ? HISTORY_METRICS[zoom] : ''} className="monitor-settings__zoom">
       {zoom ? <HistoryChart metric={zoom} history={history[zoom]} /> : null}
     </DialogShell>
   </Tabs>;

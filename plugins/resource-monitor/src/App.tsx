@@ -20,7 +20,7 @@ import {CodexContexts,defaultCodexQuery} from './CodexContexts';
 import {codexOwnerFootprintLabel,codexOwnerThreadCounts} from './codex-context-model';
 import {RequestDetails} from './RequestDetails';
 import {resourceDrawerProps} from './ResourceDrawer';
-import {confirmationLayout,confirmationProps} from './confirmationLayout';
+import {confirmationProps} from './confirmationLayout';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
 import type {ContextRow,ProcessFilter,ProcessSort} from './model';
@@ -342,18 +342,19 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     }catch(error){if(alive.current)setPrivilegedFailure({action,error:displayError(error)});}
     finally{privilegedOperating.current=false;if(alive.current)setPrivilegedBusy(false);}
   }
-  function confirmPrivileged(action:'enable'|'disable'){
-    Modal.confirm({
-      ...confirmationLayout,
-      focusable:{autoFocusButton:'cancel',trap:true,focusTriggerAfterClose:true},
-      className:'privileged-confirmation',
-      zIndex:2000,
-      title:action==='enable'?'授权系统监控服务？':'卸载系统监控服务？',
-      content:action==='enable'?'安装或更新需管理员授权。服务随系统启动，可读取系统进程资源、结束选定的第三方 root 进程，以及管理后台服务和受支持的自启动项。':'卸载需要管理员授权。之后仅采集当前用户可读取的数据。如需恢复已暂停的服务，请先在「后台服务」中恢复。',
-      okText:action==='enable'?'继续授权':'卸载',cancelText:'取消',
-      onOk:()=>managePrivileged(action)
-    });
-  }
+  const [privilegedAction,confirmPrivileged]=useState<'enable'|'disable'>();
+  const privilegeReview=privilegedAction && <Modal {...confirmationProps(privilegedBusy)} open
+    className="privileged-confirmation" zIndex={2000}
+    title={privilegedAction==='enable'?'授权系统监控服务？':'卸载系统监控服务？'}
+    okText={privilegedAction==='enable'?'继续授权':'卸载'}
+    onCancel={()=>{if(!privilegedOperating.current)confirmPrivileged(undefined);}}
+    onOk={async()=>{
+      if(privilegedOperating.current)return;
+      await managePrivileged(privilegedAction);
+      if(alive.current)confirmPrivileged(undefined);
+    }}>
+    {privilegedAction==='enable'?'安装或更新需管理员授权。服务随系统启动，可读取系统进程资源、结束选定的第三方 root 进程，以及管理后台服务和受支持的自启动项。':'卸载需要管理员授权。之后仅采集当前用户可读取的数据。如需恢复已暂停的服务，请先在「后台服务」中恢复。'}
+  </Modal>;
   async function refresh(manual=false){
     if(manual){
       setRefreshing(true);setError('');
@@ -1050,7 +1051,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     <Table<GroupSummary> className="ranking-table" size="small" rowKey="id" columns={columns} dataSource={groups} onChange={changeSort} sortDirections={['descend','ascend','descend']} showSorterTooltip={{target:'sorter-icon'}} loading={!data&&!error} scroll={{x:430}} pagination={{pageSize:20,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} locale={{emptyText:query?<NoMatches title="没有匹配的应用或进程" label="清空搜索" reset={()=>{setQuery('');rankingSearch.current?.focus();}}/>:'暂无应用数据',triggerDesc:'点击降序',triggerAsc:'点击升序'}}/>
 
     <Modal title={<span className="sr-only">{detailIdentity?.name??detail?.name??'进程详情'}</span>}
-      open={!!detailId} onCancel={closeDetail} closable={false} keyboard={!rowDrawer&&!rowDetail}
+      open={!!detailId} mask={{closable:false}} onCancel={closeDetail} closable={false} keyboard={!rowDrawer&&!rowDetail}
       focusable={{trap:!rowDrawer&&!rowDetail}}
       footer={null} width={1040} centered className="detail-modal process-detail-modal">
       <header className="detail-header">
@@ -1123,7 +1124,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
       </>:null}
     </Modal>
 
-    <Modal title={rowDetail?.title??'关联进程'} open={!!rowDetail} onCancel={()=>setContextDetail(undefined)}
+    <Modal title={rowDetail?.title??'关联进程'} open={!!rowDetail} mask={{closable:false}} onCancel={()=>setContextDetail(undefined)}
       keyboard={!rowDrawer} focusable={{trap:!rowDrawer}} footer={null} width={950} className="detail-modal context-detail-modal" zIndex={1100}
       styles={{body:{height:'min(550px,calc(100dvh - 170px))',overflow:'auto'}}}>
       {rowDetail?<>
@@ -1197,6 +1198,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
       </div>
       <div className="confirm-targets" role="region" aria-label="将结束的进程" tabIndex={0}>{plan?.targets.map(p=><div key={`${p.pid}:${p.started}`} className="confirm-target"><strong>{processName(p)}</strong><span className="muted text-xs">PID {p.pid} · 足迹 {bytes(p.footprint)} · RSS {bytes(p.memory)}</span><span className="path muted text-xs">{p.executable}</span></div>)}</div>
     </Modal>
+    {privilegeReview}
     {servicesOpen?<BackgroundServices api={api} data={background.data} error={background.error} scope={servicesScope} onClose={()=>setServicesOpen(false)} onRefresh={background.refresh} withOperation={background.withOperation} onChanged={()=>void refresh(true)} onAuthorize={()=>{setServicesOpen(false);confirmPrivileged('enable');}}/>:null}
     {startupScope?<StartupSettings api={api} scope={startupScope==='all'?undefined:startupScope}
       rootAccess={privilegedBusy||!privilegedStatus||privilegedStatus.stale||privilegedStatus.warning||privilegedWarning||privilegedStatus.status==='unreachable'?'checking':privilegedStatus.vivoStartupControl?'ready':privilegedStatus.checking?'checking':privilegedStatus.vivoStartupSupported?'authorize':'upgrade'}

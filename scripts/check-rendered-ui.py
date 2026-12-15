@@ -31,6 +31,11 @@ def serve(route):
             body='<body style="margin:0;background:linear-gradient(135deg,#89b3cd,#e3c0a8)"><iframe style="border:0" sandbox="allow-scripts"></iframe>',
             content_type="text/html",
         )
+    if name == "localhost":
+        asset = (HOST / path).resolve()
+        if asset.is_relative_to(HOST.resolve()) and asset.is_file():
+            return route.fulfill(path=asset)
+        return route.abort()
     if name not in PACKAGES:
         return route.abort()
     if path in ASSETS:
@@ -350,6 +355,145 @@ def check_card_title(page):
     assert frame.locator(".fh-widget-card-head strong").inner_text() == title
 
 
+def check_menu_keys(frame, trigger):
+    for key, index in [("ArrowUp", -1), ("ArrowDown", 0)]:
+        trigger.press(key)
+        frame.wait_for_function(
+            """i=>{
+            const items=document.querySelectorAll('[role=menu] [role=menuitem]:not(:disabled)');
+            return items.length>1 && document.activeElement===[...items].at(i)
+        }""",
+            arg=index,
+        )
+        frame.page.keyboard.press("Escape")
+        frame.wait_for_function(
+            "el=>document.activeElement===el", arg=trigger.element_handle()
+        )
+
+
+def check_resource_controls(page):
+    frame = open_frame(page, "resource-monitor", "detail", 820)
+    check_menu_keys(frame, frame.locator("[aria-haspopup=menu]").first)
+    frame = open_frame(
+        page,
+        "resource-monitor",
+        "detail",
+        390,
+        dict(preview=True, config={"selection": {"groupId": "system:startup-disk"}}),
+    )
+    options = frame.locator(".fh-segments--radio input")
+    options.first.wait_for(state="attached")
+    frame.wait_for_function(
+        "document.querySelector('.fh-segments--radio input')?.matches(':enabled')"
+    )
+    assert options.count() == 4
+    options.first.press("ArrowRight")
+    assert options.nth(1).is_checked()
+    assert options.nth(2).is_disabled()
+    options.nth(1).press("ArrowRight")
+    assert options.last.is_checked()
+    selected = [
+        el.evaluate("""e=>{
+        const s=getComputedStyle(e);
+        return [s.backgroundColor,s.color,s.fontWeight,s.boxShadow];
+    }""")
+        for el in (
+            frame.locator(".fh-segments--tabs [aria-selected=true]").first,
+            frame.locator(".fh-segments--radio input:checked + span"),
+        )
+    ]
+    assert selected[0] == selected[1] and selected[0][0] != "rgba(0, 0, 0, 0)", selected
+    assert frame.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+
+
+def check_tables(page):
+    # Standalone preview feeds the same seven fixture rows to both entry points.
+    # The iframe suite separately exercises the material messaging path.
+    samples = {}
+    for mode, entry in [("panel", "index.html"), ("detail", "widget-detail.html")]:
+        page.goto("http://resource-monitor/" + entry + "?preview=1")
+        page.locator(".ant-table-row").first.wait_for()
+        for width in [390, 820]:
+            page.set_viewport_size({"width": width, "height": 690})
+            for theme in ["light", "dark"]:
+                page.evaluate(
+                    """theme=>{document.documentElement.dataset.theme=theme;
+                    window.dispatchEvent(new Event('flowhub-theme-change'))}""",
+                    theme,
+                )
+                for glass in [True, False]:
+                    page.evaluate(
+                        """async ([mode,on])=>{
+                        document.documentElement.toggleAttribute('data-fh-glass-'+mode,on);
+                        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                        for(const a of document.querySelector('.ranking-table').getAnimations({subtree:true}))
+                          if(a instanceof CSSTransition) a.finish();
+                    }""",
+                        [mode, glass],
+                    )
+                    result = page.evaluate("""()=>{
+                      const table=document.querySelector('.ranking-table .ant-table');
+                      const row=table.querySelector('.ant-table-row');
+                      const bg=el=>getComputedStyle(el).backgroundColor;
+                      let blocked=false;
+                      for(let node=row;node;node=node.parentElement){
+                        const style=getComputedStyle(node);
+                        if(bg(node)!=='rgba(0, 0, 0, 0)'||style.backgroundImage!=='none') blocked=true;
+                      }
+                      return {blocked,table:bg(table),head:bg(table.querySelector('th')),
+                        cells:[...row.cells].map(bg),width:document.documentElement.scrollWidth,
+                        count:table.querySelectorAll('.ant-table-row').length};
+                    }""")
+                    state = (width, theme, glass)
+                    assert (
+                        result["width"] <= width + 1
+                        and result["count"] == 7
+                        and len(result["cells"]) == 5
+                    ), (mode, state, result)
+                    transparent = "rgba(0, 0, 0, 0)"
+                    if glass:
+                        assert not result["blocked"], (mode, state, result)
+                        assert result["table"] == transparent and set(
+                            result["cells"]
+                        ) == {transparent}, (mode, state, result)
+                        assert samples.setdefault(state, result) == result, (
+                            mode,
+                            state,
+                            result,
+                            samples[state],
+                        )
+                    else:
+                        assert result["table"] != transparent, (mode, state, result)
+                    if width == 390:
+                        scroll = page.locator(".ranking-table .ant-table-content").first
+                        assert scroll.evaluate("e=>e.scrollWidth>e.clientWidth")
+                        scroll.evaluate("e=>e.scrollLeft=e.scrollWidth")
+                        page.wait_for_function(
+                            "document.querySelector('.ranking-table .ant-table-content').scrollLeft>0"
+                        )
+                        if glass:
+                            page.wait_for_function("""()=>{
+                              const fixed=document.querySelector('.ranking-table .ant-table-row td:first-child');
+                              const s=getComputedStyle(fixed);
+                              return s.position==='sticky' && (s.backdropFilter!=='none'||s.backgroundColor!=='rgba(0, 0, 0, 0)');
+                            }""")
+                        scroll.evaluate("e=>e.scrollLeft=0")
+    print("Resource tables, pinned columns, menu keys and history ranges passed")
+
+
+def check_host_menu(page):
+    if not (HOST / "react/host.js").is_file():
+        print("Host JS not built, skipping host keyboard comparison")
+        return
+    page.set_viewport_size({"width": 930, "height": 720})
+    page.goto("http://localhost/plugin-canvas.html")
+    trigger = page.locator("#canvasMore")
+    trigger.wait_for()
+    page.wait_for_function("document.querySelector('#canvasMore')?.matches(':enabled')")
+    check_menu_keys(page.main_frame, trigger)
+    print("Host toolbar and plugin menus agree on ArrowUp, ArrowDown and Escape")
+
+
 def check_machine_return(page):
     # A removed machine should still offer a way back to the previous chart range.
     page.set_viewport_size({"width": 390, "height": 700})
@@ -405,6 +549,8 @@ def check_order(page):
         ("Home", "a,b,c"),
         ("ArrowDown", "b,a,c"),
         ("ArrowUp", "a,b,c"),
+        ("Alt+ArrowDown", "b,a,c"),
+        ("Alt+ArrowUp", "a,b,c"),
     ]:
         handle.press(key)
         order(expected)
@@ -441,9 +587,12 @@ with sync_playwright() as pw:
     check_surfaces(page)
     check_card_title(page)
     check_navigation(page)
+    check_resource_controls(page)
     check_order(page)
     check_dialog(page)
     check_machine_return(page)
+    check_tables(page)
+    check_host_menu(page)
     assert not errors, errors
     browser.close()
     print("Hosted surfaces, glass round trip, keyboard sorting and dialog focus passed")

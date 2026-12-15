@@ -64,3 +64,12 @@ test('插件不能重绘公共控件或从消息桥重建设置导航',()=>{
     ['common/src/react/Switch.tsx','<button role="switch" />'],
   ]),[]);
 });
+
+test('阻止独立分段控件、脱离主题的静态确认框与局部表格底色',()=>{
+  const issues=audit([
+    ['a/src/view.tsx',"import {Modal, Segmented as Range} from 'antd'; Modal.confirm({})"],
+    ['a/src/table.css','.ant-table { --ant-table-header-bg:var(--bg) }'],
+  ]);
+  assert.equal(issues.length,3);
+  assert.deepEqual(audit([['a/src/table.css','.ant-table {min-width:400px}']]),[]);
+});

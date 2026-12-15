@@ -1105,13 +1105,13 @@
     const retention=()=>history().querySelector('.system-history-retention[aria-haspopup=dialog]');
     const week=()=>doc(main).querySelector('.ant-modal input[type=radio][value="168"]');
     retention().click();await wait(week,'retention options missing');
-    const options=week().closest('.history-retention-options');
+    const options=week().closest('.fh-segments--radio');
     assert(options?.closest('.resource-panel')&&options.querySelectorAll('input[type=radio]').length===2,'retention choices must share the panel layout');
-    for(const label of options.querySelectorAll('label')){
-      const center=node=>node.offsetTop+node.offsetHeight/2;
-      assert(Math.abs(center(label.firstElementChild)-center(label.lastElementChild))<=1,'retention radio and label are not centered');
-    }
-    week().click();
+    const labels=[...options.querySelectorAll('label')];
+    assert(labels.length===2 && labels.every(label=>label.control && label.lastElementChild.offsetHeight>=24),
+      'retention segments must expose two labelled targets');
+    assert(labels[0].offsetHeight===labels[1].offsetHeight,'retention segments should align');
+    week().closest('label').click();
     const applyRetention=()=>week().closest('.ant-modal').querySelector('.ant-btn-primary');
     await wait(()=>!applyRetention().disabled,'retention save disabled');
     applyRetention().click();
@@ -1842,7 +1842,7 @@
     await wait(()=>managementTrigger.classList.contains('monitor-management-attention'),'system monitoring update hint was missing');
     const inlinePrivilegeNotice=()=>doc(main).querySelector('.privileged-notice')||doc(main).querySelector('main').textContent.includes(main.privilegedFixture?.message??'已授权');
     assert(!inlinePrivilegeNotice(),'routine update status appeared in an inline notice');
-    const systemReview=label=>[...doc(main).querySelectorAll('.privileged-confirmation .ant-modal-confirm-btns button')]
+    const systemReview=label=>[...doc(main).querySelectorAll('.privileged-confirmation .ant-modal-footer button')]
       .find(button=>button.textContent.replace(/\s/g,'')===label);
     await chooseManagementItem('系统监控服务（待更新） · 授权更新');
     await wait(()=>systemReview('继续授权'),'system monitoring update review was missing');

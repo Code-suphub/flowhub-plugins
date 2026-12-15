@@ -138,8 +138,9 @@ export function bindPointerOrder(list,move,disabled=()=>false,onCancel=()=>{}){
   for(const handle of list.querySelectorAll('[data-order-handle]')){
     listen(handle,'keydown',event=>{
       if(event.key==='Escape'&&drag){event.preventDefault();event.stopPropagation();cancelPointer();return;}
-      if(disabled()||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+      if(disabled()||event.isComposing||event.ctrlKey||event.metaKey||event.shiftKey)return;
       const [back,forward]=horizontalList(list)?['ArrowLeft','ArrowRight']:['ArrowUp','ArrowDown'];
+      if(event.altKey && !['ArrowUp','ArrowDown'].includes(event.key))return;
       if(![back,forward,'Home','End'].includes(event.key))return;
       event.preventDefault();event.stopPropagation();
       if(event.repeat)return;

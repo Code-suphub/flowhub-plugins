@@ -60,7 +60,7 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
       children,
       closeLabel = "关闭",
       closeDisabled = false,
-      dismissOnBackdrop = true,
+      dismissOnBackdrop = false,
       initialFocusRef,
       initialFocusSelection,
       className,

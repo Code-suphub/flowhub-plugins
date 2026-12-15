@@ -12,19 +12,18 @@ const result=await build({entryPoints:[new URL('../src/App.tsx',import.meta.url)
  path==='./ResourceHistory'?`export const ResourceHistory='ResourceHistory';`:
  path==='./applications'?`export const AppMark='AppMark';const empty={};export const useApplications=()=>empty;export const applicationIdentity=g=>({name:g.presentation?.name||g.name,description:g.source||'',originName:g.origin?.name||'',sourceText:'',sources:[]});export const sourceNames=s=>s.map(x=>x.name).join('、');`:
  path==='@local/common-components/react/antd'?`export const createCommonAntdTheme=()=>({});`:
- `export {scheduleSearch} from '../common/src/react/search-delay';export {pollWhileVisible} from '../common/src/react/visible-poll';export const NoMatches='NoMatches';export const ListAction='button';export {formatElapsed,formatGiB,formatTimestamp} from '../common/src/react/format';${['Icon','CopyButton','FilterBar','RefreshButton','DetailActions','DisclosureButton','Disclosure','StatusDot','ItemCount','PageHeader','Toolbar','SearchToolbar','SegmentedControl','Alert','ConfigProvider','Descriptions','Drawer','Empty','Popover','Switch','Table','Tabs','Tag','StyleProvider','Button','DropdownMenu','HelpPopover','Input','Textarea','TableFrame','SearchInput','Pagination','Select'].map(name=>`export const ${name}='${name}';`).join('')}export const Modal=Object.assign(function Modal(){},{displayName:'Modal',confirm:options=>globalThis[Symbol.for('flowhub.cache-app.hooks')].confirm(options)});export const theme={};`}));
+ `export {scheduleSearch} from '../common/src/react/search-delay';export {pollWhileVisible} from '../common/src/react/visible-poll';export const NoMatches='NoMatches';export const ListAction='button';export {formatElapsed,formatGiB,formatTimestamp} from '../common/src/react/format';${['Icon','CopyButton','FilterBar','RefreshButton','DetailActions','DisclosureButton','Disclosure','StatusDot','ItemCount','PageHeader','Toolbar','SearchToolbar','SegmentedControl','Alert','ConfigProvider','Descriptions','Drawer','Empty','Popover','Switch','Table','Tabs','Tag','StyleProvider','Button','DropdownMenu','HelpPopover','Input','Textarea','TableFrame','SearchInput','Pagination','Select'].map(name=>`export const ${name}='${name}';`).join('')}export const Modal=Object.assign(function Modal(){},{displayName:'Modal'});export const theme={};`}));
 }}]});
 const {App}=await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 const modelBuild=await build({entryPoints:[new URL('../src/model.ts',import.meta.url).pathname],bundle:true,write:false,platform:'node',format:'esm'});
 const model=await import(`data:text/javascript;base64,${Buffer.from(modelBuild.outputFiles[0].text).toString('base64')}`);
 const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
 function fixture(t){
- const records=[],calls=[],timers=new Map();let cursor=0,pending=[],dirty=false,mounted=true,tree,sequence=0,time=0,writes=0,confirmation;
+ const records=[],calls=[],timers=new Map();let cursor=0,pending=[],dirty=false,mounted=true,tree,sequence=0,time=0,writes=0;
  const document=new EventTarget();document.hidden=false;document.getElementById=()=>null;const originalDocument=Object.getOwnPropertyDescriptor(globalThis,'document');Object.defineProperty(globalThis,'document',{configurable:true,writable:true,value:document});
  const timeout=(callback,delay)=>{const id=++sequence;timers.set(id,{callback,at:time+delay});return id;};
  t.mock.method(globalThis,'setTimeout',timeout);t.mock.method(globalThis,'clearTimeout',id=>timers.delete(id));
  const runtime={
-   confirm(options){confirmation=options;},
    useState(initial){const index=cursor++;const record=records[index]??(records[index]={value:typeof initial==='function'?initial():initial});return [record.value,next=>{assert.ok(mounted,'state write after unmount');record.value=typeof next==='function'?next(record.value):next;dirty=true;writes++;}];},
    useRef(initial){return records[cursor++]??(records[cursor-1]={current:initial});},
    useEffect(effect,deps){const index=cursor++,old=records[index],changed=!old||deps.some((dep,i)=>!Object.is(dep,old.deps[i]));const record=records[index]={...old,effect,deps};if(changed)pending.push(record);},
@@ -35,7 +34,10 @@ function fixture(t){
  };
  globalThis[hookKey]=runtime;
  const api={preview:false,widget:false,invoke(method,params={}){return new Promise((resolve,reject)=>calls.push({method,params,resolve,reject}));}};
- const view={calls,timers,api,get writes(){return writes;},get confirmation(){return confirmation;},
+ const view={calls,timers,api,get writes(){return writes;},get confirmation(){
+     if(dirty)view.render();
+     return view.nodes('Modal').find(node=>node.props.className==='privileged-confirmation')?.props;
+   },
    render(){let runs=0;do{assert.ok(++runs<25);cursor=0;pending=[];dirty=false;tree=App({api,context:{}});for(const record of pending)record.cleanup?.();for(const record of pending)record.cleanup=record.effect();}while(dirty);return tree;},
    async settle(){await flush();if(dirty)view.render();await flush();if(dirty)view.render();},
    async advance(ms){time+=ms;for(const [id,timer] of [...timers])if(timer.at<=time){timers.delete(id);timer.callback();await view.settle();}},
@@ -683,8 +685,8 @@ async function startInstallation(view){
  view.calls.find(call=>call.method==='privileged_status').resolve({ok:true,status:'needsUpdate',message:'upgrade required',vivoStartupSupported:true});await view.settle();
  const update=privilegedItem(view,'enable');assert.match(update.label,/授权更新$/);assert.equal(update.disabled,false);
  update.onSelect();
- assert.doesNotMatch(view.confirmation.content,/vivo/i);
- assert.match(view.confirmation.content,/管理员授权.*后台服务和受支持的自启动项/);
+ assert.doesNotMatch(view.confirmation.children,/vivo/i);
+ assert.match(view.confirmation.children,/管理员授权.*后台服务和受支持的自启动项/);
  const pending=view.confirmation.onOk();view.render();
  view.calls.find(call=>call.method==='privileged_enable').reject(Error('authentication wait timed out'));await pending;await view.settle();
 }
@@ -715,7 +717,7 @@ test('an unresolved installation exposes status verification and an explicit rev
  assert.equal(view.calls.filter(call=>call.method==='privileged_status').length,3,'status verification must not overlap');
  queries.at(-1).resolve({ok:true,status:'needsUpdate',message:'still needs update',checking:false});await view.settle();
  view.nodes('Button').find(node=>node.props.children==='重新授权安装').props.onClick();
- assert.ok(view.confirmation.content.includes('管理员授权'));assert.equal(view.calls.filter(call=>call.method==='privileged_enable').length,1,'retry must wait for the review confirmation');
+ assert.ok(view.confirmation.children.includes('管理员授权'));assert.equal(view.calls.filter(call=>call.method==='privileged_enable').length,1,'retry must wait for the review confirmation');
  const pending=view.confirmation.onOk();view.render();assert.equal(view.calls.filter(call=>call.method==='privileged_enable').length,2);
  view.calls.filter(call=>call.method==='privileged_enable').at(-1).reject(Error('fixture cancelled'));await pending;await view.settle();
 });

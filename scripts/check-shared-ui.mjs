@@ -46,6 +46,10 @@ export function audit(files) {
         report(m.index,'开关请复用 Switch');
       for (const m of source.matchAll(/import\s*\{[^}]*\bSwitch\b[^}]*\}\s*from\s*['"]antd['"]/g))
         report(m.index,'开关请复用 plugin-common 的 Switch');
+      for (const m of source.matchAll(/import\s*\{[^}]*\bSegmented\b[^}]*\}\s*from\s*['"]antd['"]/g))
+        report(m.index,'分段选择请复用 SegmentedControl');
+      for (const m of source.matchAll(/\bModal\.confirm\s*\(/g))
+        report(m.index,'静态确认框无法继承窗口主题，请使用 ConfirmDialog 或受控 Modal');
       if (file.endsWith('/ui/widget/widget-settings-bridge.js'))
         for (const m of source.matchAll(/\.createElement\s*\(\s*['"]nav['"]|<nav\b/g))
           report(m.index,'设置导航请在 React 页面使用 PageHeader');
@@ -56,6 +60,8 @@ export function audit(files) {
       const visual=/(?:^|;)\s*(?:background(?:-color)?|color|(?:min-|max-)?height|font(?:-size|-weight)?|border(?:-[\w-]+)?|box-shadow|outline(?:-offset)?)\s*:/i;
       const css=source.replace(/\/\*[\s\S]*?\*\//g,comment=>' '.repeat(comment.length));
       for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (/\.ant-table\b|\.fh-table-wrap\b/.test(m[1]) && /--ant-table-[\w-]+-bg\s*:|--fh-grid-\w+\s*:/.test(m[2]))
+          report(m.index,'表格背景由共享样式统一提供');
         if (visual.test(m[2]) && m[1].split(',').some(selector=>control.test(selector.trim())))
           report(m.index+m[1].search(/\S/),'公共控件外观应由共享样式定义 · '+m[1].trim());
       }

@@ -187,7 +187,7 @@ function Detail({ context }: { context: WidgetContext }) {
         <p className="history-note">{context.preview && '模拟数据 · '}读数取自区间内最后一次有效采样，曲线断开处缺少数据。</p>
       </main>
     </DetailLayout>
-    <DialogShell open={zoom !== null} onOpenChange={open => !open && setZoom(null)}
+    <DialogShell dismissOnBackdrop open={zoom !== null} onOpenChange={open => !open && setZoom(null)}
       title={zoom ? `${HISTORY_METRICS[zoom]}历史曲线` : ''} className="machine-chart-dialog" contentClassName="machine-chart-dialog-content">
       {zoom && <Chart metric={zoom} result={results[zoom]} from={start} to={end} />}
     </DialogShell>

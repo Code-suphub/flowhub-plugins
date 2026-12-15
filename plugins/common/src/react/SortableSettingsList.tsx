@@ -44,7 +44,7 @@ function Grip() {
 
 export function OrderHandle({id,label,className}: {id:string;label:string;className?:string}) {
   return <IconButton className={cx("fh-sortable-handle", className)} data-order-handle={id}
-    label={"调整" + label + "的顺序"} aria-description="拖动排序，方向键移动，Home 和 End 移到首尾"
+    label={"调整" + label + "的顺序"} aria-keyshortcuts="ArrowUp ArrowDown Home End Alt+ArrowUp Alt+ArrowDown" aria-description="拖动排序，方向键移动，Home 和 End 移到首尾"
     title="拖动排序，或用上下方向键移动"><Grip/></IconButton>;
 }
 

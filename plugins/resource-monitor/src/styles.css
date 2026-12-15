@@ -230,7 +230,7 @@
   .process-tag.warning {color:var(--fh-warning)}
   .process-tag.context-label,.process-tag.text-link {color:var(--fh-accent)}
   .ant-table-tbody > .row-detail-selected > td {
-    background:color-mix(in srgb,var(--fh-accent) 13%,var(--fh-surface))
+    background:var(--fh-card-pressed)
   }
   .instance-list-table button.process-tag {border:0;color:var(--fh-accent)}
   .instance-row-actions {display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -250,8 +250,7 @@
   }
   @media(max-width:480px) {
     .resource-history-retention {justify-content:flex-end}
-    .resource-history-retention>.ant-segmented {flex-basis:100%}
-    .resource-history-retention .ant-segmented-item {flex:1}
+    .resource-history-retention>.fh-segments {flex-basis:100%}
   }
   @media(max-height:570px) {
     .process-detail-modal .ant-modal-body {height:calc(100dvh - 76px)}
@@ -266,11 +265,6 @@
   .copyable-path {display:inline-flex;align-items:flex-start;gap:6px;min-width:0;max-width:100%}
   .copyable-path>.path {min-width:0}
   .confirm-targets {min-height:4rem;max-height:300px;overflow-y:auto}
-  .privileged-confirmation .ant-modal-body,.privileged-confirmation .ant-modal-confirm-body-wrapper {
-    display:flex;flex-direction:column;min-height:0
-  }
-  .privileged-confirmation .ant-modal-confirm-body {min-height:0;overflow-y:auto}
-  .privileged-confirmation .ant-modal-confirm-btns {flex:none}
   .resource-panel-mask {
     background:color-mix(in srgb,var(--fh-smoke,#191a20) 22%,transparent);
     -webkit-backdrop-filter:var(--fh-panel-blur,none);backdrop-filter:var(--fh-panel-blur,none)
@@ -291,15 +285,6 @@
   .resource-panel > .ant-modal-footer .ant-btn {height:32px;min-width:62px;border-radius:9px;box-shadow:none}
   .history-retention-dialog .resource-panel {padding:16px}
   .history-retention-dialog .ant-modal-header {margin-bottom:12px}
-  .history-retention-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-  .history-retention-options .ant-radio-wrapper {
-    display:flex;align-items:center;justify-content:center;margin:0;min-height:36px;border-radius:9px;
-    background:var(--fh-card-rest,var(--fh-surface-soft));color:var(--fh-text)
-  }
-  .history-retention-options .ant-radio-wrapper:not(.ant-radio-wrapper-disabled):hover {background:var(--fh-card-hover,var(--fh-border))}
-  .history-retention-options .ant-radio-wrapper.ant-radio-wrapper-checked {
-    font-weight:600;background:var(--fh-card-pressed,var(--fh-border));box-shadow:inset 0 0 0 1px var(--fh-card-line,var(--fh-control-border))
-  }
   /* 抽屉仅动画位移动效，避免视口宽度变化时宽度滞后过渡。 */
   .resource-drawer-wrapper {transition-property:transform}
   .resource-drawer-body {
@@ -557,70 +542,6 @@
 @media (max-width: 660px) {
   :root[data-fh-detail] .monitor-sample { flex: 1 0 100%; order: 1; }
 }
-
-:root[data-fh-detail] .ant-segmented {
-  background: var(--detail-control);
-  border-radius: 9px;
-  padding: 3px;
-}
-:root[data-fh-detail] .ant-segmented-item-label {
-  line-height: 24px;
-  font-size: var(--fh-size-caption);
-}
-:root[data-fh-detail] .ant-segmented :is(.ant-segmented-item-selected,.ant-segmented-thumb) {
-  color: var(--fh-text);
-  border-radius: 6px;
-  background: var(--fh-card-pressed);
-  box-shadow: inset 0 0 0 1px var(--fh-card-line);
-}
-:root[data-fh-glass-detail] .fh-panel .ant-modal-header { background: transparent; }
-:root[data-fh-detail] .ant-table-wrapper .ant-table {
-  --fh-grid-header: var(--detail-control);
-  --fh-grid-hover: var(--fh-card-hover);
-  --fh-grid-line: var(--fh-card-line);
-  font-variant-numeric: tabular-nums;
-}
-/* Detail tables sit directly on the window material.
-   Ant's sticky cells must still mask text sliding underneath them. */
-:root[data-fh-glass-detail] .ant-table-wrapper .ant-table {
-  background: var(--detail-tile);
-  border-color: var(--detail-edge);
-  --ant-table-header-bg: var(--fh-grid-header);
-  --ant-table-header-split-color: var(--fh-card-line);
-  --ant-table-header-sort-active-bg: var(--detail-control);
-  --ant-table-header-sort-hover-bg: var(--fh-card-hover);
-  --ant-table-body-sort-bg: transparent;
-  --ant-table-row-hover-bg: var(--fh-grid-hover);
-  --ant-table-border-color: var(--fh-grid-line);
-}
-:root[data-fh-glass-detail] .ant-table-tbody > tr > td.ant-table-cell-fix {
-  background-color: transparent;
-}
-:root[data-fh-glass-detail] .ant-table-tbody > tr:hover > td.ant-table-cell-fix {
-  background-color: var(--fh-card-hover);
-}
-:root[data-fh-glass-detail] .ant-table tr:hover {
-  --pinned-tint: var(--fh-card-hover);
-  --pinned-fallback: var(--fh-highlight-bg);
-}
-:root[data-fh-glass-detail] .ant-table :is(.ant-table-fix-start-shadow-show .ant-table-cell-fix-start,
-  .ant-table-fix-end-shadow-show .ant-table-cell-fix-end) {
-  background-color: var(--pinned-fallback, var(--fh-surface-soft));
-  /* Keep the heading opaque so adjacent sort icons can't bleed through. */
-  &:is(th) { background-color: color-mix(in srgb, var(--fh-text) 10%, var(--fh-surface)); }
-  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    &:is(td) {
-      background-color: var(--pinned-tint, var(--detail-tile));
-      -webkit-backdrop-filter: blur(14px);
-      backdrop-filter: blur(14px);
-    }
-  }
-}
-:root[data-fh-glass-detail] .ant-table-thead > tr > th[aria-sort] {
-  color: var(--fh-text);
-  font-weight: 650;
-}
-:root[data-fh-glass-detail] .ant-table-column-sorter .active { color: var(--fh-accent); }
 
 /* Editors render the same card in a preview frame. Keep the sticky header legible over moving rows without a second opaque surface. */
 :where([data-fh-glass-card], [data-fh-glass-editor] .fh-widget-preview-card) .widget--card .widget-grid {

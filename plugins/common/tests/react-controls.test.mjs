@@ -1064,6 +1064,8 @@ test("弹窗取消只发关闭请求，父组件可先确认草稿，再关闭�
   await render(view(true));
   await frame();
   const dialog=query("dialog");
+  await click(dialog);
+  assert.equal(requests,0);
   const cancel=new window.Event("cancel",{cancelable:true});
   await act(()=>dialog.dispatchEvent(cancel));
   assert.equal(cancel.defaultPrevented,true);
