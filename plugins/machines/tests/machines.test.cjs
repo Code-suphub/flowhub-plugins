@@ -210,7 +210,7 @@ test('monitor save notifies its parent after success even when the dialog closes
     const effects = [];
     const exports = {};
     const jsx = (type, props) => { if (type === 'form') submit = props.onSubmit; return null; };
-    vm.runInNewContext(code, { exports, require(name) {
+    vm.runInNewContext(code, { exports, require: function mockRequire(name) {
       if (name === 'react') return {
         useRef: value => ({ current: value }), useEffect: fn => effects.push(fn),
         useState(value) {
@@ -219,17 +219,23 @@ test('monitor save notifies its parent after success even when the dialog closes
         },
       };
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
-      if (name === '@flowhub/plugin-common/react') return { Tabs: { List() {}, Trigger() {}, Panel() {} } };
+      if (name === '@flowhub/plugin-common/react') {
+        const hooks = {};
+        const source = fs.readFileSync(path.join(__dirname, '../../common/src/react/interaction.ts'), 'utf8');
+        const script = ts.transpileModule(source, {compilerOptions:{module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText;
+        vm.runInNewContext(script, {exports:hooks, require: dep => dep === 'react' ? {...mockRequire('react'), useCallback:fn=>fn} : {}});
+        return {useExclusiveAction:hooks.useExclusiveAction, Tabs: { List() {}, Trigger() {}, Panel() {} }};
+      }
       if (name === './settings.css') return {};
       if (name === './TimeSeriesChart') return { TimeSeriesChart() {} };
       if (name === './history-metrics') return { HISTORY_METRICS: {}, HISTORY_METRIC_KEYS: [], HISTORY_RANGES: [] };
       throw Error(name);
     } });
     exports.SettingsSession({ api: () => new Promise((resolve, reject) => { complete = () => fails ? reject(new Error('save failed')) : resolve({}); }), onSaved: () => saved++ });
-    const cleanup = effects[0]();
+    const cleanups = effects.slice(0, 2).map(effect=>effect());
     submit({ preventDefault() {} });
     assert.equal(saved, 0, 'never notify before persistence succeeds');
-    cleanup(); closed = true;
+    cleanups.forEach(cleanup=>cleanup()); closed = true;
     complete();
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(saved, fails ? 0 : 1);

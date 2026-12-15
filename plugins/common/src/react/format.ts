@@ -8,6 +8,21 @@ const formats = {
   full: { year: "numeric", ...day, ...clock, second: "2-digit" },
 } as const;
 type TimeStyle = keyof typeof formats;
+const numbers = new Map<number, Intl.NumberFormat>();
+export function formatNumber(value: number | undefined | null, digits: 0 | 1 | 2 = 1, fallback = "—") {
+  if (value == null || !Number.isFinite(value)) return fallback;
+  let formatter = numbers.get(digits);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat("zh-CN", {maximumFractionDigits: digits});
+    numbers.set(digits, formatter);
+  }
+  return formatter.format(value);
+}
+
+export function formatElapsed(ms: number) {
+  return Number.isFinite(ms) ? (Math.max(0, ms) / 1000).toFixed(1) + " 秒" : "—";
+}
+
 const cache = new Map<TimeStyle, Intl.DateTimeFormat>();
 
 export function formatTimestamp(at: number | undefined | null, style: TimeStyle = "clock", fallback = "—") {

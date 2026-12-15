@@ -1,3 +1,4 @@
+import {isNarrow,restoreListFocus} from '@flowhub/plugin-common/react';
 import {useLayoutEffect,useRef,useState,type RefObject} from 'react';
 import type {Scope,Selection} from './api';
 
@@ -19,7 +20,7 @@ export function useResourceNavigation({context,view,title,apply,disabled,ready,l
   const [history,setHistory]=useState<Snapshot[]>([]);
   const pending=useRef<{kind:'open'|'back';context:string;view:string;snapshot?:Snapshot;active:Element|null}|null>(null);
   const entries=history.filter(entry=>entry.context===context);
-  const listNode=()=>window.matchMedia('(max-width: 620px)').matches?list.current?.querySelector<HTMLElement>('.docker-resource-list'):list.current;
+  const listNode=()=>isNarrow(620)?list.current?.querySelector<HTMLElement>('.docker-resource-list'):list.current;
   useLayoutEffect(()=>{setHistory([]);pending.current=null;},[context]);
   useLayoutEffect(()=>{
     const target=pending.current;if(!target)return;
@@ -30,7 +31,7 @@ export function useResourceNavigation({context,view,title,apply,disabled,ready,l
       const title=detail.current?.querySelector<HTMLElement>('[data-docker-detail-title]');
       const focus=title || list.current?.querySelector<HTMLInputElement>('input[type="search"]');
       pending.current=null;focus?.focus({preventScroll:true});if(detail.current)detail.current.scrollTop=0;
-      if(focus && window.matchMedia('(max-width: 620px)').matches)focus.scrollIntoView({block:'start'});
+      if(focus && isNarrow(620))focus.scrollIntoView({block:'start'});
       return;
     }
     const snapshot=target.snapshot!;
@@ -41,8 +42,9 @@ export function useResourceNavigation({context,view,title,apply,disabled,ready,l
     const node=Array.from(zone?.querySelectorAll<HTMLElement>('[data-docker-select]') || []).find(node=>node.dataset.dockerSelect===snapshot.focus?.key);
     pending.current=null;
     const focus=node || list.current?.querySelector<HTMLInputElement>('input[type="search"]');
-    focus?.focus({preventScroll:true});
-    if(window.matchMedia('(max-width: 620px)').matches){window.scrollTo({top:snapshot.pageTop});focus?.scrollIntoView({block:'nearest'});}
+    const narrow=isNarrow(620);
+    restoreListFocus(focus,narrow?snapshot.pageTop:undefined);
+    if(narrow)focus?.scrollIntoView({block:'nearest'});
   });
   function change(next:BrowseView,origin?:HTMLElement){
     if(disabled || viewKey(next)===viewKey(view))return;

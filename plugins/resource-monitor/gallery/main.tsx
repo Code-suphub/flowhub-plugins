@@ -29,7 +29,14 @@ const scheme = [{value:'light',label:'浅色'},{value:'dark',label:'深色'}];
 const materials = [{value:'glass',label:'玻璃'},{value:'solid',label:'普通'}];
 const widths = [{value:900,label:'宽窗'},{value:380,label:'窄窗'}];
 
+const pluginPages = [
+  {value:'resource-monitor',label:'资源监控'}, {value:'machines',label:'机器监控'},
+  {value:'device-center',label:'外设中心'}, {value:'docker',label:'Docker'},
+  {value:'social-hub',label:'社交聚合'}, {value:'twofa',label:'验证码'},
+];
+
 function Gallery() {
+  const [plugin,setPlugin] = useState('');
   const [page,setPage] = useState('table');
   const [mode,setMode] = useState('light');
   const [material,setMaterial] = useState('glass');
@@ -39,6 +46,10 @@ function Gallery() {
   useEffect(syncMaterial,[material]);
   const src = new URL(location.href);
   src.search = new URLSearchParams({sample:'1',mode,page}).toString();
+  if (plugin) {
+    src.pathname = src.pathname.replace(/[^/]+$/, plugin+'.html');
+    src.search = new URLSearchParams({mode}).toString();
+  }
   return <main className="gallery">
     <PageHeader title="公共组件预览">
       <Toolbar appearance="plain" label="预览环境">
@@ -47,13 +58,16 @@ function Gallery() {
         <SegmentedControl label="窗口宽度" value={width} options={widths} onChange={setWidth}/>
       </Toolbar>
     </PageHeader>
-    <SegmentedControl label="预览页面" value={page} onChange={setPage} options={[
+    {document.body.hasAttribute('data-plugin-gallery') &&
+      <SegmentedControl label="插件页面" value={plugin} onChange={setPlugin}
+        options={[{value:'',label:'公共组件'},...pluginPages]}/>}
+    {!plugin && <SegmentedControl label="预览页面"  value={page} onChange={setPage} options={[
       {value:'table',label:'表格与弹层'},{value:'browse',label:'列表与详情'},{value:'controls',label:'控件与浮层'},{value:'history',label:'整机趋势'},{value:'series',label:'采样曲线'},{value:'editor',label:'组件设置'},
-    ]}/>
+    ]}/>}
     <div className="stage" data-mode={mode}>
       <iframe ref={frame} onLoad={syncMaterial} title="正式组件交互示例" src={src.href} style={{width}}/>
     </div>
-    <p>模拟数据 · {page==='history'?'切换整机指标和时间范围，聚焦曲线后可用方向键查看采样。':
+    <p>模拟数据 · {plugin?'使用正式页面组件，未连接宿主。按 ⌘ K 搜索，按 Esc 清空搜索词。':page==='history'?'切换整机指标和时间范围，聚焦曲线后可用方向键查看采样。':
       page==='controls'?'滚动指标列表后打开下拉框，试试搜索、方向键和 Esc。设置只影响当前预览。':
       page==='browse'?'切换分组、收起列表或选择应用，标记只在本次预览中保留。':
       page==='series'?'用方向键或悬停查看读数。清空与恢复只影响本页的模拟记录。':

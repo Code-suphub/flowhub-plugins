@@ -17,6 +17,12 @@
       background-color: var(--fh-card-pressed);
     }
 
+    .fh-glass-panel {
+      background: var(--fh-glass-content, color-mix(in srgb, var(--fh-surface) 38%, transparent));
+      border-color: var(--fh-glass-edge, var(--fh-border));
+      box-shadow: none;
+    }
+    .fh-glass-inset { background: var(--fh-card-rest); }
     .fh-empty-state[data-appearance="surface"] {
       background: var(--fh-card-rest);
       border-color: var(--fh-card-line);
@@ -75,4 +81,26 @@
   .fh-dialog-shell__content > :is(header, footer, div) { padding-inline: 14px; }
   .fh-dialog-shell__content > :is(header, footer) { gap: 8px; padding-block: 10px; }
   .fh-empty-state[data-size="compact"] { padding: 16px 12px; }
+}
+
+/* Fade only. Transforms change the containing block of fixed popovers. */
+:root {
+  --fh-motion-control: 140ms;
+  --fh-motion-surface: 160ms;
+  --fh-motion-spin: 1s;
+}
+@keyframes fh-surface-in { from { opacity: .25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .fh-dialog-shell[open], .fh-floating-surface:not([hidden]) {
+    animation: fh-surface-in var(--fh-motion-surface) ease-out;
+  }
+  .fh-segments button, .fh-tabs__trigger, button[data-fh-variant] {
+    transition-property: color, background-color, border-color;
+    transition-duration: var(--fh-motion-control);
+  }
+  .fh-empty-state .motion-safe\:animate-spin { animation-duration: var(--fh-motion-spin); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fh-dialog-shell[open], .fh-floating-surface, .fh-segments button,
+  .fh-tabs__trigger, button[data-fh-variant] { transition: none; animation: none; }
 }

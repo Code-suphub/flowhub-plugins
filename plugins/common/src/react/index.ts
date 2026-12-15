@@ -1,7 +1,7 @@
 import "./control-surfaces.css";
 export { pollWhileVisible } from "./visible-poll";
 export { LoadFeedback } from "./LoadFeedback";
-export { formatBytes, formatPercent, formatGiB, formatRate, formatTimestamp, formatUptime } from "./format";
+export { formatElapsed, formatNumber, formatBytes, formatPercent, formatGiB, formatRate, formatTimestamp, formatUptime } from "./format";
 
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { DialogActions, type DialogActionsProps } from "./DialogActions";
@@ -92,3 +92,4 @@ export { useNotice, NoticeBanner, useSettingsSave, SettingsFeedback } from "./Fe
 export { useQueryRead, NoMatches } from "./QueryRead";
 export { useDraftClose } from "./DraftClose";
 export { scheduleSearch } from "./search-delay";
+export { useExclusiveAction, isNarrow, useNarrow, useSearchShortcut, useListReturn, restoreListFocus, detailEscape } from './interaction';

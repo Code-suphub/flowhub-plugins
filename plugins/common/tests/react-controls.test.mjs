@@ -1149,3 +1149,65 @@ test("慢读取完成后才计时，隐藏取消定时，重新显示立即读�
   stop();reads[1]();await Promise.resolve();
   assert.equal(timers.size,0);
 });
+
+test("同步连点只执行一次，失败后释放锁，不自动重试", async () => {
+  const {useExclusiveAction} = await import('../dist/index.js');
+  let action, attempts = 0, finish;
+  function Example() {
+    action = useExclusiveAction();
+    return h("button", {disabled:action.busy});
+  }
+  await render(h(Example));
+  let request;
+  await act(async () => {
+    request = action.run(() => {attempts++; return new Promise(resolve => { finish = resolve; });});
+    await action.run(() => {attempts++;});
+  });
+  assert.equal(attempts,1);
+  assert.equal(query('button').disabled,true);
+  await act(async () => { finish(); await request; });
+  await act(async () => { await assert.rejects(action.run(()=>{throw Error("failed");}), /failed/); });
+  await act(async () => action.run(()=>{attempts++;}));
+  assert.equal(attempts,2);
+  assert.equal(query('button').disabled,false);
+});
+
+test("搜索快捷键忽略输入法、重复与打开的对话框", async () => {
+  await render(h('div',null,h(SearchInput,{searchShortcut:true}),h('dialog')));
+  const field=query('input');
+  field.getClientRects=()=>[{}];
+  const press=(extra={})=>window.dispatchEvent(new window.KeyboardEvent('keydown',{key:'k',metaKey:true,cancelable:true,...extra}));
+  for(const extra of [{isComposing:true},{repeat:true},{shiftKey:true},{altKey:true}]) assert.equal(press(extra),true);
+  query('dialog').open=true;
+  assert.equal(press(),true);
+  query('dialog').open=false;
+  assert.equal(press(),false);
+  assert.equal(document.activeElement,field);
+});
+
+test("详情回到重建后的同一行，记录消失回到筛选框，保留新焦点", async () => {
+  const {useListReturn}=await import('../dist/index.js');
+  let nav, frame, top;
+  const ref=createRef();
+  window.requestAnimationFrame=fn=>{frame=fn;return 1;};
+  window.scrollTo=opts=>{top=opts.top;};
+  function Rows({id}) {
+    nav=useListReturn(ref,'data-item','#filter');
+    return h('section',{ref},h('input',{id:'filter'}),h('button',{key:id,'data-item':id}),h('button',{id:'new'}));
+  }
+  await render(h(Rows,{id:'a'}));
+  window.scrollY=123;nav.remember('a');
+  await render(h(Rows,{id:'b'}));await render(h(Rows,{id:'a'}));
+  nav.restore(true); frame();
+  assert.equal(document.activeElement,query('[data-item=a]'));
+  assert.equal(top,123);
+  await render(h(Rows,{id:'b'}));nav.restore(true);frame();
+  assert.equal(document.activeElement,query('#filter'));
+  nav.restore(true);query('#new').focus();frame();
+  assert.equal(document.activeElement,query('#new'));
+});
+
+test("耗时和数值共用精度及空值约定",async()=>{
+  const {formatNumber,formatElapsed}=await import('../dist/index.js');
+  assert.deepEqual([formatNumber(1234.562,2),formatNumber(null),formatElapsed(-1),formatElapsed(1310)],['1,234.56','—','0.0 秒','1.3 秒']);
+});

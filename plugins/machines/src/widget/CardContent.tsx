@@ -1,5 +1,5 @@
 import './card-content.css';
-import { formatTimestamp, formatRate, formatUptime,  WidgetCard, WidgetCardBody, StatusLabel } from '@flowhub/plugin-common/react';
+import { formatNumber, formatTimestamp, formatRate, formatUptime,  WidgetCard, WidgetCardBody, StatusLabel } from '@flowhub/plugin-common/react';
 import { Trends } from './Trends';
 import { details, orderedKeys, type DetailKey } from './order';
 import { useEffect, useState } from 'react';
@@ -70,7 +70,7 @@ export function Card({ context, readHistory = !context.preview }: { context: Wid
   if (view !== 'machine') {
     const visible = view === 'alerts' ? rows.filter((item) => item.status !== 'healthy') : rows;
     return <WidgetCard className="card" headerClassName="card-head" heading={<h2>{title}</h2>}>
-      <WidgetCardBody className="card-body">{visible.length ? visible.map((item) => <div className="row" key={item.id}><div className="row-head"><b>{item.name}</b><StatusLabel tone={tone(item.status)}>{statusLabel(item)}</StatusLabel></div><div className="values">{Object.entries(item.values ?? {}).filter(([, value]) => number(value) != null).slice(0, 5).map(([key, value]) => <span key={key}><small>{({ cpu: 'CPU', memory: '内存', disk: '磁盘', load: '负载', uptime: '运行秒数' } as Record<string, string>)[key] ?? key}</small>{number(value)?.toLocaleString(undefined, { maximumFractionDigits: 1 })}{['cpu', 'memory', 'disk'].includes(key) ? '%' : ''}</span>)}</div><time>{item.at ? formatTimestamp(typeof item.at === 'string' ? Date.parse(item.at) : item.at, 'clock', '尚无采集数据') : '尚无采集数据'}</time></div>) : <p className="empty">{view === 'alerts' ? '当前没有异常' : '暂无状态数据'}</p>}</WidgetCardBody>
+      <WidgetCardBody className="card-body">{visible.length ? visible.map((item) => <div className="row" key={item.id}><div className="row-head"><b>{item.name}</b><StatusLabel tone={tone(item.status)}>{statusLabel(item)}</StatusLabel></div><div className="values">{Object.entries(item.values ?? {}).filter(([, value]) => number(value) != null).slice(0, 5).map(([key, value]) => <span key={key}><small>{({ cpu: 'CPU', memory: '内存', disk: '磁盘', load: '负载', uptime: '运行秒数' } as Record<string, string>)[key] ?? key}</small>{formatNumber(number(value), 1)}{['cpu', 'memory', 'disk'].includes(key) ? '%' : ''}</span>)}</div><time>{item.at ? formatTimestamp(typeof item.at === 'string' ? Date.parse(item.at) : item.at, 'clock', '尚无采集数据') : '尚无采集数据'}</time></div>) : <p className="empty">{view === 'alerts' ? '当前没有异常' : '暂无状态数据'}</p>}</WidgetCardBody>
     </WidgetCard>;
   }
   if (!row) return <WidgetCard className="card"><p className="empty">{context.snapshot ? '目标已移除或尚无数据' : '正在等待插件状态…'}</p></WidgetCard>;

@@ -1,3 +1,4 @@
+import {createTransport as connect} from '@flowhub/plugin-common/transport';
 export interface OtpParameters {algorithm:'SHA1'|'SHA256'|'SHA512';digits:number;period:number}
 export interface Account extends Partial<OtpParameters> { name: string; issuer?: string | null }
 export interface ImportPreview extends OtpParameters {name:string;issuer:string|null}
@@ -24,36 +25,9 @@ export interface TwofaApi {
 }
 export const demoImportUri='otpauth://totp/Example:demo%40example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Example&algorithm=SHA256&digits=8&period=60';
 
-/** One listener per page; only the embedding host may resolve RPC requests. */
+
 export function createTransport(host: Window, timeoutMs = 125_000) {
-  const pending = new Map<string, {resolve(value: unknown): void; reject(error: Error): void; timer: ReturnType<typeof setTimeout>}>();
-  let disposed = false;
-  function receive(event: MessageEvent) {
-    if (event.source !== host.parent || event.data?.type !== 'flowhub:response') return;
-    const entry = pending.get(event.data.id);
-    if (!entry) return;
-    pending.delete(event.data.id); clearTimeout(entry.timer);
-    if (event.data.error) entry.reject(new Error(String(event.data.error)));
-    else entry.resolve(event.data.result);
-  }
-  host.addEventListener('message', receive);
-  return {
-    invoke<T>(method: string, params: object = {}): Promise<T> {
-      if (disposed) return Promise.reject(new Error('插件连接已关闭'));
-      return new Promise((resolve, reject) => {
-        const id = host.crypto.randomUUID();
-        const timer = setTimeout(() => { pending.delete(id); reject(new Error('宿主响应超时，请重载插件')); }, timeoutMs);
-        pending.set(id, {resolve: value => resolve(value as T), reject, timer});
-        try { host.parent.postMessage({type: 'flowhub:request', id, method, params}, '*'); }
-        catch { pending.delete(id); clearTimeout(timer); reject(new Error('无法连接宿主')); }
-      });
-    },
-    dispose() {
-      disposed = true; host.removeEventListener('message', receive);
-      for (const entry of pending.values()) { clearTimeout(entry.timer); entry.reject(new Error('插件连接已关闭')); }
-      pending.clear();
-    }
-  };
+  return connect(host, {timeout: timeoutMs});
 }
 
 export function createApi(host: Window): TwofaApi {

@@ -1,5 +1,5 @@
-import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
-import { NoMatches, isComposingKey, pollWhileVisible, InlineNotice,MetricSummary,DetailList,Button,DialogShell,EmptyState,HelpPopover,ItemCount,PageHeader,FilterBar,RefreshButton,useCopyAction,writeClipboard,Tabs} from '@flowhub/plugin-common/react';
+import {useCallback,useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
+import { NoMatches, useSearchShortcut, pollWhileVisible, InlineNotice,MetricSummary,DetailList,Button,DialogShell,EmptyState,HelpPopover,ItemCount,PageHeader,FilterBar,RefreshButton,useCopyAction,writeClipboard,Tabs} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {DeviceArt,Icon} from './Icons';
 import {AdbPreferenceEditor} from './AdbPreferenceEditor';
@@ -136,10 +136,8 @@ export function App({api}:{api:Api}) {
   return ()=>{alive=false;stopPolling?.();unsubscribe();reload.current=()=>{};};
  },[api]);
  useEffect(()=>{if(scrollRef.current)scrollRef.current.scrollTop=scrolls.current[page];},[page]);
- useEffect(()=>{
-  function shortcut(event:KeyboardEvent){if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'&&!open&&!isComposingKey(event)&&!event.repeat){event.preventDefault();setPage('devices');requestAnimationFrame(()=>inputRef.current?.focus());}}
-  window.addEventListener('keydown',shortcut);return ()=>window.removeEventListener('keydown',shortcut);
- },[open]);
+ const showDevices=useCallback(()=>setPage('devices'),[]);
+ useSearchShortcut(inputRef,!open,showDevices);
  const connected=snapshot.devices.filter(listed);
  const search=query.trim().toLocaleLowerCase();
  const visible=connected.filter(d=>(filter==='all'||d.category===filter)&&[

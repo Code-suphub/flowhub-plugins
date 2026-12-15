@@ -5,11 +5,15 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 
+function loadDependency(name) {
+  assert.equal(name, '@flowhub/plugin-common/transport');
+  return load('../../common/src/transport');
+}
 function load(name) {
   const source = fs.readFileSync(path.join(__dirname, '../src', `${name}.ts`), 'utf8');
   const code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText;
   const exports = {};
-  vm.runInNewContext(code, {exports, URL, Promise, setTimeout, clearTimeout, Date});
+  vm.runInNewContext(code, {exports, require: loadDependency, URL, Promise, setTimeout, clearTimeout, Date});
   return exports;
 }
 

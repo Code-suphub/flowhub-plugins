@@ -376,7 +376,7 @@ dialog.fleet__remove-dialog { width: min(420px, calc(100vw - 24px)); }
   .fleet__summary > div { gap: 3px; }
   .fleet__search { flex: 1 1 100%; width: 100%; min-width: 0; }
   .fleet__filter { flex: 1 1 180px; width: auto; }
-  .fleet__collect { flex: 1 1 90px; }
+  .fleet__collect { flex: 1 0 max-content; white-space: nowrap; }
 }
 
 .machine-tabs {

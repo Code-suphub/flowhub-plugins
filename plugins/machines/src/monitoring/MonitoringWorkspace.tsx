@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Field, HelpPopover, Input, SegmentedControl, Select } from '@flowhub/plugin-common/react';
+import { formatTimestamp, Button, Field, HelpPopover, Input, SegmentedControl, Select } from '@flowhub/plugin-common/react';
 import { NetdataPanel } from './netdata';
 import type { AsyncState, NetdataChart, NetdataDraft, NetdataHistory, NetdataHistoryQuery, NetdataInstallDraft, NetdataInstallPreview, NetdataInstance, NetdataSuggestion } from './netdata';
 import { CloudTrafficPanel, CLOUD_PROVIDERS, SECRET_FIELDS, emptyCloudDraft } from '../traffic/cloud';
@@ -181,7 +181,7 @@ export function MonitoringWorkspace({ hostId, hostName, api, footerTarget }: { h
     if (busy || trafficDirty) return;
     setBusy(true);
     setTrafficState((current) => ({ ...current, status: 'loading', message: '正在查询流量…' }));
-    try { const result = await api('trafficQuery', { hostId }) as CloudTrafficResult; setTrafficResult(result); setTrafficState({ status: 'success', configured: true, message: `查询完成 · ${new Date(result.at).toLocaleString()}` }); }
+    try { const result = await api('trafficQuery', { hostId }) as CloudTrafficResult; setTrafficResult(result); setTrafficState({ status: 'success', configured: true, message: `查询完成 · ${formatTimestamp(new Date(result.at).getTime(), 'full')}` }); }
     catch (error) { setTrafficState({ status: 'error', configured: true, message: errorMessage(error) }); }
     finally { setBusy(false); }
   }

@@ -32,7 +32,7 @@
   .social-hub__connector strong {font-size:13px;font-weight:600}
   .social-hub__muted {color:var(--fh-muted);font-size:12px}
   .social-hub__workspace {display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr);gap:12px;max-width:1180px;margin:12px auto 0}
-  .social-hub__panel {min-width:0;border-radius:12px;padding:16px}
+  .social-hub__panel {width:100%;min-width:0;border-radius:12px;padding:16px}
   .social-hub__inbox {display:flex;flex-direction:column;gap:10px;min-height:520px}
   .social-hub__count {color:var(--fh-muted);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
   .social-hub__conversation-list {display:grid;gap:4px;content-visibility:auto}
@@ -77,4 +77,8 @@
   .social-hub__panel,.social-hub__connector-strip {padding:12px}
   .social-hub__composer-actions {align-items:stretch;flex-direction:column}
   .social-hub__message {max-width:90%}
+}
+
+@media not (prefers-reduced-transparency: reduce) {
+  :root[data-fh-glass-detail] .social-hub { background: transparent; }
 }

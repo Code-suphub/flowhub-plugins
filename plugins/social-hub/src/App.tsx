@@ -1,18 +1,18 @@
 import {useCallback, useRef, useState, type FormEvent} from "react";
-import { useNotice, NoticeBanner, NoMatches, useQueryRead, useInputGuard, LoadFeedback, ListAction, InlineNotice, Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
+import { useExclusiveAction, RefreshButton, useNotice, NoticeBanner, NoMatches, useQueryRead, useInputGuard, LoadFeedback, ListAction, InlineNotice, Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
 import type {AuthorizeParams, Connector, Conversation, Message, SocialHubApi} from "./api";
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "操作失败，请重试";
 
 
 function ConnectorStatus({connectors, onAuthorize}: {connectors: Connector[]; onAuthorize(): void}) {
-  return <section className="social-hub__connector-strip" aria-labelledby="connector-heading">
+  return <section className="social-hub__connector-strip fh-glass-panel" aria-labelledby="connector-heading">
     <div className="social-hub__section-heading">
       <h2 id="connector-heading">平台状态</h2>
       <HelpPopover label="连接器说明">闲鱼支持通知与跳转。抖音可在此生成官方 OAuth 链接。</HelpPopover>
     </div>
     <div className="social-hub__connector-grid">
-      {connectors.map(connector => <div className="social-hub__connector" key={connector.id}>
+      {connectors.map(connector => <div className="social-hub__connector fh-glass-inset" key={connector.id}>
         <div className="social-hub__connector-mark" aria-hidden="true">{connector.name.slice(0, 1)}</div>
         <strong>{connector.name}</strong>
         {connector.id === "douyin" ? <Button size="sm" className="ml-auto" onClick={onAuthorize}>配置</Button> : null}
@@ -53,7 +53,7 @@ function AuthorizeDialog({api, open, onClose, onNotice}: {api: SocialHubApi; ope
   const [clientKey, setClientKey] = useState("");
   const [redirectUri, setRedirectUri] = useState("");
   const [resultUrl, setResultUrl] = useState("");
-  const [busy, setBusy] = useState(false);
+  const {busy,run:authorize} = useExclusiveAction();
   const [error, setError] = useState("");
   const clientKeyRef = useRef<HTMLInputElement>(null);
 
@@ -72,22 +72,21 @@ function AuthorizeDialog({api, open, onClose, onNotice}: {api: SocialHubApi; ope
       setError("请填写 Client Key 和回调地址");
       return;
     }
-    setBusy(true);
-    setError("");
-    setResultUrl("");
-    try {
-      const result = await api.authorize(params);
-      if (!result.ok || !result.url) {
-        setError(result.reason || "未生成授权链接；连接器仍未授权");
-        return;
+    await authorize(async () => {
+      setError("");
+      setResultUrl("");
+      try {
+        const result = await api.authorize(params);
+        if (!result.ok || !result.url) {
+          setError(result.reason || "未生成授权链接；连接器仍未授权");
+          return;
+        }
+        setResultUrl(result.url);
+        onNotice("已生成官方授权链接");
+      } catch (error) {
+        setError(errorMessage(error));
       }
-      setResultUrl(result.url);
-      onNotice("已生成官方授权链接");
-    } catch (error) {
-      setError(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   return <DialogShell closeDisabled={busy} open={open} onOpenChange={nextOpen => {if (!nextOpen) close();}}
@@ -119,7 +118,7 @@ export function App({api}: {api: SocialHubApi}) {
   const feedback = useNotice("success");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [sendErrors, setSendErrors] = useState<Record<string, string>>({});
-  const [sending, setSending] = useState(false);
+  const {busy:sending,run:post} = useExclusiveAction();
   const [refreshKey, setRefreshKey] = useState(0);
   const [authorizeOpen, setAuthorizeOpen] = useState(false);
   const search = query.trim();
@@ -154,21 +153,20 @@ export function App({api}: {api: SocialHubApi}) {
       setSendErrors(current => ({...current, [conversationId]: "请输入回复内容"}));
       return;
     }
-    setSending(true);
-    setSendErrors(current => ({...current, [conversationId]: ""}));
-    try {
-      const result = await api.send(conversationId, text);
-      if (result.ok) {
-        setDrafts(current => ({...current, [conversationId]: ""}));
-        feedback.notify("消息已发送");
-      } else {
-        setSendErrors(current => ({...current, [conversationId]: result.reason || "连接器未授权，消息未发送；草稿已保留"}));
+    await post(async () => {
+      setSendErrors(current => ({...current, [conversationId]: ""}));
+      try {
+        const result = await api.send(conversationId, text);
+        if (result.ok) {
+          setDrafts(current => ({...current, [conversationId]: ""}));
+          feedback.notify("消息已发送");
+        } else {
+          setSendErrors(current => ({...current, [conversationId]: result.reason || "连接器未授权，消息未发送；草稿已保留"}));
+        }
+      } catch (error) {
+        setSendErrors(current => ({...current, [conversationId]: `${errorMessage(error)}；草稿已保留`}));
       }
-    } catch (error) {
-      setSendErrors(current => ({...current, [conversationId]: `${errorMessage(error)}；草稿已保留`}));
-    } finally {
-      setSending(false);
-    }
+    });
   }
 
   return <main className="social-hub">
@@ -179,7 +177,7 @@ export function App({api}: {api: SocialHubApi}) {
       <div className="social-hub__header-actions">
         <span className="social-hub__demo-pill"><span aria-hidden="true">●</span> 演示数据 · 未授权</span>
         <HelpPopover label="页面安全边界">页面不保存账号、Client Key、Token 或密钥。发送失败会保留回复草稿。</HelpPopover>
-        <Button size="xs" onClick={() => setRefreshKey(value => value + 1)} disabled={connectorsLoading}>刷新</Button>
+        <RefreshButton size="xs" onRefresh={() => setRefreshKey(value => value + 1)} loading={connectorsLoading}/>
       </div>
     </header>
 
@@ -188,12 +186,12 @@ export function App({api}: {api: SocialHubApi}) {
     <ConnectorStatus connectors={connectors} onAuthorize={() => setAuthorizeOpen(true)}/>
 
     <section className="social-hub__workspace" aria-label="社交会话工作台">
-      <section className="social-hub__panel social-hub__inbox" aria-labelledby="conversation-heading">
+      <section className="social-hub__panel fh-glass-panel social-hub__inbox" aria-labelledby="conversation-heading">
         <div className="social-hub__section-heading">
           <h2 id="conversation-heading">会话 <span className="social-hub__count">{conversations.length}</span></h2>
           <HelpPopover label="会话列表说明">按联系人、平台和消息摘要过滤会话。</HelpPopover>
         </div>
-        <SearchInput ref={searchRef} type="search" aria-label="搜索会话" placeholder="搜索联系人或内容" value={query}
+        <SearchInput searchShortcut ref={searchRef} type="search" aria-label="搜索会话" placeholder="搜索联系人或内容" value={query}
           onChange={event => setQuery(event.target.value)} onClear={() => setQuery("")}/>
         <LoadFeedback loading={conversationsLoading} hasData={conversations.length>0} error={loadError}
           initialLabel="正在读取会话…" retryLabel="重试读取会话" retry={list.retry}/>
@@ -203,7 +201,7 @@ export function App({api}: {api: SocialHubApi}) {
           : null}
       </section>
 
-      <section className="social-hub__panel social-hub__conversation-panel" aria-labelledby="thread-heading">
+      <section className="social-hub__panel fh-glass-panel social-hub__conversation-panel" aria-labelledby="thread-heading">
         {selected ? <>
           <div className="social-hub__thread-header">
             <div className="min-w-0"><h2 id="thread-heading">{selected.title}</h2><p className="social-hub__muted">{selected.platformName} · {selected.contact}</p></div>

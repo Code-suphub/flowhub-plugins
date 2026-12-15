@@ -63,3 +63,15 @@
   .fh-segments--radio input:checked + span,
   .fh-segments > button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+
+@layer base {
+  .fh-toolbar, .fh-page-header {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  :where(.fh-toolbar > *, .fh-page-header > *) { min-width: 0; max-width: 100%; }
+  @media (max-width: 480px) {
+    :where(.fh-toolbar > .fh-search-input) { flex-basis: 100%; }
+    .fh-toolbar > .fh-segments { flex-wrap: wrap; }
+  }
+}

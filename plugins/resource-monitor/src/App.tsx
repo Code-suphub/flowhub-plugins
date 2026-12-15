@@ -1029,7 +1029,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     {actionNotice?<Alert type="success" showIcon title={actionNotice} className="mb-3"/>:null}
     {stale?<Alert type="warning" showIcon title="数据已过期，请刷新后再操作。" className="mb-3"/>:null}
     <Toolbar appearance="plain" label="应用筛选" className="mb-3">
-      <SearchInput ref={rankingSearch} className="search-input" aria-label="搜索应用、进程、PID 或路径" maxLength={4096} placeholder="搜索应用、进程、PID 或路径"
+      <SearchInput searchShortcut ref={rankingSearch} className="search-input" aria-label="搜索应用、进程、PID 或路径" maxLength={4096} placeholder="搜索应用、进程、PID 或路径"
         value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>
       <label className="flex items-center gap-2 muted text-xs" title="同步应用到桌面卡片"><Switch size="small" aria-label="包含系统进程" checked={system} loading={viewSaving} disabled={!data} onChange={includeSystem=>void changeView({includeSystem})}/>包含系统进程</label>
       <div className="flex items-center gap-1.5 muted text-xs ml-auto">

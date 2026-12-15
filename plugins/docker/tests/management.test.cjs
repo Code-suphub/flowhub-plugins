@@ -5,13 +5,17 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 
+function loadDependency(name) {
+  assert.equal(name, '@flowhub/plugin-common/transport');
+  return load('../../common/src/transport');
+}
 function load(name, globals = {}) {
   const source = fs.readFileSync(path.join(__dirname, '../src', name + '.ts'), 'utf8');
   const code = ts.transpileModule(source, {
     compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
   }).outputText;
   const exports = {};
-  vm.runInNewContext(code, {exports, ...globals, Promise, Map, Set, Date, Math, Error, setTimeout, clearTimeout});
+  vm.runInNewContext(code, {exports, require: loadDependency, ...globals, Promise, Map, Set, Date, Math, Error, setTimeout, clearTimeout});
   return exports;
 }
 
@@ -146,7 +150,7 @@ test('transport ignores unknown or wrong message types and dispose rejects pendi
     removeEventListener(type, handler) {if (listeners.get(type) === handler) listeners.delete(type);},
   };
   const exports = {};
-  vm.runInNewContext(code, {exports, Promise, Map, Date, Math, Error, setTimeout, clearTimeout});
+  vm.runInNewContext(code, {exports, require: loadDependency, Promise, Map, Date, Math, Error, setTimeout, clearTimeout});
   const api = exports.createApi(host);
   const request = api.invoke('list');
   const receive = listeners.get('message');

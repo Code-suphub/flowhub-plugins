@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryRead, NoMatches, ListAction, formatTimestamp, Button, DataTable, EmptyState, Pagination, Combobox, SearchInput, Select, Toolbar } from '@flowhub/plugin-common/react';
+import { formatElapsed, useListReturn, detailEscape, useNarrow, RefreshButton, useQueryRead, NoMatches, ListAction, formatTimestamp, Button, DataTable, EmptyState, Pagination, Combobox, SearchInput, Select, Toolbar } from '@flowhub/plugin-common/react';
 import type { DataTableColumn } from '@flowhub/plugin-common/react';
 import type { HistoryHost, HistoryJob, HistoryResponse, HistoryWorkspaceProps } from './types';
 import { HistoryInspector, historyIdentity } from './HistoryInspector';
@@ -20,9 +20,9 @@ export function HistoryWorkspace({ api, active = true, onOpenMachine, onRefillCo
   const [cancelling, setCancelling] = useState(false);
   const [reload, setReload] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const returnTarget = useRef<HTMLButtonElement | null>(null);
-  const listScroll = useRef(0);
   const root = useRef<HTMLElement>(null);
+  const {remember, restore} = useListReturn(root, 'data-history-job', '#history-filter');
+  const narrow = useNarrow(1100);
   const keyword = query.trim();
   const key = JSON.stringify([hostId, status, keyword, page]);
   const read = useCallback(async () => {
@@ -47,15 +47,11 @@ export function HistoryWorkspace({ api, active = true, onOpenMachine, onRefillCo
     root.current?.querySelector<HTMLInputElement>('#history-filter')?.focus();
   }
   useEffect(() => {
-    const media = window.matchMedia?.('(max-width: 1100px)');
-    const focus = () => { if (active && inspected && media?.matches) root.current?.querySelector<HTMLButtonElement>('[aria-label="返回执行记录"]')?.focus(); };
-    focus(); media?.addEventListener('change', focus);
-    return () => media?.removeEventListener('change', focus);
-  }, [active, inspected?.id]);
-  function inspect(job: HistoryJob, button: HTMLButtonElement) { returnTarget.current = button; listScroll.current = window.scrollY; setSelectedId(job.id); }
+    if (active && inspected && narrow) root.current?.querySelector<HTMLButtonElement>('[aria-label="返回执行记录"]')?.focus();
+  }, [active, inspected?.id, narrow]);
   function close() {
     setSelectedId(null);
-    requestAnimationFrame(() => { if (returnTarget.current?.isConnected) returnTarget.current.focus({ preventScroll: true }); else root.current?.querySelector<HTMLInputElement>('#history-filter')?.focus({ preventScroll: true }); window.scrollTo({ top: listScroll.current }); });
+    restore(true);
   }
   const cancel = useCallback(async (job: HistoryJob) => {
     if (!api || busy) return;
@@ -65,29 +61,29 @@ export function HistoryWorkspace({ api, active = true, onOpenMachine, onRefillCo
     finally { setCancelling(false); }
   }, [api, busy, key]);
   const columns = useMemo<DataTableColumn<HistoryJob>[]>(() => [
-    { key: 'command', header: '命令', className: 'history-react__command-cell', render: job => <ListAction appearance="row" className="history-react__inspect" data-history-job={job.id} aria-pressed={job.id === selectedId} onClick={event => inspect(job, event.currentTarget)}>{job.commandPreview || (job.kind === 'collect' ? '指标采集' : '远程命令')}<small>查看输出</small></ListAction> },
+    { key: 'command', header: '命令', className: 'history-react__command-cell', render: job => <ListAction appearance="row" className="history-react__inspect" data-history-job={job.id} aria-pressed={job.id === selectedId} onClick={() => {remember(job.id); setSelectedId(job.id);}}>{job.commandPreview || (job.kind === 'collect' ? '指标采集' : '远程命令')}<small>查看输出</small></ListAction> },
     { key: 'target', header: '目标', render: job => <span className="history-react__target"><strong>{hosts.find(host => host.id === job.hostId)?.name ?? job.alias}</strong><small>{job.alias}</small></span> },
     { key: 'status', header: '结果', render: job => <JobStatus className="history-react__status" status={job.status}/> },
     { key: 'started', header: '开始时间', render: job => <time>{formatTimestamp(job.startedAt, 'full')}</time> },
-    { key: 'duration', header: '耗时', className: 'history-react__duration', render: job => job.finishedAt ? `${Math.max(0, (job.finishedAt - job.startedAt) / 1000).toFixed(1)} 秒` : '等待结束' },
+    { key: 'duration', header: '耗时', className: 'history-react__duration', render: job => job.finishedAt ? formatElapsed(job.finishedAt - job.startedAt) : '等待结束' },
     { key: 'action', header: '', className: 'history-react__table-actions', render: job => !job.finishedAt ? <Button size="sm" variant="danger" disabled={busy} onClick={() => void cancel(job)}>取消</Button> : null },
-  ], [selectedId, busy, hosts, cancel]);
+  ], [selectedId, busy, hosts, cancel, remember]);
   const hostOptions = [{ value: '', label: '全部实例' }, ...hosts.map(host => ({ value: host.id, label: `${host.name} (${host.alias})` }))];
   if (!api) return <section className="history-react"><EmptyState title="执行记录仅在 FlowHub 中可用" description="当前浏览器环境没有插件调用桥。" /></section>;
-  return <section ref={root} className="history-react" aria-label="执行记录">
+  return <section ref={root} onKeyDown={event => { if (active && inspected) detailEscape(event, close); }} className="history-react" aria-label="执行记录">
     <div className="history-react__layout" data-detail-open={!!inspected}>
       <div className="history-react__list">
         <Toolbar label="执行记录筛选" className="history-react__toolbar">
           <div className="history-react__filters">
             <Combobox placeholder="搜索机器" className="history-react__host-filter" aria-label="实例" value={hostId} options={hostOptions} onChange={value => { setHostId(value); setPage(1); setSelectedId(null); }} />
             <Select className="history-react__status-filter" aria-label="执行状态" value={status} options={STATUS_OPTIONS} onChange={value => { setStatus(value); setPage(1); setSelectedId(null); }} />
-            <SearchInput id="history-filter" aria-label="搜索命令或别名" placeholder="搜索命令或别名…" value={query} onChange={event => {
+            <SearchInput id="history-filter" searchShortcut={active} aria-label="搜索命令或别名" placeholder="搜索命令或别名…" value={query} onChange={event => {
               const value = event.currentTarget.value;
               setQuery(value);
               if (value.trim() !== keyword) { setPage(1); setSelectedId(null); }
             }} />
           </div>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => {setFailure(undefined); records.retry();}}>{pending ? '读取中…' : '刷新'}</Button>
+          <RefreshButton variant="ghost" loading={pending} loadingLabel="读取中…" disabled={cancelling} onRefresh={() => {setFailure(undefined); records.retry();}}/>
         </Toolbar>
         {error ? <p className="history-react__error" role="alert">读取执行记录失败：{error}</p> : null}
         <DataTable columns={columns} rows={[...(history?.items ?? [])]} getRowKey={job => job.id} caption="执行记录列表" emptyState={pending ? '正在读取执行记录…' : error ? '执行记录暂不可用' : keyword || hostId || status ? <NoMatches title="没有匹配的执行记录" reset={resetFilters}/> : '暂无执行记录'} />

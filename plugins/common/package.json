@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./ui/flowhub-common.js",
+    "./transport": "./src/transport.ts",
     "./format": "./src/react/format.ts",
     "./react": "./src/react/index.ts",
     "./styles.css": "./ui/flowhub-common.css"

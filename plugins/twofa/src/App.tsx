@@ -48,7 +48,7 @@ function AccountList({accounts, cache, onEdit, onRemove}: {
       const remaining = Math.max(0, Math.ceil(((entry?.expires ?? 0) - now) / 1000));
       const code = remaining ? entry?.code : undefined;
       const period = entry?.period ?? account.period ?? 30;
-      return <li key={account.name} className="account-row">
+      return <li key={account.name} className="account-row fh-glass-panel">
         <div className="account-identity"><span className="service-avatar" aria-hidden="true">{(account.issuer || account.name).trim().slice(0,2).toLocaleUpperCase()}</span><div className="min-w-0"><strong>{account.issuer || account.name}</strong>{account.issuer ? <span className="muted">{account.name}</span> : null}</div></div>
         <div className="account-timer" role="progressbar" aria-label={`${account.name}到期时间`} aria-valuemin={0} aria-valuemax={period} aria-valuenow={remaining} aria-valuetext={remaining?`${remaining} 秒后更新`:'正在更新'} style={{'--otp-progress':`${Math.min(1,remaining/period)*100}%`} as CSSProperties}><span>{remaining || '…'}</span></div>
         <DropdownMenu className="account-menu" label={<Icon name="more" size={18}/>} ariaLabel={`${account.name}更多操作`} items={[
@@ -141,7 +141,7 @@ function Authenticator({api}: {api: TwofaApi}) {
       <div className="twofa-toolbar-actions"><Button size="xs" onClick={()=>setImporting(true)}>导入账户</Button><Button size="xs" variant="primary" onClick={() => setEditor({account: null})}>＋ 添加账户</Button></div>
     </header>
     {api.preview ? <p className="twofa-preview" role="status">只读预览 · 示例验证码，不连接真实账户</p> : null}
-    <div className="twofa-search"><SearchInput ref={searchRef} type="search" aria-label="搜索账户" placeholder="搜索名称或发行方" value={query} onChange={event => setQuery(event.target.value)} onClear={() => setQuery('')}/>
+    <div className="twofa-search"><SearchInput searchShortcut ref={searchRef} type="search" aria-label="搜索账户" placeholder="搜索名称或发行方" value={query} onChange={event => setQuery(event.target.value)} onClear={() => setQuery('')}/>
       {query ? <span className="muted shrink-0 text-xs" role="status">{visible.length} 个匹配账户</span> : null}</div>
     <NoticeBanner {...feedback} className="my-3"/>
     {loading ? <InlineNotice tone="progress" appearance="plain">加载账户中…</InlineNotice>

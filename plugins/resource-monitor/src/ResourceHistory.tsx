@@ -1,3 +1,4 @@
+import {formatNumber} from '@flowhub/plugin-common/format';
 import {memo,useEffect,useId,useMemo,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {Modal,Radio,Segmented} from 'antd';
@@ -99,7 +100,7 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
   </div>;
   const statistics=[
    {label:'最新采样',value:stats?.latest?.value,detail:stats?.latest?formatTimestamp(stats.latest.at, 'sample'):'暂无读数'},
-   {label:'区间平均',value:stats?.average,detail:stats?`${stats.count.toLocaleString('zh-CN')} 条读数`:'—'},
+   {label:'区间平均',value:stats?.average,detail:stats?`${formatNumber(stats.count, 0)} 条读数`:'—'},
    {label:'区间峰值',value:stats?.peak?.value,detail:stats?.peak?formatTimestamp(stats.peak.at, 'sample'):'暂无读数'},
   ];
   return <DetailLayout className="system-history" aria-label={`${systemView.label}历史`} data-history-group={groupId}

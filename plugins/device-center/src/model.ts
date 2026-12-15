@@ -1,3 +1,4 @@
+import {formatTimestamp} from '@flowhub/plugin-common/format';
 import '../ui/device-art.js';
 
 export type Category='bluetooth'|'usb'|'display'|'adb';
@@ -78,7 +79,7 @@ export const emptyArtwork:Artwork={available:false,icons:{}};
 export function batteryLevel(value:unknown):number|null {if(typeof value!=='string')return null;const match=/^(\d+(?:\.\d+)?)%$/.exec(value.trim());const n=match?Number(match[1]):NaN;return Number.isFinite(n)&&n>=0&&n<=100?n:null;}
 export function finite(value:unknown):number|null {return typeof value==='number'&&Number.isFinite(value)?value:null;}
 export function watts(value:unknown):string {const n=finite(value);return n===null?'未提供':Math.abs(n).toFixed(1);}
-export function time(value:unknown):string {const n=finite(value);return n!==null&&n>0?new Date(n).toLocaleTimeString('zh-CN',{hour12:false}):'尚未采集';}
+export function time(value:unknown):string {const n=finite(value);return n!==null&&n>0?formatTimestamp(n,'clock','尚未采集'):'尚未采集';}
 const eventTimeFormat=new Intl.DateTimeFormat('zh-CN',{
  year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',
 });

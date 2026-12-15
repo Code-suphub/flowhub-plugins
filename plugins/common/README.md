@@ -287,3 +287,27 @@ pnpm --filter @flowhub/plugin-common run test
 - 请求结束后需间隔一段时间再采样时使用 `pollWhileVisible(ms, read, {afterRead:true})`。倒计时、执行操作、特定连接重试保留原有业务节奏。
 
 资源监控组件预览的「表格与弹层」提供无结果重置、对话框修改与放弃、保存失败重试示例。构建后运行 `python3 scripts/check-gallery.py` 验证普通、玻璃、减少透明度、明暗和窄窗布局。设置 `FLOWHUB_GALLERY_SHOTS` 为本地目录可同时导出模拟数据截图。
+
+### 插件通用交互
+
+- 管理页从 `@flowhub/plugin-common/transport` 导入 `createTransport(window, options)`，调用 `invoke(method, params)`，卸载调用 `dispose()`。页面只接受父窗口回应，组件另核对 token。外设保留 44 秒超时，普通管理页默认 125 秒。资源监控使用同一模块的 `requestQueue`，单独处理跟踪号、迟到响应和不同操作的超时。写操作不自动重试。凭据和表单内容不要写进队列元数据。
+- `const {busy,run} = useExclusiveAction()` 用于一次性提交。传入 `run(async () => { ... })` 的工作同步加锁，完成后释放，重复点击不排队。按钮同时设置 disabled。调用方负责业务错误与成功后的刷新。需要合并快照的设置继续使用 `useSettingsSave`。
+- 仅当前可见页面的主搜索框设置 `<SearchInput searchShortcut />`。⌘ K 或 Ctrl K 聚焦，Esc 先清空输入。需要切换页面才出现的搜索框用 `useSearchShortcut(ref, enabled, reveal)`，reveal 使用稳定回调。输入法组合、菜单、对话框和终端优先处理键盘事件。
+- 详情页调用 `useListReturn(root, 'data-item-id', '#filter')`，打开前 `remember(id)`，返回时 `restore(true)` 在下一帧根据当前行标识回焦并恢复页面纵向滚动；行已不存在则聚焦筛选框。多层导航由业务保留栈，使用 `restoreListFocus`。在当前详情区按需接入 `detailEscape`，无需接管原生弹窗的 Tab 与 Esc。
+- JS 断点用 `useNarrow(width)` 或事件中调用 `isNarrow(width)`，与业务布局断点保持一致。工具栏允许换行，表格继续在内部横向滚动。使用 `formatElapsed(ms)` 和 `formatNumber(value, digits)` 展示耗时和带分组的读数。
+- 玻璃面板和内嵌区按需增加 `fh-glass-panel` 与 `fh-glass-inset`。普通材质和减少透明度使用页面实色样式。控件和浮层的动画时长由 `--fh-motion-control`、`--fh-motion-surface` 与 `--fh-motion-spin` 统一，系统开启减少动态效果时禁用。
+
+### 六插件预览和回归
+
+在插件仓库根目录运行 `pnpm run gallery`，打开 `plugins/resource-monitor/dist/gallery.html`。需安装六个插件的前端依赖，主仓不在相邻目录时设置 `FLOWHUB_HOST_ROOT`。保留资源监控目录中的轻量单插件 gallery 命令。预览通过各自正式的 Vite 配置加载页面组件，机器页使用 FleetPage 与模拟快照，其他页面使用既有只读数据源，独立文档隔离样式。模拟适配器只参与预览构建，不打进插件发布包。
+
+安装 Python Playwright 并配置 Chromium 后，在仓库根目录执行：
+
+```sh
+python3 plugins/resource-monitor/scripts/check-gallery.py
+python3 plugins/common/gallery/check-panels.py
+```
+
+可用 `CHROME_PATH` 指定浏览器，设置 `FLOWHUB_GALLERY_SHOTS` 保存截图到仓库外。检查覆盖宽窄窗、明暗和两种材质、表格结构、搜索与返回焦点，基于布局和实际计算颜色断言，截图供人工核对。WebView 原生权限与真实业务请求另行验收。
+
+`pnpm run check` 和根目录测试会扫描插件 src，报告跨插件同名组件、常见硬编码主题色和重复原生控件。该静态检查按名称和常见写法提示，无法判断全部语义重复。原生文件选取、拖动手柄等特殊用途按元素在检查脚本中说明。

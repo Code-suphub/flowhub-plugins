@@ -2,6 +2,7 @@
 .gallery { max-width: 1080px; margin: auto; padding: clamp(12px, 4vw, 48px); }
 .gallery h1 { font-size: 20px; letter-spacing: -.03em; }
 .gallery .fh-page-header, .sample-header { justify-content: space-between; }
+.gallery > .fh-segments + .fh-segments { margin-top: 10px; }
 .gallery .fh-segments button { padding-inline: 12px; }
 .stage {
   margin: 22px 0 14px;

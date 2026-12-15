@@ -1,3 +1,4 @@
+import { useSearchShortcut } from './interaction';
 import { isComposingKey } from "./keyboard";
 import { Icon } from "./Icon";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
@@ -10,15 +11,17 @@ export interface SearchInputProps extends InputProps {
   /** 替换默认的 inline-block 和全宽布局。className 仍传给原生输入框。 */
   containerClassName?: string;
   /** 传入时由调用方处理受控值，省略时通过输入框的 onChange 通知。 */
+  searchShortcut?: boolean;
   onClear?: () => void;
 }
 
 /** 为输入框提供清除按钮，原生属性和 ref 均指向输入框。 */
 export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(function SearchInput(
-  { className, containerClassName, defaultValue, value, disabled, readOnly, onInput, onClear, onKeyDown, ...props },
+  { searchShortcut = false, className, containerClassName, defaultValue, value, disabled, readOnly, onInput, onClear, onKeyDown, ...props },
   ref,
 ) {
   const inputRef = useRef<HTMLInputElement>(null);
+  useSearchShortcut(inputRef, searchShortcut);
   useImperativeHandle(ref, () => inputRef.current!, []);
   const [inputValue, setInputValue] = useState(() => String(defaultValue ?? ""));
   const canShowClear = !disabled && String(value ?? inputValue).length > 0;
@@ -66,6 +69,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
   return (
     <span className={cx("fh-search-input relative min-w-0 align-middle", containerClassName ?? "inline-block w-full")}>
       <Input
+        aria-keyshortcuts={searchShortcut ? "Meta+K Control+K" : undefined}
         {...props}
         ref={inputRef}
         defaultValue={defaultValue}

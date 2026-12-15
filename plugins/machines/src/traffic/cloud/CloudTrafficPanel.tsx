@@ -1,3 +1,4 @@
+import {formatNumber} from '@flowhub/plugin-common/format';
 import { useMemo, useState } from 'react';
 import { Button, Checkbox, EmptyState, Field, HelpPopover, Input, Combobox, Select } from '@flowhub/plugin-common/react';
 import { CLOUD_PROVIDERS, FIELD_LABELS, SECRET_FIELDS } from './providers';
@@ -8,7 +9,7 @@ import './layout.css';
 const WIDE_FIELDS = new Set(['secretId', 'secretKey', 'token', 'apiKey']);
 
 function amount(value: number | undefined, divisor: number) {
-  return Number.isFinite(value) ? ((value as number) / divisor).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) : '—';
+  return Number.isFinite(value) ? formatNumber((value as number) / divisor, 2) : '—';
 }
 
 function periodLabel(pack: CloudTrafficPackage, local: boolean) {

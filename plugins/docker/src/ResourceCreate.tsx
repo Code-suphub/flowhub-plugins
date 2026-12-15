@@ -1,15 +1,23 @@
 import {useRef,useState,type FormEvent} from 'react';
-import {useDraftClose,DialogActions,DialogShell,Field,Input} from '@flowhub/plugin-common/react';
+import {useExclusiveAction,useDraftClose,DialogActions,DialogShell,Field,Input} from '@flowhub/plugin-common/react';
 import type {ManagementApi} from './api';
 
 export function ResourceCreate({kind,context,api,readOnly,onClose,onBusy,onSaved}:{kind:'volume'|'network';context:string;api:ManagementApi;readOnly:boolean;onClose():void;onBusy(value:boolean):void;onSaved():Promise<void>}) {
-  const [name,setName]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),pending=useRef(false),input=useRef<HTMLInputElement>(null);
+  const [name,setName]=useState(''),[error,setError]=useState(''),input=useRef<HTMLInputElement>(null);
+  const {busy,run}=useExclusiveAction();
   const draft=useDraftClose({dirty:!!name,busy,close:onClose});
   const valid=/^[a-zA-Z0-9][a-zA-Z0-9_.-]{1,127}$/.test(name);
-  async function submit(event:FormEvent){event.preventDefault();if(pending.current || readOnly || !valid)return;pending.current=true;setBusy(true);onBusy(true);setError('');
-    try{await api.invoke(kind+'_create',{context,name,confirmed:true});await onSaved();onClose();}catch(reason){setError(reason instanceof Error?reason.message:'创建失败，请重试');}finally{pending.current=false;setBusy(false);onBusy(false);}
+  function submit(event:FormEvent){
+    event.preventDefault();
+    if(readOnly || !valid)return;
+    return run(async()=>{
+      onBusy(true);setError('');
+      try{await api.invoke(kind+'_create',{context,name,confirmed:true});await onSaved();onClose();}
+      catch(reason){setError(reason instanceof Error?reason.message:'创建失败，请重试');}
+      finally{onBusy(false);}
+    });
   }
-  return <DialogShell closeDisabled={busy} className="docker-create-dialog" open title={'新建'+(kind==='volume'?'卷':'网络')} description={kind==='volume'?'创建一个本地命名卷，用于持久保存容器数据。':'创建一个本地 bridge 网络，供容器之间连接。'} initialFocusRef={input} onOpenChange={open=>{if(!open&&!pending.current)draft.requestClose();}} onCancel={event=>{if(pending.current)event.preventDefault();}} contentClassName="docker-create-content"
+  return <DialogShell closeDisabled={busy} className="docker-create-dialog" open title={'新建'+(kind==='volume'?'卷':'网络')} description={kind==='volume'?'创建一个本地命名卷，用于持久保存容器数据。':'创建一个本地 bridge 网络，供容器之间连接。'} initialFocusRef={input} onOpenChange={open=>{if(!open&&!busy)draft.requestClose();}} onCancel={event=>{if(busy)event.preventDefault();}} contentClassName="docker-create-content"
     footer={<DialogActions form="docker-create-resource" busy={busy} disabled={readOnly||!valid} onCancel={draft.requestClose}
       confirmLabel={kind==='volume'?'创建卷':'创建网络'} busyLabel="创建中…"/>}>
     {draft.confirmation}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { ListAction, formatUptime, formatTimestamp, StatusLabel, Button, Checkbox, DataTable, ConfirmDialog, DropdownMenu, Combobox, SearchInput, cx } from '@flowhub/plugin-common/react';
+import { useListReturn, useNarrow, detailEscape, ListAction, formatUptime, formatTimestamp, StatusLabel, Button, Checkbox, DataTable, ConfirmDialog, DropdownMenu, Combobox, SearchInput, cx } from '@flowhub/plugin-common/react';
 import { collectionTone } from './status';
 import { MachineInspector } from './MachineInspector';
 import './inspector.css';
@@ -202,38 +202,26 @@ export function FleetPage({
   const [inspectedId, setInspectedId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(true);
   const [detailRequested, setDetailRequested] = useState(false);
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 1100px)').matches);
-  const returnTarget = useRef<HTMLButtonElement | null>(null);
-  const listScroll = useRef(0);
+  const narrow = useNarrow(1100);
   const root = useRef<HTMLDivElement>(null);
+  const {remember, restore} = useListReturn(root, 'data-inspect-host', '#filter');
   const inspectedHost = inspectedId ? snapshot.hosts.find(host => host.id === inspectedId) : snapshot.hosts[0];
   const hasInspector = detailOpen && (snapshot.hosts.length > 0 || inspectedId !== null);
   useEffect(() => {
     if (!inspectRequest) return;
-    returnTarget.current = null; listScroll.current = window.scrollY;
+    remember(inspectRequest.hostId);
     setInspectedId(inspectRequest.hostId); setDetailOpen(true); setDetailRequested(true);
-  }, [inspectRequest]);
+  }, [inspectRequest, remember]);
   useEffect(() => {
     if (active && narrow && detailRequested && detailOpen) root.current?.querySelector<HTMLButtonElement>('[aria-label="返回机器列表"]')?.focus();
   }, [active, narrow, detailRequested, detailOpen, inspectedHost?.id]);
-  useEffect(() => {
-    const media = window.matchMedia?.('(max-width: 1100px)');
-    if (!media) return;
-    const update = () => setNarrow(media.matches);
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-  function inspect(host: FleetHost, button: HTMLButtonElement) {
-    returnTarget.current = button;
-    listScroll.current = window.scrollY;
+  function inspect(host: FleetHost) {
+    remember(host.id);
     setInspectedId(host.id); setDetailOpen(true); setDetailRequested(true);
   }
   function closeDetail() {
     setDetailOpen(false); setDetailRequested(false);
-    requestAnimationFrame(() => {
-      const target = returnTarget.current ?? [...(root.current?.querySelectorAll<HTMLButtonElement>('[data-inspect-host]') ?? [])].find(button => button.dataset.inspectHost === inspectedHost?.id) ?? root.current?.querySelector<HTMLInputElement>('#filter');
-      target?.focus({ preventScroll: true }); if (narrow) window.scrollTo({ top: listScroll.current });
-    });
+    restore(narrow, inspectedHost?.id);
   }
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('');
@@ -351,7 +339,7 @@ export function FleetPage({
         header: '机器',
         className: 'fleet__host-cell',
         headerClassName: 'fleet__host-cell',
-        render: (host: FleetHost) => <HostIdentity host={host} inspected={detailOpen && host.id === inspectedHost?.id} onInspect={button => inspect(host, button)} />,
+        render: (host: FleetHost) => <HostIdentity host={host} inspected={detailOpen && host.id === inspectedHost?.id} onInspect={() => inspect(host)} />,
       },
       {
         key: 'status',
@@ -435,8 +423,8 @@ export function FleetPage({
   }).length;
 
   return (
-    <div ref={root} className={cx('fleet', hasInspector && 'fleet--detail-open', detailRequested && 'fleet--detail-requested', className)}>
-      <div className="fleet__split">
+    <div ref={root} onKeyDown={event => { if (active && detailRequested && detailOpen) detailEscape(event, closeDetail); }} className={cx('fleet', hasInspector && 'fleet--detail-open', detailRequested && 'fleet--detail-requested', className)}>
+      <div className="fleet__split fh-glass-panel">
       <section className="fleet__panel" aria-labelledby="fleet-list-title">
         <header className="fleet__section-head">
           <h2 id="fleet-list-title">已纳管机器</h2>
@@ -454,10 +442,10 @@ export function FleetPage({
           </div>
         </header>
 
-        <div className="fleet__toolbar" aria-label="机器筛选与操作">
+        <div className="fleet__toolbar fh-glass-inset" aria-label="机器筛选与操作">
           <div className="fleet__search">
             <SearchInput
-              id="filter"
+              id="filter" searchShortcut={active}
               type="search"
               aria-label="搜索机器"
               value={query}

@@ -33,7 +33,7 @@ input.fh-switch::before {
   display: block;
   width: 14px;
   height: 14px;
-  transition: transform .16s ease;
+  transition: transform var(--fh-motion-control, 140ms) ease;
 }
 input.fh-switch:checked::before { transform: translateX(14px); }
 input.fh-switch:checked:dir(rtl)::before { transform: translateX(-14px); }

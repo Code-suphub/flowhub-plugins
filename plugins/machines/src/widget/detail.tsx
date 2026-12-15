@@ -166,7 +166,7 @@ function Detail({ context }: { context: WidgetContext }) {
           : '暂无记录'}</span>
       </div>
       {separateAttempt && <Disclosure className="collection-details" label="采集详情">
-        <div>最近尝试 <time dateTime={separateAttempt.toISOString()}>{separateAttempt.toLocaleString()}</time></div>
+        <div>最近尝试 <time dateTime={separateAttempt.toISOString()}>{formatTimestamp(separateAttempt.getTime(), 'full')}</time></div>
       </Disclosure>}
       {collectionError && <InlineNotice tone="error" className="machine-error">{collectionError}</InlineNotice>}
       {error && <InlineNotice tone="error" className="machine-error">{error}</InlineNotice>}

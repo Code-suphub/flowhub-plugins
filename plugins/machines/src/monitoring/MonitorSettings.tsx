@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { InlineNotice, Button, Checkbox, DialogShell, Field, HelpPopover, Input, Combobox, Select, Tabs } from '@flowhub/plugin-common/react';
+import { useExclusiveAction, InlineNotice, Button, Checkbox, DialogShell, Field, HelpPopover, Input, Combobox, Select, Tabs } from '@flowhub/plugin-common/react';
 import type { MachinesApi } from '../api/machines';
 import { TimeSeriesChart } from './TimeSeriesChart';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from './history-metrics';
@@ -30,8 +30,8 @@ function SettingsSession({ api, onSaved }: { api: MachinesApi; onSaved: () => vo
   const [historyLoading, setHistoryLoading] = useState(false);
   const [zoom, setZoom] = useState<HistoryMetric | null>(null);
   const [status, setStatus] = useState<{ error: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const alive = useRef(true), pending = useRef(false);
+  const {busy, run: exclusive} = useExclusiveAction();
+  const alive = useRef(true);
   const historyRequest = useRef(0);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
@@ -53,11 +53,11 @@ function SettingsSession({ api, onSaved }: { api: MachinesApi; onSaved: () => vo
   }, [api, hostId, range, tab]);
 
   async function run(work: () => Promise<void>) {
-    if (pending.current) return;
-    pending.current = true; setBusy(true); setStatus(null);
-    try { await work(); }
-    catch (reason) { if (alive.current) setStatus({ error: true, text: String(reason instanceof Error ? reason.message : reason) }); }
-    finally { if (alive.current) { pending.current = false; setBusy(false); } }
+    return exclusive(async () => {
+      setStatus(null);
+      try { await work(); }
+      catch (reason) { if (alive.current) setStatus({ error: true, text: String(reason instanceof Error ? reason.message : reason) }); }
+    });
   }
   function load() {
     return run(async () => {

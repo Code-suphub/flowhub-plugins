@@ -1,4 +1,5 @@
-import { forwardRef, useRef, useState, type ReactNode } from "react";
+import { useExclusiveAction } from "./interaction";
+import { forwardRef, useState, type ReactNode } from "react";
 import { Button, type ButtonProps } from "./Button";
 import { IconButton } from "./IconButton";
 
@@ -15,21 +16,16 @@ export interface RefreshButtonProps extends Omit<ButtonProps, "onClick" | "child
 export const RefreshButton = /* @__PURE__ */ forwardRef<HTMLButtonElement, RefreshButtonProps>(function RefreshButton(
   { onRefresh, loading, disabled, label = "刷新", loadingLabel = "刷新中…", icon, iconOnly, size = "sm", ...props }, ref,
 ) {
-  const lock = useRef(false);
-  const [pending, setPending] = useState(false);
+  const { busy: pending, run } = useExclusiveAction();
   const [failed, setFailed] = useState(false);
   const busy = loading || pending;
   async function refresh() {
-    if (disabled || loading || lock.current) return;
-    lock.current = true;
-    setFailed(false);
-    setPending(true);
-    try { await onRefresh(); }
-    catch { setFailed(true); }
-    finally {
-      lock.current = false;
-      setPending(false);
-    }
+    if (disabled || loading) return;
+    await run(async () => {
+      setFailed(false);
+      try { await onRefresh(); }
+      catch { setFailed(true); }
+    });
   }
   const action = { ...props, disabled: disabled || busy, "aria-busy": busy, onClick: refresh };
   return <>

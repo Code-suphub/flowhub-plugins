@@ -1,3 +1,4 @@
+import {installManagementBridge} from '../api/bridge';
 import './styles.css';
 import './MachineShell.css';
 import './themes.css';
@@ -9,6 +10,7 @@ import { FleetController } from './FleetController';
 
 const workspaceContainer = document.querySelector('#machineAppRoot');
 if (workspaceContainer) {
+  installManagementBridge(window);
   const invoke = window.FlowHubPlugin?.invoke ?? window.__TAURI__?.core?.invoke;
   const backupApi: BackupApi | null = invoke
     ? (action, password, token) => invoke('backup_api', { action, password, token }) as ReturnType<BackupApi>

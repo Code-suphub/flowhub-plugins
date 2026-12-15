@@ -1,3 +1,4 @@
+import { useNarrow } from '@flowhub/plugin-common/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   SideNavigation,
@@ -357,18 +358,12 @@ export function HostEditor({
 
   const [usesJumpHost, setUsesJumpHost] = useState(Boolean(value.sshJump));
   const [jumpError, setJumpError] = useState(false);
-  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width:524px)').matches);
+  const narrow = useNarrow(524);
   const testable = activeTab === 'connection' && value.connectionType === 'ssh';
   const status = operationState.status !== 'idle' ? operationState :
     testable && ['loading', 'error'].includes(loadState.status) ? loadState : testable ? testState : undefined;
   const icons = { basic: 'info', connection: 'connect', monitoring: 'monitor' } as const;
 
-  useEffect(() => {
-    const media = window.matchMedia('(max-width:524px)');
-    const resize = () => setNarrow(media.matches);
-    media.addEventListener('change', resize);
-    return () => media.removeEventListener('change', resize);
-  }, []);
   useEffect(() => {
     setUsesJumpHost(Boolean(value.sshJump.trim()));
     setJumpError(false);

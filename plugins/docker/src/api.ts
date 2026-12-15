@@ -1,3 +1,4 @@
+import {createTransport} from '@flowhub/plugin-common/transport';
 export interface Container {
   id: string; name: string; image: string; state: string; status: string;
   ports: string; project: string; service: string;
@@ -93,43 +94,6 @@ async function previewResult<T>(method: string, params: Record<string, unknown>)
     return {id: params.id, tags: [postgres ? 'postgres:16' : 'redis:7'], digests: [], created: '2026-09-09T08:00:00Z', size: postgres ? 432000000 : 117000000, os: 'linux', architecture: 'arm64', containers: postgres ? [{id: samples[1].id, name: samples[1].name, state: samples[1].state}] : []} as T;
   }
   throw new Error('浏览器预览不执行操作');
-}
-
-function createTransport(host: Window, timeoutMs = 125_000) {
-  const pending = new Map<string, {resolve(value: unknown): void; reject(error: Error): void; timer: ReturnType<typeof setTimeout>}>();
-  let disposed = false;
-  function receive(event: MessageEvent) {
-    if (event.source !== host.parent || event.data?.type !== 'flowhub:response') return;
-    const id = String(event.data.id);
-    const item = pending.get(id);
-    if (!item) return;
-    pending.delete(id); clearTimeout(item.timer);
-    if (event.data.error) item.reject(new Error(String(event.data.error)));
-    else item.resolve(event.data.result);
-  }
-  host.addEventListener('message', receive);
-  return {
-    invoke<T>(method: string, params: Record<string, unknown> = {}) {
-      if (disposed) return Promise.reject(new Error('插件连接已关闭'));
-      return new Promise<T>((resolve, reject) => {
-        const id = host.crypto.randomUUID?.() ?? String(Date.now()) + '-' + Math.random();
-        const timer = setTimeout(() => { pending.delete(id); reject(new Error('宿主响应超时，请重载插件')); }, timeoutMs);
-        pending.set(id, {resolve: (value) => resolve(value as T), reject, timer});
-        try { host.parent.postMessage({type: 'flowhub:request', id, method, params}, '*'); }
-        catch { clearTimeout(timer); pending.delete(id); reject(new Error('无法连接宿主')); }
-      });
-    },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      host.removeEventListener('message', receive);
-      for (const item of pending.values()) {
-        clearTimeout(item.timer);
-        item.reject(new Error('插件连接已关闭'));
-      }
-      pending.clear();
-    },
-  };
 }
 
 export function createPreviewApi(): ManagementApi {

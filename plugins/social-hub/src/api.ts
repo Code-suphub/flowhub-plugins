@@ -1,3 +1,4 @@
+import {createTransport as connect, type RpcHost} from '@flowhub/plugin-common/transport';
 export type PlatformId = "xiaohongshu" | "goofish" | "douyin";
 
 export interface Connector {
@@ -58,79 +59,14 @@ type Method = keyof RpcMethods;
 type RpcParams<M extends Method> = RpcMethods[M]["params"];
 type RpcResult<M extends Method> = RpcMethods[M]["result"];
 
-interface RpcHost {
-  parent: Window;
-  crypto?: {
-    randomUUID?: () => string;
-    getRandomValues?: (array: Uint8Array) => Uint8Array;
-  };
-  addEventListener(type: "message", listener: (event: MessageEvent) => void): void;
-  removeEventListener(type: "message", listener: (event: MessageEvent) => void): void;
-}
 
-function requestId(host: RpcHost): string {
-  if (host.crypto?.randomUUID) return host.crypto.randomUUID();
-  const bytes = new Uint8Array(16);
-  if (host.crypto?.getRandomValues) host.crypto.getRandomValues(bytes);
-  else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
-}
-
-interface PendingRequest {
-  resolve(value: unknown): void;
-  reject(error: Error): void;
-  timer: ReturnType<typeof setTimeout>;
-}
-
-/** One guarded listener per page; requests never outlive their timeout or page lifecycle. */
 export function createTransport(host: RpcHost, timeoutMs = 125_000) {
-  const pending = new Map<string, PendingRequest>();
-  let disposed = false;
-
-  function receive(event: MessageEvent): void {
-    if (event.source !== host.parent || event.data?.type !== "flowhub:response") return;
-    const id = event.data.id;
-    if (typeof id !== "string") return;
-    const entry = pending.get(id);
-    if (!entry) return;
-    pending.delete(id);
-    clearTimeout(entry.timer);
-    if (event.data.error) entry.reject(new Error(String(event.data.error)));
-    else entry.resolve(event.data.result);
-  }
-
-  host.addEventListener("message", receive);
-
+  const transport = connect(host, {timeout: timeoutMs});
   return {
-    invoke<M extends Method>(method: M, params: RpcParams<M>): Promise<RpcResult<M>> {
-      if (disposed) return Promise.reject(new Error("插件连接已关闭"));
-      return new Promise<RpcResult<M>>((resolve, reject) => {
-        const id = requestId(host);
-        const timer = setTimeout(() => {
-          pending.delete(id);
-          reject(new Error("宿主响应超时，请重载插件"));
-        }, timeoutMs);
-        pending.set(id, {resolve, reject, timer});
-        try {
-          host.parent.postMessage({type: "flowhub:request", id, method, params}, "*");
-        } catch {
-          pending.delete(id);
-          clearTimeout(timer);
-          reject(new Error("无法连接宿主"));
-        }
-      });
+    invoke<M extends Method>(method: M, params: RpcParams<M>) {
+      return transport.invoke<RpcResult<M>>(method, params);
     },
-    dispose(): void {
-      disposed = true;
-      host.removeEventListener("message", receive);
-      for (const entry of pending.values()) {
-        clearTimeout(entry.timer);
-        entry.reject(new Error("插件连接已关闭"));
-      }
-      pending.clear();
-    },
+    dispose: transport.dispose,
   };
 }
 

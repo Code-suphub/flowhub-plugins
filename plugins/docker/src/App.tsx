@@ -339,7 +339,7 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
     finally {operationBusyRef.current = false; setOperationBusy(false);}
   }
   const actions = selection?.kind === 'container' ? actionAvailability(current) : null;
-  const searchField = <SearchInput type="search" aria-label="搜索资源" placeholder={scope==='volumes'?'搜索卷名称或驱动':scope==='networks'?'搜索网络名称或驱动':'搜索名称、镜像或项目'} value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>;
+  const searchField = <SearchInput searchShortcut type="search" aria-label="搜索资源" placeholder={scope==='volumes'?'搜索卷名称或驱动':scope==='networks'?'搜索网络名称或驱动':'搜索名称、镜像或项目'} value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>;
   const listTitle = ({all:'容器',compose:'Compose 项目',standalone:'独立容器',images:'镜像',volumes:'卷',networks:'网络',settings:'通用设置'})[scope];
   const state = current ? statusLabels[current.state] || current.state : selection?.kind === 'project' ? projectRows.filter((row) => row.state === 'running').length + ' / ' + projectRows.length + ' 运行' : selection?.kind === 'image' && imageDetail ? (imageDetail.containers.length ? '被容器引用' : '未被容器引用') : (selection?.kind==='volume'||selection?.kind==='network') && resourceDetail ? resourceDetail.containers.length+' 个容器引用':'';
   const actionsDisabled=readOnly || operationBusy || loading || Boolean(error);
