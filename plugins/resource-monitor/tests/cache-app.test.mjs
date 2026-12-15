@@ -282,6 +282,30 @@ test('open ranking and process detail recover automatically after backend reload
  assert.equal(view.calls.some(call=>call.method==='refresh_summary'),false);
 });
 
+for(const force of [false,true])test(`${force?'force':'normal'} quit confirms only the app main without requesting a process tree`,async t=>{
+ const view=fixture(t),full=await seed(view),group=full.groups.find(item=>item.id==='app:arc');
+ const root={...group.processes[0],instanceId:'original'};
+ group.processes=[root];group.instances=[{id:'original',root,count:1,memory:root.memory,footprint:root.footprint,cpu:root.cpu,canTerminate:true}];
+ view.open(view.table().props.dataSource.find(row=>row.id===group.id));
+ view.calls.findLast(call=>call.method==='group_detail').resolve(model.detailFrom(full,group.id));await view.settle();
+ view.calls.findLast(call=>call.method==='application_state').resolve({canQuit:true,quitInstances:['original']});await view.settle();
+ const menu=view.nodes('DropdownMenu').find(node=>node.props.ariaLabel==='更多应用操作').props.items;
+ assert.ok(!menu.some(item=>item.id==='quit'));
+ if(force)menu.find(item=>item.id==='forceQuit').onSelect();
+ else view.nodes('Button').find(node=>node.props.children==='退出应用').props.onClick();
+ view.render();
+ const preview=view.calls.findLast(call=>call.method==='quit_preview');
+ assert.equal(preview.params.force===true,force);
+ preview.resolve({token:'lifecycle',expiresIn:30,targets:[root],appPath:group.appPath,name:group.name,root,instanceId:'original'});
+ await view.settle();
+ const okText=force?'确认强制退出此实例':'确认退出此实例';
+ view.nodes('Modal').find(node=>node.props.open&&node.props.okText===okText).props.onOk();view.render();
+ const confirm=view.calls.findLast(call=>call.method==='quit_confirm');
+ assert.deepEqual(confirm.params,{token:'lifecycle',confirmed:true,...(force?{force:true}:{})});
+ assert.ok(!view.calls.some(call=>call.method==='terminate_preview'));
+ confirm.resolve({requested:true,results:[],snapshot:full});await view.settle();
+});
+
 test('detail bulk action switches from all operable instances to explicit checkbox selection',async t=>{
  const view=fixture(t),full=snapshot(),group=full.groups[0];
  group.instances=group.processes.slice(0,3).map((p,index)=>({id:`instance-${index}`,root:p,count:1,canTerminate:index<2}));

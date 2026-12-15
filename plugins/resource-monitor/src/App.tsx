@@ -147,7 +147,7 @@ export function App({api,context}:{api:Api;context:Context}) {
   const contextRequest=useRef<'silent'|'codex'|'explicit'|undefined>(undefined);
   const codexQueryRef=useRef(defaultCodexQuery);
   const [plan,setPlan]=useState<Plan>();const [force,setForce]=useState(false);
-  const [quitPlan,setQuitPlan]=useState<QuitPlan&{restart:boolean}>();const [applicationState,setApplicationState]=useState<ApplicationState>();
+  const [quitPlan,setQuitPlan]=useState<QuitPlan&{restart:boolean;force:boolean}>();const [applicationState,setApplicationState]=useState<ApplicationState>();
   const multipleGuiInstances=(applicationState?.quitInstances?.length??0)>1;
   const [expires,setExpires]=useState(0);const [remaining,setRemaining]=useState(0);
   const [busy,setBusy]=useState(false);const [refreshing,setRefreshing]=useState(false);
@@ -300,13 +300,13 @@ export function App({api,context}:{api:Api;context:Context}) {
   },[api]);
   useEffect(()=>{if(!plan&&!quitPlan)return;const update=()=>setRemaining(Math.max(0,Math.ceil((expires-Date.now())/1000)));update();const timer=setInterval(update,500);return()=>clearInterval(timer);},[plan,quitPlan,expires]);
 
-  async function prepareQuit(instanceId?:string,restart=false){
+  async function prepareQuit(instanceId?:string,restart=false,force=false){
     if(!detail||api.preview||operation.current||plan||quitPlan)return;
     if(!instanceId&&multipleGuiInstances){setTab('instances');return;}
     operation.current=true;setBusy(true);setError('');setNotice('');
     try{
-      const next=await api.invoke<QuitPlan>(restart?'restart_preview':'quit_preview',{groupId:detail.id,...(instanceId?{instanceId}:{})});
-      if(alive.current){setQuitPlan({...next,restart});setExpires(Date.now()+next.expiresIn*1000);}
+      const next=await api.invoke<QuitPlan>(restart?'restart_preview':'quit_preview',{groupId:detail.id,...(instanceId?{instanceId}:{}),...(force?{force:true}:{})});
+      if(alive.current){setQuitPlan({...next,restart,force});setExpires(Date.now()+next.expiresIn*1000);}
     }
     catch(reason){if(alive.current)setError(displayError(reason));}
     finally{operation.current=false;if(alive.current)setBusy(false);}
@@ -316,14 +316,14 @@ export function App({api,context}:{api:Api;context:Context}) {
     operation.current=true;setBusy(true);setError('');
     try{
       const result=await api.invoke<{requested:boolean;results:Array<{pid:number;requested:boolean}>;snapshot:Snapshot;refreshError?:string|null;reopened?:boolean;restartError?:string|null}>(
-        quitPlan.restart?'restart_confirm':'quit_confirm',{token:quitPlan.token,confirmed:true});
+        quitPlan.restart?'restart_confirm':'quit_confirm',{token:quitPlan.token,confirmed:true,...(quitPlan.force?{force:true}:{})});
       if(alive.current){
         acceptFull(result.snapshot);setQuitPlan(undefined);
         if(result.reopened){
           setSelectedInstance(undefined);setCheckedInstances([]);
           setNotice('原实例已退出，正在重新打开应用。');
         }else if(!quitPlan.restart&&result.requested){
-          setNotice('已发送正常退出请求。请在应用中处理可能出现的保存提示；后台服务可能继续运行。');
+          setNotice(quitPlan.force?'已发送强制退出请求，后台任务可能继续运行。':'已发送正常退出请求。请在应用中处理可能出现的保存提示；后台服务可能继续运行。');
         }
         const rejected=result.results.filter(item=>!item.requested);
         setError([rejected.length?`以下实例未接受退出请求（PID ${rejected.map(item=>item.pid).join('、')}），请从应用菜单退出或处理保存提示。`:'',result.restartError,result.refreshError].filter(Boolean).join(' '));
@@ -499,7 +499,7 @@ export function App({api,context}:{api:Api;context:Context}) {
   const previewInstanceStop=()=>{
     if(detail&&!instanceStopDisabled)void prepare(detail,undefined,controls.stopIds);
   };
-  const quitVerb=quitPlan?.restart?'重启':'退出';
+  const quitVerb=quitPlan?.restart?'重启':quitPlan?.force?'强制退出':'退出';
   const processStopDisabled=(process:Process)=>operationsDisabled||process.protected||process.exited||process.moved;
 
   const instanceRootProcess=(instance:Instance)=>detail?.processes.find(process=>processKey(process)===processKey(instance.root));
@@ -577,6 +577,7 @@ export function App({api,context}:{api:Api;context:Context}) {
       {canQuit?<DropdownMenu label="更多" ariaLabel={`更多操作 · PID ${instance.root.pid}`} className="compact-button" items={[
         {id:'quit',label:'退出',disabled:operationsDisabled,onSelect:()=>void prepareQuit(instance.id)},
         {id:'restart',label:'重启',disabled:operationsDisabled,onSelect:()=>void prepareQuit(instance.id,true)},
+        {id:'forceQuit',label:'强制退出',danger:true,disabled:operationsDisabled,onSelect:()=>void prepareQuit(instance.id,false,true)},
         {id:'stop',label:'结束实例',danger:true,disabled:stopDisabled,onSelect:stop},
       ]}/>:<Button size="sm" className="compact-button" disabled={stopDisabled} title={reason||undefined} onClick={stop}>结束</Button>}
     </div>;
@@ -971,13 +972,17 @@ export function App({api,context}:{api:Api;context:Context}) {
             </div>:null}
             <div className="detail-lifecycle flex flex-wrap items-center gap-[4px]" role="group" aria-label="应用生命周期">
               {controls.canOpen?<Button size="sm" className="compact-button" disabled={operationsDisabled||linksBusy}
-                onClick={()=>void openApp(detail)}>打开</Button>:null}
-              {controls.canQuit?<Button size="sm" className="compact-button" disabled={operationsDisabled}
-                onClick={()=>void prepareQuit(selectedInstance)}>{controls.quitLabel}</Button>:null}
-              {controls.canQuit&&instanceCount>0?<Button size="sm" className="compact-button" disabled={operationsDisabled}
-                onClick={()=>void prepareQuit(selectedInstance,true)}>{!selectedInstance&&multipleGuiInstances?'选择重启':'重启'}</Button>:null}
-              <Button size="sm" variant="danger" className="compact-button detail-stop" disabled={instanceStopDisabled}
-                title={controls.stopHint||undefined} onClick={previewInstanceStop}>{controls.stopLabel}</Button>
+                onClick={()=>void openApp(detail)}>打开应用</Button>:null}
+              {controls.canQuit&&instanceCount>0?<>
+                <Button size="sm" className="compact-button" disabled={operationsDisabled}
+                  onClick={()=>void prepareQuit(selectedInstance)}>{!selectedInstance&&multipleGuiInstances?'选择退出实例':selectedInstance?'退出此实例':'退出应用'}</Button>
+                <DropdownMenu label="更多" ariaLabel="更多应用操作" className="compact-button" items={[
+                  {id:'restart',label:multipleGuiInstances&&!selectedInstance?'选择重启实例':selectedInstance?'重启此实例':'重启应用',disabled:operationsDisabled,onSelect:()=>void prepareQuit(selectedInstance,true)},
+                  {id:'forceQuit',label:multipleGuiInstances&&!selectedInstance?'选择强制退出实例':'强制退出',danger:true,disabled:operationsDisabled,onSelect:()=>void prepareQuit(selectedInstance,false,true)},
+                  {id:'stop',label:controls.stopIds.length===1?'结束进程树':controls.stopLabel,danger:true,disabled:instanceStopDisabled,onSelect:previewInstanceStop},
+                ]}/>
+              </>:<Button size="sm" variant="danger" className="compact-button detail-stop" disabled={instanceStopDisabled}
+                title={controls.stopHint||undefined} onClick={previewInstanceStop}>{controls.stopLabel}</Button>}
             </div>
           </>:detailId?<p role="status" className="muted">{error?`详情读取失败：${errorText(error)}`:detailSelection.current.sample?'应用已退出。':'正在读取进程详情…'}</p>:null}
         </div>
@@ -1088,7 +1093,8 @@ export function App({api,context}:{api:Api;context:Context}) {
     </Drawer>
 
     <Modal {...confirmationLayout} title={quitPlan?`${quitVerb} ${applicationIdentity({name:quitPlan.name,appPath:quitPlan.appPath},applications).name}${quitPlan.root?` · PID ${quitPlan.root.pid}`:''}？`:`${quitVerb}此实例？`} open={!!quitPlan} onCancel={()=>{if(!busy)setQuitPlan(undefined);}} onOk={()=>void executeQuit()} okText={busy&&quitPlan?.restart?'等待应用退出…':remaining>0?`确认${quitVerb}此实例`:'确认已过期'} cancelText="取消" confirmLoading={busy} okButtonProps={{danger:true,disabled:api.preview||remaining<=0}} cancelButtonProps={{disabled:busy}} closable={!busy} mask={{closable:!busy}} keyboard={!busy} zIndex={1300}>
-      <p className="mb-3">应用可能提示保存内容，也可能关闭其管理的连接或任务。</p>
+      {quitPlan?.force?<Alert type="warning" showIcon title="强制退出只针对主进程。未保存内容可能丢失，后台任务可能继续运行。" className="mb-3"/>:
+        <p className="mb-3">应用可能提示保存内容，也可能关闭其管理的连接或任务。</p>}
       {quitPlan?.restart?<p className="mb-3">所选实例正常退出后会重新打开应用，后台服务可能继续运行。</p>:null}
       <p className="muted text-xs">主进程 {quitPlan?.targets.map(target=>`PID ${target.pid}`).join('、')} · 剩余 {remaining} 秒</p>
     </Modal>

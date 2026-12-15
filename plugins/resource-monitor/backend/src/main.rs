@@ -326,7 +326,7 @@ impl Monitor {
                     state["contextKind"]=json!(surfaces::context_kind(group));
                     state
                 }).unwrap_or_else(||json!({"canQuit":false,"contextKind":null,"message":"应用已退出。"})))}
-                else{self.quitter.preview(group.ok_or("应用已退出，请刷新")?,params["instanceId"].as_str(),method=="restart_preview")}
+                else{self.quitter.preview(group.ok_or("应用已退出，请刷新")?,params["instanceId"].as_str(),method=="restart_preview",params["force"]==true)}
             }
             "quit_confirm" | "restart_confirm" => {
                 let restart=method=="restart_confirm";

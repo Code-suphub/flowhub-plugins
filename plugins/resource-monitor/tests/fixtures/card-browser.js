@@ -912,9 +912,9 @@
     main.element.style.width='380px';
     detailTab('processes').click();
     await wait(()=>activeTableBody()?.querySelector('.name-link'),'process table missing');
-    const header=managementModal().querySelector('.detail-tab-panel[aria-hidden=false] .ant-table-header');
+    const processHeader=managementModal().querySelector('.detail-tab-panel[aria-hidden=false] .ant-table-header');
     const filter=managementModal().querySelector('[aria-label="进程快捷筛选"]');
-    const sortHeader=[...header.querySelectorAll('th')].find(th=>th.textContent.includes('内存足迹'));
+    const sortHeader=[...processHeader.querySelectorAll('th')].find(th=>th.textContent.includes('内存足迹'));
     assert(sortHeader.getAttribute('aria-sort')==='descending','process default footprint sort missing');
     sortHeader.click();
     await wait(()=>sortHeader.getAttribute('aria-sort')==='ascending','process sorter did not respond');
@@ -925,7 +925,7 @@
     assert(processNameButton.title.includes('查看详情')&&processRow(102).lastElementChild.textContent==='结束','process row lost its name hint or has extra actions');
     finishMotion(managementModal());
     processNameButton.focus({preventScroll:true});
-    const tableGeometry=()=>[header.offsetTop,filter.offsetTop,activeTableBody().querySelector('tbody').offsetHeight];
+    const tableGeometry=()=>[processHeader.offsetTop,filter.offsetTop,activeTableBody().querySelector('tbody').offsetHeight];
     const beforeDrawer=tableGeometry();
     processNameButton.click();
     await wait(()=>rowDrawerTitle()?.endsWith('PID 102')&&rowDrawer().textContent.includes('当前父进程'),'process name did not open the drawer');
@@ -1314,7 +1314,7 @@
     finderDrawer().querySelector('.ant-drawer-close').click();
     await wait(()=>!finderDrawer(),'scoped Finder drawer did not close');
     const detailCounts=()=>doc(main).querySelector('.detail-title').textContent;
-    const openAppButton=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='打开');
+    const openAppButton=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='打开应用');
     main.appExited=true;
     const exitStart=main.messages.length;
     doc(main).dispatchEvent(new main.element.contentWindow.Event('visibilitychange'));
@@ -1329,10 +1329,10 @@
     checks.push('visible detail tracks app exit; opening the stopped app refreshes its process counts');
     const restartStart=main.messages.length;
     main.quitInstances=['instance-101','instance-102'];
-    const chooseRestart=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='选择重启');
+    const chooseQuit=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='选择退出实例');
     doc(main).dispatchEvent(new main.element.contentWindow.Event('visibilitychange'));
-    await wait(chooseRestart,'restart was missing for running GUI instances');
-    chooseRestart().click();
+    await wait(chooseQuit,'quit was missing for running GUI instances');
+    chooseQuit().click();
     const restartTrigger=()=>instanceAction(101,'更多');
     await wait(restartTrigger,'restart did not take the user to the eligible instances');
     assert(!instanceAction(103,'更多')&&instanceAction(103,'结束')?.disabled,'protected instance exposed an enabled action');
@@ -1350,6 +1350,8 @@
       doc(main).documentElement.dataset.theme=theme;
       mainWindow.dispatchEvent(new Event('flowhub-theme-change'));
       await wait(()=>doc(main).defaultView.innerWidth===width,'instance action viewport did not resize');
+      // Let the responsive table lay out the action column before moving keyboard focus.
+      await new Promise(resolve=>mainWindow.requestAnimationFrame(()=>mainWindow.requestAnimationFrame(resolve)));
       const table=activeTableBody();
       table.scrollLeft=table.scrollWidth;
       const actions=instanceRow(101).querySelector('.instance-row-actions');
@@ -1376,9 +1378,9 @@
       trigger.scrollIntoView({block:'nearest',inline:'nearest'});
       trigger.focus({preventScroll:true});
       menuKey('ArrowDown');
-      await wait(()=>instanceMenu(101)?.contains(doc(main).activeElement),'instance menu did not take keyboard focus');
+      await wait(()=>instanceMenu(101)?.contains(doc(main).activeElement),`instance menu did not take keyboard focus at ${width}px ${theme}`);
       const items=[...instanceMenu(101).querySelectorAll('[role=menuitem]')];
-      assert(items.map(item=>item.textContent).join('|')==='退出|重启|结束实例'&&doc(main).activeElement===items[0],'instance menu labels or first focus changed');
+      assert(items.map(item=>item.textContent).join('|')==='退出|重启|强制退出|结束实例'&&doc(main).activeElement===items[0],'instance menu labels or first focus changed');
       const popup=instanceMenu(101).getBoundingClientRect();
       assert(popup.left>=0&&popup.right<=width&&popup.top>=0&&popup.bottom<=mainWindow.innerHeight,`instance menu clipped at ${width}px ${theme}`);
       const option=items[0].getBoundingClientRect();
@@ -1429,7 +1431,12 @@
     assert(stopRequest?.params.instanceId==='instance-102'&&!stopRequest.params.instanceIds,'single-instance termination scope is incorrect');
     cancelReviewButton().click();
     const terminationModal=()=>doc(main).querySelector('.terminate-review');
-    await wait(()=>modalClosed(terminationModal())&&allStop()&&!allStop().disabled&&!detailDismissed(),'cancel did not release the instance actions');
+    await wait(()=>modalClosed(terminationModal())&&chooseQuit()&&!chooseQuit().disabled&&!detailDismissed(),'cancel did not release the instance actions');
+    const moreActions=()=>doc(main).querySelector('.detail-lifecycle button[aria-label="更多应用操作"]');
+    moreActions().click();
+    const menuStop=()=>[...doc(main).querySelectorAll('[role=menu][aria-label="更多应用操作"] [role=menuitem]')].find(item=>item.textContent==='终止全部');
+    await wait(()=>menuStop()&&!menuStop().disabled,'cancel did not release the bulk action in the app menu');
+    moreActions().click();
     assert(!main.messages.slice(stopStart).some(message=>message.method==='terminate_confirm'),'cancelled termination still executed');
     instanceName(102).click();
     await wait(()=>rowDrawerAction('结束实例')&&!rowDrawerAction('结束实例').disabled,'drawer termination action did not recover');
