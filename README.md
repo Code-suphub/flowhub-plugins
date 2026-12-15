@@ -50,6 +50,18 @@ pnpm test                      # 先校验约定，再依次测试全部插件
 
 FlowHub 从本地目录安装时，先在插件目录运行 `pnpm run build`，再选择 **`plugins/<插件 ID>/build`**，不是仓库根目录或源码目录。构建目录包含自包含的 `flowhub-plugin.json`、`ui/` 和 `bin/`；公共 UI 会在构建阶段内联，不依赖仓库外路径。
 
+### 宿主与插件联合验收
+
+先构建全部插件，在装有 Playwright 的 Python 环境中运行下列命令。未指定 `CHROME_PATH` 时使用 Playwright 自带的 Chromium。
+
+```sh
+FLOWHUB_HOST_ROOT=/path/to/flowhub python3 scripts/check-rendered-ui.py
+```
+
+脚本在隔离的 iframe 里加载构建产物与宿主的实际样式，拦截网络并模拟消息。它检查浅色、深色、普通和玻璃状态的控件尺寸及背景，比较外设中心切换材质前后的截图，验证键盘排序、保存重置和 Docker 确认框的焦点。原生窗口毛玻璃仍需在 macOS 上验收。
+
+组件通过清单的 `widget.presentation` 声明编辑方式。由宿主提供只读预览时使用 `preview: "host"`，内部已包含预览时使用 `preview: "embedded"`。`standardSize` 可提供标准宽高，`foldViews` 可指定允许折叠的视图。声明展示方式不会开放额外接口。
+
 ## 添加新插件
 
 在 `plugins/<插件名>/` 下创建独立插件，使用唯一的插件 ID，并在上表登记。插件版本由各自的 `flowhub-plugin.json` 管理，无需与宿主或其他插件一起升级。发布标签使用各插件前缀，例如 `machines-v0.2.1`。已配置按变更验证、按标签发布的工作流，详见 [自动发布说明](docs/releases.md)。当前构建约定为每个插件提供 build/test 脚本和 Rust backend，按锁文件选择 pnpm 或兼容 npm；其他技术栈需扩展发布工作流。此次迁移的验证和待验项见[验收清单](docs/pnpm-migration.md)。

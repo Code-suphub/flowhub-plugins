@@ -34,7 +34,6 @@
 .docker-nav-footer {display:flex;flex-direction:column;gap:5px;margin-top:auto;padding-top:24px}
 .docker-main {min-width:0;padding:clamp(18px,2.5vw,32px)}
 .docker-header {display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
-.docker-header h1 {font-size:24px;font-weight:650;letter-spacing:-.03em}
 .docker-header p {margin-top:7px}
 .docker-header-actions {display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .docker-muted {color:var(--docker-muted);font-size:12px;line-height:1.65}
@@ -162,7 +161,7 @@
   .docker-navigation-sidebar {padding-inline:8px}
   .docker-main {padding:18px}
   .docker-header {align-items:flex-start}
-  .docker-header h1 {font-size:22px}
+
   .docker-header-actions {max-width:230px}
 }
 @media(max-width:620px) {
@@ -202,7 +201,6 @@
 :root[data-fh-detail] .docker-main { padding: 0 var(--detail-gutter) var(--detail-gutter); }
 :root[data-fh-detail] .docker-header { margin: 0 calc(-1 * var(--detail-gutter)) 12px; gap: 8px; flex-wrap: wrap; }
 :root[data-fh-detail] .docker-header-actions { max-width: 100%; }
-:root[data-fh-detail] .docker-browser :is(.fh-search-input input, .fh-select__trigger) { height: 32px; padding-block: 4px; }
 :root[data-fh-detail] .docker-resource-table :is(th,td) { padding: 9px 12px; }
 :root[data-fh-detail] .docker-detail-heading h2 { font-size: var(--fh-size-title); }
 :root[data-fh-detail] .docker-nav-footer:not(:has(button:not([hidden]))) { display: none; }

@@ -190,7 +190,7 @@ try{
  const navigate=async(path='/qa')=>{
   frame=undefined;
   const params=new URL(origin+path).searchParams,card=params.get('surface')==='card'||path.startsWith('/ui/widget-card.html'),editor=params.get('surface')==='editor';
-  const selector=card?'.widget':editor?'.editor':'.dc-app';
+  const selector=card?'.widget':editor?'.fh-widget-editor':'.dc-app';
   await send('Page.navigate',{url:origin+path});
   for(let n=0;n<120;n++){
    for(const ctx of contexts.values()){
@@ -732,7 +732,7 @@ try{
  await check('document.querySelector(".editor-cards").firstElementChild.dataset.orderItem==="keyboard" && document.querySelector("[data-order-item=keyboard] input").checked && !document.querySelector(".widget-drag-ghost")','dropping reorders cards and preserves each checkbox');
  await evaluate('document.querySelector("[data-order-handle=power]").focus()');
  await keyboard('End','End',35);
- await check('document.querySelector(".editor-cards").lastElementChild.dataset.orderItem==="power" && document.activeElement.dataset.orderHandle==="power"','keyboard sorting preserves the moved handle focus');
+ await check('document.querySelector(".editor-cards .fh-sortable-row:last-of-type").dataset.orderItem==="power" && document.activeElement.dataset.orderHandle==="power"','keyboard sorting preserves the moved handle focus');
  await click('[data-order-item=devices] input');
  await parent(`document.querySelector('iframe').contentWindow.postMessage({type:'flowhub:widget-save',token:'qa-token',id:'save-cards'},'*')`);
  await wait('document.documentElement.scrollWidth<=innerWidth');

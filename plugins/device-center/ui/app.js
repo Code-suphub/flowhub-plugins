@@ -22,12 +22,12 @@ function deviceAxis(config){
   return layout==='horizontal'||(layout==='auto'&&wideCard?.matches)?'x':'y';
 }
 let savingLayout=false,layoutError='';
-function layoutControl(quick){
+function layoutControl(){
   const selected=normalizeLayout(widgetContext.config?.deviceLayout);
   const options=Object.entries(layouts).map(([value,label])=>
     `<label><input type="radio" name="deviceLayout" value="${value}" ${selected===value?'checked':''}><span>${label}</span></label>`
   ).join('');
-  return `<fieldset ${quick?'data-fh-card-control ':''}class="device-layout${quick?' quick':''}" aria-label="设备排列" ${quick&&(!widgetContext.canSaveConfig||savingLayout||preview)?'disabled':''}>${options}</fieldset>`;
+  return `<fieldset data-fh-card-control class="device-layout quick" aria-label="设备排列" ${(!widgetContext.canSaveConfig||savingLayout||preview)?'disabled':''}>${options}</fieldset>`;
 }
 async function changeLayout(event){
   const deviceLayout=event.target.value;
@@ -274,63 +274,40 @@ function widgetView(){
     keyboard:`<section class="widget-keyboard" data-widget-card="keyboard" aria-label="K75 键位模式">${svg('keyboard')}<span>K75 键位</span><strong id="widgetKeyboardMode" role="status">${modeText()}</strong></section>`
   };
   const visible=cards(config).filter(card=>card.visible);
-  return `<main class="widget fh-widget-card"><header class="widget-head fh-widget-card-head"><span class="brand-mark">${svg('overview')}</span><strong>${safe(title)}</strong>${visible.some(card=>card.id==='devices')?layoutControl(true):''}<button class="icon-control more" id="widgetOpen" type="button" aria-label="打开外设中心">${svg('dots')}</button></header>${layoutError?'<div class="widget-order-error" role="alert">'+layoutError+'</div>':''}<div class="widget-cards fh-widget-card-body">${visible.map(card=>content[card.id]).join('')||'<p class="empty">可在组件编辑中选择要显示的卡片</p>'}</div></main>${preview?'<span class="preview-tag">演示数据</span>':''}`;
-}
-function editorView(){
-  const conf=widgetContext?.config||{};
-  const rows=cards(conf).map(({id,visible})=>{
-    const {label,description,icon}=cardDefinitions[id];
-    return `<div class="editor-card" role="listitem" data-order-item="${id}">
-      <label><input type="checkbox" data-card-visible aria-label="显示${label}" ${visible?'checked':''}><span class="brand-mark">${svg(icon)}</span><span><strong>${label}</strong><small>${description}</small></span></label>
-      <button type="button" data-shift="-1" aria-label="上移${label}">${svg('chevron')}</button>
-      <button type="button" data-shift="1" aria-label="下移${label}">${svg('chevron')}</button>
-      <button class="device-order-handle" type="button" data-order-handle="${id}" aria-label="调整${label}的顺序" aria-description="拖动排序，也可使用上下方向键移动，Home 和 End 移到首尾" title="拖动排序，或用上下方向键移动">${svg('grip')}</button>
-    </div>`;
-  }).join('');
-  return `<main class="editor fh-widget-editor"><section aria-labelledby="widget-cards-heading"><h2 id="widget-cards-heading">展示内容 <small id="editor-count"></small></h2><p>拖动或点击箭头调整顺序，至少保留一项。</p><div class="editor-cards" role="list" aria-labelledby="widget-cards-heading">${rows}</div></section>
-    <section class="layout-field" aria-labelledby="layout-title">
-      <h2 id="layout-title">设备排列</h2>
-      ${layoutControl(false)}
-      <p>自动模式下，宽卡片横排，窄卡片纵排。</p>
-    </section>
-    <div class="editor-field"><label for="widget-interval">功率采样间隔</label><select id="widget-interval">${powerIntervals.map(n=>`<option value="${n}" ${powerInterval()===n?'selected':''}>${n} 秒</option>`).join('')}</select></div></main>`;
+  return `<main class="widget fh-widget-card"><header class="widget-head fh-widget-card-head"><span class="brand-mark">${svg('overview')}</span><strong>${safe(title)}</strong>${visible.some(card=>card.id==='devices')?layoutControl():''}<button data-fh-card-control class="icon-control more" id="widgetOpen" type="button" aria-label="打开外设中心">${svg('dots')}</button></header>${layoutError?'<div class="widget-order-error" role="alert">'+layoutError+'</div>':''}<div class="widget-cards fh-widget-card-body">${visible.map(card=>content[card.id]).join('')||'<p class="empty">可在组件编辑中选择要显示的卡片</p>'}</div></main>${preview?'<span class="preview-tag">演示数据</span>':''}`;
 }
 function editorConfig(){
-  const interval=Number(node.querySelector('#widget-interval')?.value||5);
-  const rows=[...node.querySelectorAll('[data-order-item]')];
-  const selected=rows.length?rows.map(row=>({id:row.dataset.orderItem,visible:row.querySelector('[data-card-visible]').checked})):cards();
-  return {deviceLayout:normalizeLayout(node.querySelector('[name=deviceLayout]:checked')?.value??widgetContext.config?.deviceLayout),
+  return {deviceLayout:normalizeLayout(widgetContext.config?.deviceLayout),
     title:String(widgetContext.config?.title||widgetContext.title||'外设中心').slice(0,40),limit:'all',
-    powerIntervalSeconds:powerIntervals.includes(interval)?interval:5,cards:selected};
+    powerIntervalSeconds:powerInterval(),cards:cards()};
 }
-function updateEditor(){
+function updateEditor(patch={}){
+  widgetContext={...widgetContext,config:{...widgetContext.config,...patch}};
   const config=editorConfig();
-  const visible=config.cards.filter(item=>item.visible).length;
-  const count=node.querySelector('#editor-count');
-  if(count)count.textContent='已选 '+visible+' 项';
-  node.querySelectorAll('[data-order-item]').forEach((row,index)=>{
-    const check=row.querySelector('[data-card-visible]');
-    check.disabled=check.checked&&visible===1;
-    row.querySelector('[data-shift="-1"]').disabled=index===0;
-    row.querySelector('[data-shift="1"]').disabled=index===config.cards.length-1;
-  });
+  window.renderDeviceEditor({config,definitions:cardDefinitions,layouts,intervals:powerIntervals,
+    change:updateEditor,move:(from,to)=>moveCard(from,to)});
+  bindOrder(node.querySelector('.editor-cards'),moveCard,()=>false);
   if(widgetToken&&widgetReady)window.parent.postMessage({type:'flowhub:widget-draft',token:widgetToken,config},'*');
 }
 function moveCard(source,target,after,ensureVisible=false){
-  const list=node.querySelector('.editor-cards');
-  const rows=[...list.querySelectorAll('[data-order-item]')];
-  const moved=rows.find(row=>row.dataset.orderItem===source);
-  const destination=rows.find(row=>row.dataset.orderItem===target);
-  if(!moved||!destination||moved===destination)return false;
-  list.insertBefore(moved,after?destination.nextSibling:destination);
-  updateEditor();
-  const handle=moved.querySelector('[data-order-handle]');
-  handle.focus({preventScroll:true});
-  if(ensureVisible)handle.scrollIntoView({block:'nearest'});
+  const items=cards();
+  const index=items.findIndex(item=>item.id===source);
+  if(index<0||source===target)return false;
+  const [moved]=items.splice(index,1);
+  const destination=items.findIndex(item=>item.id===target);
+  if(destination<0)return false;
+  items.splice(destination+Number(after??index<=destination),0,moved);
+  updateEditor({cards:items});
+  if(after!==undefined){
+    const handle=node.querySelector('[data-order-handle="'+source+'"]');
+    handle.focus({preventScroll:true});
+    if(ensureVisible)handle.scrollIntoView({block:'nearest'});
+  }
   return true;
 }
 function redraw(focusId,ensureVisible=false){
   if(done||drag)return;
+  if(surface==='editor'){updateEditor();return;}
   rememberScroll(node.querySelector('.widget-device-list'));
   const active=document.hasFocus?.()?document.activeElement:null;
   const ownFocus=focusId&&(!active||active===document.body||active.dataset?.orderHandle===focusId);
@@ -340,7 +317,7 @@ function redraw(focusId,ensureVisible=false){
     active?.dataset?.orderHandle?{handle:active.dataset.orderHandle}:
     active?.dataset?.device?{device:active.dataset.device}:
     active?.dataset?.widgetCategory?{category:active.dataset.widgetCategory}:null;
-  node.innerHTML=surface==='editor'?editorView():widgetView();
+  node.innerHTML=widgetView();
   node.querySelectorAll('[data-widget-category]').forEach(btn=>btn.addEventListener('click',()=>{widgetCategory=btn.dataset.widgetCategory;redraw();}));
   node.querySelector('.device-layout.quick')?.addEventListener('change',changeLayout);
   const widgetList=node.querySelector('.widget-device-list');
@@ -359,34 +336,16 @@ function redraw(focusId,ensureVisible=false){
   node.querySelector('#widgetOrderRetry')?.addEventListener('click',()=>{if(orderDraft)void saveOrder(orderDraft);});
   node.querySelector('#widgetOrderDiscard')?.addEventListener('click',()=>{orderDraft=null;orderError='';orderNotice='';redraw();});
   bindOrder(widgetList,moveDevice,()=>preview||orderSaving||savingLayout||Boolean(orderDraft));
-  bindOrder(node.querySelector('.editor-cards'),moveCard,()=>false);
-  if(surface==='editor'){
-    updateEditor();
-    const editor=node.querySelector('.editor');
-    if(editor){
-      // Scope the shared DOM adapter to this render so old listeners go away with the editor.
-      const fields=window.FlowHubCommon?.selects?.mount(editor);
-      const trigger=editor.querySelector('.fh-select-trigger');
-      if(trigger){
-        trigger.id='widget-interval-trigger';
-        editor.querySelector('label[for="widget-interval"]').htmlFor=trigger.id;
-        editor.querySelector('.fh-select-menu').classList.add('fh-floating-surface');
-      }
-      editor.addEventListener('change',()=>{fields?.sync();updateEditor();});
-    }
-    node.querySelectorAll('[data-shift]').forEach(button=>button.addEventListener('click',()=>{
-      const row=button.closest('[data-order-item]');
-      const down=button.dataset.shift==='1';
-      const other=down?row.nextElementSibling:row.previousElementSibling;
-      if(other)moveCard(row.dataset.orderItem,other.dataset.orderItem,down,true);
-    }));
-  }
   if(focus&&document.hasFocus?.()){
     const selector=focus.handle?'[data-order-handle]':focus.device?'[data-device]':'[data-widget-category]';
     const target=focus.layout?node.querySelector('[name=deviceLayout]:checked'):
       focus.page?node.querySelector(`[data-page="${focus.page}"]`):[...node.querySelectorAll(selector)].find(el=>(el.dataset.orderHandle||el.dataset.device||el.dataset.widgetCategory)===(focus.handle||focus.device||focus.category));
     target?.focus({preventScroll:true});
-    if(ensureVisible&&ownFocus){target?.scrollIntoView({block:'nearest',inline:'nearest'});rememberScroll(widgetList);}
+    if(ensureVisible&&ownFocus&&target){
+      // Scroll the entire row so fractional pixel rounding cannot clip the handle.
+      (target.closest('[data-order-item]')||target).scrollIntoView({block:'nearest',inline:'nearest'});
+      rememberScroll(widgetList);
+    }
   }
   for(const img of node.querySelectorAll('img'))img.addEventListener('error',()=>{
     if(img.getAttribute('src')!==img.dataset.fallback){
@@ -422,7 +381,7 @@ async function saveOrder(ids,focusId,ensureVisible=false){
     // A timeout can happen after a successful write. Read back before offering
     // a retry; never blindly repeat a preference write with an old revision.
     try{const next=await rpc('snapshot');if(!done&&Array.isArray(next.devices)){data=next;if(JSON.stringify(data.widgetOrder?.ids)===JSON.stringify(ids)){orderDraft=null;orderError='';orderNotice='顺序已保存';}}}catch{}
-  }finally{orderSaving=false;if(!done)redraw(focusId);}
+  }finally{orderSaving=false;if(!done)redraw(focusId,ensureVisible);}
 }
 function moveDevice(source,target,after=false,ensureVisible=false){
   if(preview||orderSaving||orderDraft)return false;
@@ -547,9 +506,12 @@ function leaveWidget(event){if(!event.relatedTarget)cancelPointer();}
 function horizontalList(list){
   return list.dataset.axis==='x';
 }
+const boundHandles=new WeakSet();
 function bindOrder(list,move,disabled){
   if(!list)return;
   for(const handle of list.querySelectorAll('[data-order-handle]')){
+    if(boundHandles.has(handle))continue;
+    boundHandles.add(handle);
     handle.addEventListener('keydown',event=>{
       if(event.key==='Escape'&&drag){event.preventDefault();event.stopPropagation();cancelPointer();return;}
       if(disabled()||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;

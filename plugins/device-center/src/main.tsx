@@ -4,8 +4,14 @@ import {createApi} from './api';
 import './styles.css';
 import './selection.css';
 import './phone-detail.css';
-const api=createApi(window);
-const root=createRoot(document.getElementById('root')!);
-root.render(<App api={api}/>);
-api.start();
-window.addEventListener('pagehide',()=>{root.unmount();api.dispose();},{once:true});
+import {mountEditor} from './WidgetEditor';
+
+if (document.body.dataset.surface === 'editor') {
+  mountEditor(document.getElementById('app')!);
+} else {
+  const api=createApi(window);
+  const root=createRoot(document.getElementById('root')!);
+  root.render(<App api={api}/>);
+  api.start();
+  window.addEventListener('pagehide',()=>{root.unmount();api.dispose();},{once:true});
+}

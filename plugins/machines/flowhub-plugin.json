@@ -9,6 +9,7 @@
   "permissions": ["native-process"],
   "statusSurface": true,
   "widget": {
+    "presentation": {"preview":"embedded","standardSize":[240,218],"foldViews":["","machine","widget"]},
     "card": "widget-card.html",
     "editor": "widget-editor.html",
     "detail": "widget-detail.html",

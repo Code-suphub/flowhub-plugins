@@ -7,11 +7,13 @@ import "./sortable-settings.css";
 export interface SortableSettingsListProps<K extends string> {
   items: readonly { key: K; label: string; content?: ReactNode; actions?: ReactNode; fixed?: boolean }[];
   rowClassName?: string;
+  /** For touch/pointer reordering with a custom insertion preview, replace HTML drag with a handle. */
+  renderHandle?: (key: K, label: string, grip: ReactNode) => ReactNode;
   onMove: (from: K, to: K) => void;
 }
 
 /** 每个列表是独立的拖放范围。固定项保留内容交互，不作为移动目标。 */
-export function SortableSettingsList<K extends string>({ items, rowClassName, onMove }: SortableSettingsListProps<K>) {
+export function SortableSettingsList<K extends string>({ items, rowClassName, renderHandle, onMove }: SortableSettingsListProps<K>) {
   const dragging = useRef<K | null>(null);
   const [target, setTarget] = useState<K | null>(null);
   const [notice, setNotice] = useState("");
@@ -32,10 +34,13 @@ export function SortableSettingsList<K extends string>({ items, rowClassName, on
     {items.map(({ key, label, fixed, content, actions }) => {
       const index = positions.get(key);
       const draggable = !fixed && movable.length > 1;
-      return <div key={key} className={cx("fh-sortable-row", rowClassName)} data-key={key}
-        data-target={target === key} data-fixed={!!fixed} draggable={draggable}
+      const grip = <svg width="13" height="18" aria-hidden="true" fill="currentColor" className="fh-sortable-grip">
+          {[5,9,13].map(y => <g key={y}><circle cx="4" cy={y} r="1.1"/><circle cx="9" cy={y} r="1.1"/></g>)}
+        </svg>;
+      return <div data-order-item={renderHandle ? key : undefined} key={key} className={cx("fh-sortable-row", rowClassName)} data-key={key}
+        data-target={target === key} data-fixed={!!fixed} draggable={renderHandle ? undefined : draggable}
         onDragStart={event => {
-          if (!draggable) return;
+          if (renderHandle || !draggable) return;
           dragging.current = key;
           event.dataTransfer.effectAllowed = "move";
           event.dataTransfer.setData("text/plain", key);
@@ -54,9 +59,7 @@ export function SortableSettingsList<K extends string>({ items, rowClassName, on
           finish();
         }}
         onDragEnd={finish}>
-        <svg width="13" height="18" aria-hidden="true" fill="currentColor" className="fh-sortable-grip">
-          {[5,9,13].map(y => <g key={y}><circle cx="4" cy={y} r="1.1"/><circle cx="9" cy={y} r="1.1"/></g>)}
-        </svg>
+        {renderHandle ? draggable && renderHandle(key, label, grip) : grip}
         {content ?? <span className="fh-sortable-label">{label}</span>}
         {index !== undefined && [-1, 1].map(step => {
           const adjacent = movable[index + step];

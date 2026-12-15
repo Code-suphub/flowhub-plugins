@@ -93,6 +93,16 @@ export function checkPlugins(root) {
       const widget = manifest.widget;
       if (!widget || typeof widget !== 'object' || Array.isArray(widget)) fail('widget 必须是对象');
       else {
+        const presentation = widget.presentation;
+        if (presentation !== undefined) {
+          if (!['host', 'embedded'].includes(presentation?.preview)) fail('widget.presentation.preview 必须是 host 或 embedded');
+          const size = presentation?.standardSize;
+          if (size !== undefined && (!Array.isArray(size) || size.length !== 2 || !size.every(Number.isInteger) ||
+              size[0] < 160 || size[0] > 1600 || size[1] < 120 || size[1] > 1200)) fail('widget.presentation.standardSize 无效');
+          const views = presentation?.foldViews;
+          if (views !== undefined && (!Array.isArray(views) || views.length > 32 ||
+              views.some(view => typeof view !== 'string' || Buffer.byteLength(view) > 64))) fail('widget.presentation.foldViews 无效');
+        }
         const uiRoot = path.dirname(String(manifest.ui || ''));
         for (const key of REQUIRED_WIDGET_PAGES) {
           const page = widget[key];

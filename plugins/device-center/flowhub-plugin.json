@@ -11,6 +11,7 @@
   ],
   "statusSurface": true,
   "widget": {
+    "presentation": {"preview":"host"},
     "interactive": true,
     "card": "widget-card.html",
     "editor": "widget-editor.html",

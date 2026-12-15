@@ -12,7 +12,7 @@ async function mountWidget(data,config={},surface='card'){
   const sent=[],listeners={},intervals=[],controls={},categories={};
   const node={innerHTML:'',querySelectorAll:selector=>selector==='[data-widget-category]'?[...node.innerHTML.matchAll(/data-widget-category="([^"]+)"/g)].map(([,key])=>({dataset:{widgetCategory:key},addEventListener:(event,callback)=>{categories[key]=callback;}})):[],querySelector:selector=>controls[selector]||null};
   const parent={postMessage:message=>sent.push(message)};
-  const window={parent,addEventListener:(name,fn)=>{listeners[name]=fn;},removeEventListener(){}};
+  const window={parent,renderDeviceEditor:props=>{controls.editor=props;},addEventListener:(name,fn)=>{listeners[name]=fn;},removeEventListener(){}};
   const document={body:{dataset:{surface},classList:{add(){}}},getElementById:()=>node,
     documentElement:{scrollHeight:440},hidden:false,createTextNode:text=>text};
   const context=vm.createContext({window,document,location:{hash:'#flowhubWidgetToken=test-token',search:''},
@@ -143,7 +143,7 @@ test('all-device mode renders beyond eight and is preserved by the editor save p
   assert.equal((html.match(/data-device=/g)||[]).length,10);
   assert.ok(html.includes('widget-device-list'));assert.ok(!html.includes('显示 3/10'));
   const editor=await mountWidget(full,{limit:'all'},'editor');
-  assert.ok(!editor.node.innerHTML.includes('widget-limit'));
+  assert.equal(editor.controls.editor.config.limit,'all');
   editor.receive({type:'flowhub:widget-save',id:'all-save'});
   assert.equal(editor.sent.find(message=>message.type==='flowhub:widget-config').config.limit,'all');
 });
@@ -160,10 +160,10 @@ test('sampling interval is configured, saved and sent to the backend with matchi
   const request=mounted.sent.find(message=>message.type==='flowhub:widget-rpc');
   assert.equal(request.params.params.powerIntervalSeconds,30);
   const editor=await mountWidget(snapshot,{powerIntervalSeconds:30},'editor');
-  assert.ok(editor.node.innerHTML.includes('功率采样间隔'));
-  assert.ok(editor.node.innerHTML.includes('value="30" selected'));
+  assert.ok(editor.controls.editor.intervals.includes(30));
+  assert.equal(editor.controls.editor.config.powerIntervalSeconds,30);
   assert.deepEqual(editor.intervals,[]);
-  editor.controls['#widget-interval']={value:'10'};
+  editor.controls.editor.change({powerIntervalSeconds:10});
   editor.receive({type:'flowhub:widget-save',id:'save-config'});
   const saved=editor.sent.find(message=>message.type==='flowhub:widget-config');
   assert.equal(saved.config.powerIntervalSeconds,10);
@@ -178,8 +178,8 @@ test('device layout is stored per card and falls back to auto for legacy or inva
     assert.match(html,/data-axis="y"/);
   }
   const editor=await mountWidget(snapshot,{deviceLayout:'horizontal'},'editor');
-  assert.match(editor.node.innerHTML,/value="horizontal" checked/);
-  editor.controls['[name=deviceLayout]:checked']={value:'vertical'};
+  assert.equal(editor.controls.editor.config.deviceLayout,'horizontal');
+  editor.controls.editor.change({deviceLayout:'vertical'});
   editor.receive({type:'flowhub:widget-save',id:'layout'});
   const {config}=editor.sent.find(message=>message.type==='flowhub:widget-config');
   assert.equal(config.deviceLayout,'vertical');

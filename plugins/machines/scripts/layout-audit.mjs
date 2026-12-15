@@ -88,6 +88,7 @@ const VIEWS = [
       if (row.hostHeader !== '机器' || row.hostGroups.join('|') !== '开发环境|测试环境' || !row.aliasVisible) problems.push('机器列标题、副行或别名展示异常');
       if (row.width >= 850 && (row.hostWidth < 215 || row.hostWidth > 310)) problems.push('机器列桌面宽度异常');
       if (row.width <= 600 && row.hostWidth > 190) problems.push('机器列窄屏宽度异常');
+      if (row.searchHeight !== 32 || row.groupHeight !== 32) problems.push('工具栏搜索和分组控件未使用 32px 桌面高度');
       if (row.groupWidth < 160 || Math.abs(row.searchHeight - row.groupHeight) > 1 || row.filterHeight > row.groupHeight + 1) problems.push('分组筛选尺寸或单行布局异常');
       if (row.width > 520 && !row.inlineFilters) problems.push('搜索和分组筛选没有在同一行');
       if (row.summary !== 1) problems.push('紧凑统计缺失');

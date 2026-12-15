@@ -8,5 +8,5 @@
   "executable": "bin/flowhub-resource-monitor",
   "permissions": ["native-process", "system-process-monitor", "system-process-control", "system-service-control"],
   "statusSurface": true,
-  "widget": {"interactive": true, "card": "widget-card.html", "editor": "widget-editor.html", "detail": "widget-detail.html"}
+  "widget": {"presentation": {"preview":"embedded"},"interactive": true, "card": "widget-card.html", "editor": "widget-editor.html", "detail": "widget-detail.html"}
 }

@@ -1,31 +1,49 @@
-/* Public detail slots. Layout, filtering and chart scales belong to each page. */
-:root[data-fh-detail] .fh-page-header {
+/* A workspace and its detached detail use the same type and control scale.
+   Extra metadata can grow the header; it never clips a wrapped title. */
+:root :is(.fh-workspace, .fh-detail-layout) .fh-page-header {
   box-sizing: border-box;
-  min-height: 56px;
+  min-height: var(--fh-header-height, 56px);
   height: auto;
+  align-items: center;
+}
+:root[data-fh-detail] .fh-page-header {
   padding: 11px var(--detail-gutter);
   background: var(--detail-bar);
   border-bottom: 1px solid var(--fh-card-line);
-  align-items: center;
 }
-:root[data-fh-detail] :is(.fh-page-header h1, .fh-page-title) {
-  font: 650 var(--fh-size-title)/1.3 var(--fh-font);
+:root :is(.fh-page-header h1, .fh-page-title) {
+  font: 650 var(--fh-size-title, 17px)/1.3 var(--fh-font, system-ui);
   letter-spacing: -.018em;
   margin: 0;
 }
-:root[data-fh-detail] .fh-page-header :is(button[data-fh-variant], .fh-icon-button, .fh-detail-actions > a) {
-  min-height: 32px;
-  border-radius: 9px;
-  font-size: var(--fh-size-caption);
-  font-weight: 550;
+
+:root :is(.fh-page-header, .fh-toolbar--plain) :is(button[data-fh-variant], .fh-detail-actions > a):not(.fh-help__trigger, .fh-search-clear),
+:root .fh-workspace .fh-search-input > input,
+:root .fh-toolbar--plain .fh-select__trigger,
+:root .fh-toolbar--plain .fh-combobox__control {
+  box-sizing: border-box;
+  min-height: var(--fh-toolbar-height, 32px);
+  padding-block: 4px;
+  border-radius: var(--fh-control-radius, 9px);
+  font-size: var(--fh-size-caption, 12px);
+  letter-spacing: normal;
 }
-:root[data-fh-detail] .fh-page-header :is(button[data-fh-variant="secondary"], .fh-icon-button, .fh-detail-actions > a) {
-  background: var(--detail-control);
-  border: 1px solid var(--fh-card-line);
+:root .fh-toolbar--plain .fh-combobox__control { padding-block: 0; }
+:root .fh-toolbar--plain :is(input.fh-combobox__input, .fh-combobox__toggle) {
+  min-height: calc(var(--fh-toolbar-height, 32px) - 2px);
+  padding-block: 0;
+  font-size: var(--fh-size-caption, 12px);
+}
+:root .fh-page-header button[data-fh-variant]:not(.fh-icon-button) {
+  font-weight: 550;
+  padding-inline: 10px;
+}
+:root .fh-page-header :is(button[data-fh-variant="secondary"], .fh-icon-button, .fh-detail-actions > a) {
+  border: 1px solid var(--fh-card-line, var(--fh-border));
   color: var(--fh-text);
 }
-:root[data-fh-detail] .fh-page-header :is(button[data-fh-variant="secondary"], .fh-icon-button):enabled:hover,
-:root[data-fh-detail] .fh-page-header .fh-detail-actions > a:hover { background: var(--fh-card-hover); }
+:root .fh-page-header :is(button[data-fh-variant="secondary"], .fh-icon-button):enabled:hover,
+:root .fh-page-header .fh-detail-actions > a:hover { background: var(--fh-card-hover); }
 :root[data-fh-detail] :is(.fh-page-header .fh-tabs__list, .fh-trend-toolbar .fh-tabs__list, .fh-segments) {
   padding: 3px;
   border-radius: 10px;
@@ -43,13 +61,6 @@
   box-shadow: inset 0 0 0 1px var(--fh-card-line);
   color: var(--fh-text);
   font-weight: 650;
-}
-:root[data-fh-detail] :is(.fh-search-input > input, .fh-toolbar--plain .fh-select__trigger) {
-  box-sizing: border-box;
-  border-radius: 9px;
-  background: var(--detail-control);
-  min-height: 32px;
-  font-size: var(--fh-size-caption);
 }
 :root[data-fh-detail] :is(.fh-section-title, .fh-trend-toolbar h2) {
   font-size: var(--fh-size-body);

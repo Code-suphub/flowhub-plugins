@@ -129,8 +129,6 @@ dialog.fleet__remove-dialog { width: min(420px, calc(100vw - 24px)); }
   min-width: 190px;
 }
 
-.fleet__search .fh-input { min-height: 38px; }
-
 .fleet__filter {
   flex: 0 0 180px;
   width: 180px;
@@ -140,20 +138,6 @@ dialog.fleet__remove-dialog { width: min(420px, calc(100vw - 24px)); }
 .fleet__filter .fh-combobox {
   width: 100%;
   min-width: 0;
-}
-
-.fleet__filter .fh-combobox__control {
-  height: 38px;
-  min-height: 38px;
-  border-color: var(--fleet-line);
-  border-radius: 6px;
-  background: var(--fleet-bg);
-}
-
-.fleet__filter .fh-combobox__input,
-.fleet__filter .fh-combobox__toggle {
-  height: 36px;
-  min-height: 36px;
 }
 
 .fleet__collect {

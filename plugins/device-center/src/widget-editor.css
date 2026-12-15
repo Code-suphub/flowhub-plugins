@@ -1,0 +1,16 @@
+.dc-widget-editor { display:grid; gap:16px; padding:16px; }
+.dc-widget-editor section { min-width:0; }
+.dc-widget-editor h2 { display:flex; justify-content:space-between; font-weight:600; line-height:1.5; font-size:var(--fh-size-body,13px); margin-bottom:5px; }
+.dc-widget-editor p, .dc-widget-editor small, .widget-drag-ghost small {
+  display:block; color:var(--fh-muted); font-size:var(--fh-size-caption,11px); font-weight:400;
+}
+.dc-widget-editor .fh-sortable-row { min-height:54px; border-bottom:1px solid var(--fh-border); }
+:is(.dc-widget-editor .fh-sortable-row, .widget-drag-ghost) > label { flex:1; min-width:0; white-space:normal; }
+.device-order-handle {
+  display:grid; place-items:center; flex:none; width:24px; height:30px; padding:0; background:transparent;
+  border:0; border-radius:var(--fh-control-radius,9px); cursor:grab; touch-action:none;
+}
+.device-order-handle svg { margin:0; }
+.dc-widget-editor .fh-segments { width:100%; margin-bottom:5px; }
+.dc-widget-editor .fh-segments label { flex:1; text-align:center; }
+.dc-widget-editor .fh-select { width:100%; }

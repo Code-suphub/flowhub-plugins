@@ -442,7 +442,7 @@ export function FleetPage({
           </div>
         </header>
 
-        <div className="fleet__toolbar fh-glass-inset" aria-label="机器筛选与操作">
+        <div className="fleet__toolbar fh-toolbar--plain fh-glass-inset" aria-label="机器筛选与操作">
           <div className="fleet__search">
             <SearchInput
               id="filter" searchShortcut={active}
