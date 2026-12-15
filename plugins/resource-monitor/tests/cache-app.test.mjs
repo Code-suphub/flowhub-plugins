@@ -283,6 +283,23 @@ test('open ranking and process detail recover automatically after backend reload
  assert.equal(view.calls.some(call=>call.method==='refresh_summary'),false);
 });
 
+test('a service with only stop exposes a direct button and still requests a preview',async t=>{
+ const view=fixture(t),full=snapshot(),group=full.groups[0];
+ group.id='service:worker';group.name='Worker';delete group.appPath;
+ const root={...group.processes[0],instanceId:'worker-1',protected:false};
+ group.processes=[root];group.instances=[{id:root.instanceId,root,count:1,canTerminate:true}];
+ view.calls.find(call=>call.method==='ranking_snapshot').resolve(model.rankingFrom(full,'',false));await view.settle();
+ view.open(view.table().props.dataSource.find(row=>row.id===group.id));
+ view.calls.find(call=>call.method==='group_detail').resolve(model.detailFrom(full,group.id));await view.settle();
+ assert.equal(view.nodes('DropdownMenu').some(node=>node.props.ariaLabel==='更多应用操作'),false);
+ const stop=()=>view.nodes('Button').find(node=>node.props.className?.includes('detail-stop')).props;
+ assert.equal(stop().children,'结束实例');
+ view.api.preview=true;view.render();assert.equal(stop().disabled,true);
+ view.api.preview=false;view.render();assert.equal(stop().disabled,false);
+ stop().onClick();view.render();
+ assert.equal(view.calls.at(-1).method,'terminate_preview');
+});
+
 test('detail bulk action switches from all operable instances to explicit checkbox selection',async t=>{
  const view=fixture(t),full=snapshot(),group=full.groups[0];
  group.instances=group.processes.slice(0,3).map((p,index)=>({id:`instance-${index}`,root:p,count:1,canTerminate:index<2}));

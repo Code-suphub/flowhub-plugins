@@ -8,7 +8,9 @@ const ts = require('typescript');
 test('shared input focus is subtle, gapless, and preserves validation color', () => {
   const input = fs.readFileSync(path.join(__dirname, '../../common/src/react/Input.tsx'), 'utf8');
   assert.doesNotMatch(input, /ring-offset/);
-  assert.ok(input.includes('focus-visible:ring-[var(--fh-accent,#b9f2ca)]/15'));
+  assert.ok(input.includes('focus-visible:ring-inset'));
+  assert.ok(input.includes('aria-invalid:ring-inset'));
+  assert.ok(input.includes('focus-visible:ring-[var(--fh-accent,#b9f2ca)]/40'));
   assert.ok(input.includes('focus-visible:aria-invalid:border-[var(--fh-danger,#ff8f9a)]'));
   assert.ok(input.includes('forced-colors:focus-visible:outline-2'));
 });

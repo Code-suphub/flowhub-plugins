@@ -248,7 +248,7 @@ function ComboboxControl({
   return (
     <div ref={shellRef} className={cx("fh-combobox relative min-w-0", className)} data-open={open || undefined} onBlur={event => { if (!shellRef.current?.contains(event.relatedTarget as Node)) closeMenu(); }}>
       {name ? (multipleValue ?? [value]).map(item => <input key={item} type="hidden" name={name} value={item} disabled={disabled} />) : null}
-      <div className="fh-combobox__control flex min-h-11 min-w-0 items-center overflow-hidden rounded-[10px] border border-[var(--fh-border,#304b3c)] bg-[var(--fh-canvas,#0b1711)] shadow-[inset_0_1px_0_rgba(255,255,255,0.025)] transition-[border-color,background-color,box-shadow] hover:border-[var(--fh-border,#557462)] hover:bg-[var(--fh-canvas,#0e1c15)] focus-within:border-[var(--fh-accent,#a9e8bc)] focus-within:ring-1 focus-within:ring-[var(--fh-accent,#b9f2ca)] motion-reduce:transition-none">
+      <div className="fh-combobox__control flex min-h-11 min-w-0 items-center overflow-hidden rounded-[10px] border border-[var(--fh-border,#304b3c)] bg-[var(--fh-canvas,#0b1711)] shadow-[inset_0_1px_0_rgba(255,255,255,0.025)] transition-[border-color,background-color,box-shadow] hover:border-[var(--fh-border,#557462)] hover:bg-[var(--fh-canvas,#0e1c15)] focus-within:border-[var(--fh-accent,#a9e8bc)] focus-within:ring-1 focus-within:ring-inset focus-within:ring-[var(--fh-accent,#b9f2ca)] motion-reduce:transition-none">
         <svg aria-hidden="true" viewBox="0 0 20 20" className="ml-3 h-4 w-4 shrink-0 text-[var(--fh-muted,#6f8979)]" fill="none">
           <circle cx="8.5" cy="8.5" r="5" stroke="currentColor" strokeWidth="1.6" />
           <path d="m12.3 12.3 4 4" stroke="currentColor" strokeLinecap="round" strokeWidth="1.6" />

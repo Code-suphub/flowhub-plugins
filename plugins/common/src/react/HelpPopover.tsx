@@ -143,7 +143,7 @@ export function HelpPopover({
       <button
         ref={triggerRef}
         type="button"
-        className={triggerClassName ?? "fh-help__trigger inline-flex h-8 min-h-8 w-8 min-w-8 shrink-0 items-center justify-center rounded-md border-0 bg-transparent p-0 text-[var(--fh-muted,#a9c0b2)] transition-colors hover:text-[var(--fh-text,#ffffff)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fh-canvas,#09130e)]"}
+        className={triggerClassName ?? "fh-help__trigger inline-flex h-8 min-h-8 w-8 min-w-8 shrink-0 items-center justify-center rounded-md border-0 bg-transparent p-0 text-[var(--fh-muted,#a9c0b2)] transition-colors hover:text-[var(--fh-text,#ffffff)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-inset"}
         aria-label={label}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}

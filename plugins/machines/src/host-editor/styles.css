@@ -209,7 +209,7 @@ dialog.host-editor .host-editor__tab-trigger { min-height: 39px; padding: 0 13px
 .host-editor .fh-select__trigger svg { color: var(--fh-muted); width: 15px; height: 15px; }
 .host-editor :is(.fh-input, .fh-select__trigger, .fh-combobox__control):focus-within {
   border-color: var(--fh-accent);
-  box-shadow: 0 0 0 3px var(--editor-selection);
+  box-shadow: inset 0 0 0 2px var(--editor-selection);
 }
 .host-editor [aria-invalid=true], .host-editor .fh-input[aria-invalid=true] { border-color: var(--fh-danger); }
 .host-editor__connection-error { color: var(--fh-danger); }

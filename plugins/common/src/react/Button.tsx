@@ -38,7 +38,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       data-fh-variant={variant}
       className={cx(
-        "inline-flex select-none items-center justify-center gap-2 rounded-[10px] border font-semibold leading-none transition-[background-color,border-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fh-canvas,#09130e)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
+        "inline-flex select-none items-center justify-center gap-2 rounded-[10px] border font-semibold leading-none transition-[background-color,border-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
+        variant === "primary" ? "focus-visible:ring-[var(--fh-on-accent,#07130d)]" : "focus-visible:ring-[var(--fh-accent,#b9f2ca)]",
         variantClasses[variant],
         sizeClasses[size],
         className,

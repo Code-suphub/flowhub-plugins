@@ -1,6 +1,6 @@
 .fh-history-chart{min-width:0;color:var(--fh-text,#c7d6cd);font-variant-numeric:tabular-nums}
 .fh-history-chart svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
-.fh-history-chart svg:focus-visible{outline:2px solid var(--fh-accent,#69b7e8);outline-offset:2px;border-radius:4px}
+.fh-history-chart svg:focus-visible{outline:2px solid var(--fh-accent,#69b7e8);outline-offset:-2px;border-radius:4px}
 .fh-history-chart__grid line{stroke:var(--fh-border,#355442);stroke-width:.6}
 .fh-history-chart text{fill:var(--fh-muted,#8195a7);font-size:var(--fh-size-micro,11px)}
 .fh-history-chart svg>path{fill:none;stroke:var(--fh-accent,#69b7e8);stroke-width:1.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}

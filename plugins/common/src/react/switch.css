@@ -11,7 +11,7 @@
   background: var(--fh-switch-checked-bg, var(--fh-accent));
 }
 .fh-switch[role=switch]:disabled { cursor: not-allowed; }
-.fh-switch[role=switch]:focus-visible { outline: 2px solid var(--fh-accent); outline-offset: 3px; }
+.fh-switch[role=switch]:focus-visible { outline: 2px solid var(--fh-accent); outline-offset: -2px; }
 input.fh-switch {
   appearance: none;
   box-sizing: border-box;

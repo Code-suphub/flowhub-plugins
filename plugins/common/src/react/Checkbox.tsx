@@ -59,7 +59,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
           "checked:border-[var(--fh-accent,#a9e8bc)] checked:bg-[var(--fh-accent,#a9e8bc)]",
           "checked:bg-[linear-gradient(135deg,transparent_44%,var(--fh-on-accent,#08140d)_44%,var(--fh-on-accent,#08140d)_56%,transparent_56%),linear-gradient(45deg,transparent_44%,var(--fh-on-accent,#08140d)_44%,var(--fh-on-accent,#08140d)_60%,transparent_60%)]",
           "checked:bg-[length:39%_67%,28%_39%] checked:bg-[position:73%_33%,30%_64%] checked:bg-no-repeat",
-          "motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fh-canvas,#09130e)] disabled:cursor-not-allowed forced-colors:appearance-auto forced-colors:checked:bg-none",
+          "motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fh-accent,#b9f2ca)] focus-visible:ring-inset disabled:cursor-not-allowed forced-colors:appearance-auto forced-colors:checked:bg-none",
           className,
         )}
       />

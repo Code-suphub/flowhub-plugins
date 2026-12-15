@@ -1066,7 +1066,10 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
                 onClick={()=>void openApp(detail)}>打开应用</Button>:null}
               {controls.canQuit&&instanceCount>0?<Button size="sm" className="compact-button" disabled={operationsDisabled}
                 onClick={()=>void prepareQuit(selectedInstance)}>{!selectedInstance&&multipleGuiInstances?'选择退出实例':selectedInstance?'退出此实例':'退出应用'}</Button>:null}
-              <DropdownMenu showChevron label="更多" ariaLabel="更多应用操作" className="compact-button detail-more" items={detailActions}/>
+              {detailActions.length===1
+                ? <Button size="sm" variant={detailActions[0].danger?'danger':'ghost'} className="compact-button detail-stop"
+                    disabled={detailActions[0].disabled} onClick={detailActions[0].onSelect}>{detailActions[0].label}</Button>
+                : <DropdownMenu showChevron label="更多" ariaLabel="更多应用操作" className="compact-button detail-more" items={detailActions}/>}
             </div>
           </>:detailId?<p role="status" className="muted">{error?`详情读取失败：${errorText(error)}`:detailSelection.current.sample?'应用已退出。':'正在读取进程详情…'}</p>:null}
         </div>
