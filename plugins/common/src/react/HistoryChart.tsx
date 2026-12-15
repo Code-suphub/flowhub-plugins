@@ -50,7 +50,8 @@ function timeTicks(from:number,to:number,width:number){
  if(!Number.isFinite(step))return [];
  const offset=new Date(to).getTimezoneOffset()*60_000;
  const first=Math.ceil((from-offset)/step)*step+offset;
- const edge=(to-from)*66/width;
+ // Reserve both the edge label and half an interior timestamp at 11px.
+ const edge=(to-from)*112/width;
  const ticks:{at:number;label:string}[]=[];
  const formatter=step>=86_400_000?dayOfMonth:to-from>86_400_000?clock:timeOfDay;
  for(let at=first;at<to-edge;at+=step){
@@ -71,7 +72,7 @@ export function HistoryChart({points,from,to,label,max=100,unit='%',height=132,f
  const low=axis?.min??0,high=axis?.max??max;
  const axisTicks=axis?.ticks??[0,max/2,max];
  const tickWidth=Math.max(...axisTicks.map(value=>(value+unit).length));
- const leftPad=axis?Math.max(36,tickWidth*5+7):36;
+ const leftPad=Math.max(36,Math.ceil(tickWidth*6.8)+7);
  const rightPad=16,topPad=10,bottomPad=24;
  const plotWidth=Math.max(80,viewWidth-leftPad-rightPad);
  const plotHeight=Math.max(36,viewHeight-topPad-bottomPad);
@@ -121,7 +122,7 @@ export function HistoryChart({points,from,to,label,max=100,unit='%',height=132,f
  const primary=selected&&'values' in selected?selected.values.find(model.valid):selected?.value;
  const validSelected=model.valid(primary);
  const ticks=axis&&plotHeight<110?axisTicks.filter((_,position)=>position%2===0||position===axisTicks.length-1):axisTicks;
- const edgeTime=plotWidth<160&&to-model.start<86_400_000?timeOfDay:clock;
+ const edgeTime=plotWidth>=160?clock:to-model.start<86_400_000?timeOfDay:dayOfMonth;
  const times=detail&&hasData?timeTicks(model.start,to,plotWidth):[];
  const selectedX=selected?model.x(selected.at):0;
  const selectedY=validSelected?model.y(primary!):topPad;

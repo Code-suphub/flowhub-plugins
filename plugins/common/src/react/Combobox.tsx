@@ -12,6 +12,8 @@ import {
 
 import type { SelectOption } from "./Select";
 import { cx } from "./cx";
+import { Icon } from "./Icon";
+import { DisclosureChevron } from "./DisclosureChevron";
 import { Button } from "./Button";
 import { observePopupOwner } from '../../../../../common-components/packages/frontend/dom/popup';
 
@@ -270,6 +272,8 @@ function ComboboxControl({
           type="button"
           tabIndex={-1}
           className="fh-combobox__toggle grid min-h-10 w-10 shrink-0 place-items-center !border-0 !bg-transparent text-[var(--fh-muted,#8eaa99)] !shadow-none hover:text-[var(--fh-text,#ffffff)] disabled:cursor-not-allowed disabled:opacity-45"
+          aria-expanded={open}
+          aria-controls={open ? listboxId : undefined}
           aria-label={open ? "收起选项" : "展开选项"}
           disabled={disabled}
           onMouseDown={(event) => event.preventDefault()}
@@ -281,9 +285,7 @@ function ComboboxControl({
             }
           }}
         >
-          <svg aria-hidden="true" viewBox="0 0 12 8" className={cx("h-2 w-3 transition-transform duration-150 motion-reduce:transition-none", open && "rotate-180")} fill="none">
-            <path d="m1 1 5 5 5-5" stroke="currentColor" strokeWidth="1.5" />
-          </svg>
+          <DisclosureChevron />
         </button>
       </div>
 
@@ -300,18 +302,21 @@ function ComboboxControl({
               id={`${comboboxId}-option-${index}`}
               role="option"
               aria-selected={isSelected(option)}
+              data-highlighted={index === activeIndex && !isDisabled(option) || undefined}
               aria-disabled={isDisabled(option) || undefined}
               className={cx(
                 "fh-combobox__option flex min-h-10 cursor-pointer items-center rounded-[7px] px-3 py-2 outline-none",
-                index === activeIndex && !option.disabled && "bg-[var(--fh-surface,#1a3024)] text-[var(--fh-text,#ffffff)]",
+                index === activeIndex && !isDisabled(option) && "bg-[var(--fh-surface,#1a3024)] forced-colors:outline-1 forced-colors:outline-[Highlight] text-[var(--fh-text,#ffffff)]",
                 isSelected(option) && "font-semibold text-[var(--fh-accent,#b9efc9)]",
                 isDisabled(option) ? "cursor-not-allowed text-[var(--fh-muted,#52685b)]" : "hover:bg-[var(--fh-surface,#16291f)]",
               )}
-              onMouseEnter={() => { if (!option.disabled) setActiveIndex(index); }}
+              onMouseEnter={() => { if (!isDisabled(option)) setActiveIndex(index); }}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => commit(option)}
             >
-              {multipleValue ? <span aria-hidden="true" className="mr-2 w-4 shrink-0">{isSelected(option) ? '☑' : '☐'}</span> : null}<span className="truncate">{option.label}</span>
+              {multipleValue ? <span aria-hidden="true" className="mr-2 w-4 shrink-0">{isSelected(option) ? '☑' : '☐'}</span> : null}
+              <span className="truncate">{option.label}</span>
+              {!multipleValue && isSelected(option) && <Icon name="check" className="ml-auto shrink-0" />}
             </li>
           )) : <li className="px-3 py-3 text-[var(--fh-muted,#70877a)]" role="presentation">{emptyMessage}</li>}
         </ul>

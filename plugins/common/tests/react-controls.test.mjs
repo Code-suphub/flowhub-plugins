@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { HistoryChart, historyAxis, Icon, DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { Combobox, HistoryChart, historyAxis, Icon, DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -44,6 +44,33 @@ const pointer = (element, type) => act(() => element.dispatchEvent(
   new window.PointerEvent(type, { pointerType: "mouse", bubbles: true }),
 ));
 const clearButton = () => query('[aria-label="清除搜索"]');
+
+test("Combobox 区分键盘高亮与已选项，关闭后收起公共箭头", async () => {
+  const previous = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = window.getComputedStyle.bind(window);
+  try {
+    await render(h(Combobox, {value:"a", onChange:()=>assert.fail("Escape 不提交"),
+      options:[{value:"a",label:"甲"},{value:"b",label:"乙",disabled:true},{value:"c",label:"丙"}]}));
+    const input = query('[role="combobox"]');
+    const toggle = query(".fh-combobox__toggle");
+    assert.ok(toggle.querySelector(".fh-disclosure-chevron"));
+    await press(input,"ArrowDown");
+    assert.equal(toggle.getAttribute("aria-expanded"),"true");
+    assert.equal(toggle.getAttribute("aria-controls"),query('[role="listbox"]').id);
+    await press(input,"ArrowDown");
+    const active = query('[data-highlighted="true"]');
+    assert.equal(active.id,input.getAttribute("aria-activedescendant"));
+    assert.equal(active.textContent,"丙");
+    assert.ok(query('[aria-selected="true"] svg[aria-hidden="true"]'));
+    assert.equal(query('[aria-selected="true"]').textContent,"甲");
+    await press(input,"Escape");
+    assert.equal(toggle.getAttribute("aria-expanded"),"false");
+    assert.equal(query('[role="listbox"]'),null);
+  } finally {
+    if (previous) globalThis.getComputedStyle = previous;
+    else delete globalThis.getComputedStyle;
+  }
+});
 
 test("SearchInput 转发原生属性与 ref，优先调用 onClear 并回焦", async () => {
   const ref = createRef();
@@ -540,7 +567,7 @@ test("SortableSettingsList 跳过固定项、拒绝越界及跨组拖放，播�
 });
 
 test("Icon 使用相同的坐标系、线宽和装饰语义", async () => {
-  for (const name of ["refresh","edit","close","trash","expand","info","chevronDown","external","search","copy"]) {
+  for (const name of ["check","refresh","edit","close","trash","expand","info","chevronDown","external","search","copy"]) {
     await render(h(Icon, {name, size:14}));
     const svg=query("svg");
     assert.equal(svg.getAttribute("width"), "14");

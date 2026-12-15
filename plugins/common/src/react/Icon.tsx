@@ -1,5 +1,6 @@
 /** Shared actions are decorative. The surrounding control owns its accessible name. */
 const paths = {
+  check: "m5 12 5 5 9-10",
   close: "M6 6l12 12M18 6 6 18",
   refresh: "M20 4v6h-6M20 10a8 8 0 1 0-1.5 7",
   edit: "m14 5 5 5m-3-7 5 5L9 20l-6 1 1-6z",

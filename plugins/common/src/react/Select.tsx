@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { cx } from "./cx";
+import { Icon } from "./Icon";
 import { DisclosureChevron } from "./DisclosureChevron";
 import { observePopupOwner } from '../../../../../common-components/packages/frontend/dom/popup';
 
@@ -400,9 +401,7 @@ export function Select({
               <span className="fh-select__option-label truncate">{option.label}</span>
               {option.value === value ? (
                 <span aria-hidden="true" className="fh-select__indicator shrink-0 text-[var(--fh-accent,#a9e8bc)]">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                    <path d="m3.5 8.5 3 3 6-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                  <Icon name="check" />
                 </span>
               ) : null}
             </li>

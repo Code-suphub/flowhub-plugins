@@ -1,3 +1,5 @@
+import "./control-surfaces.css";
+
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { DialogActions, type DialogActionsProps } from "./DialogActions";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";

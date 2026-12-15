@@ -1,0 +1,37 @@
+/* The host owns the material and transparency. Leave standalone previews,
+   solid forms, touch sizing and validation/focus borders to the controls. */
+@media not (prefers-reduced-transparency: reduce) {
+  :root:is([data-fh-glass-card], [data-fh-glass-detail], [data-fh-glass-editor]) {
+    :is(.fh-input, .fh-textarea, .fh-select__trigger, .fh-combobox__control, button[data-fh-variant="secondary"]) {
+      background-color: var(--fh-card-rest);
+    }
+
+    :is(.fh-input, .fh-textarea, .fh-select__trigger, .fh-combobox__control,
+        button[data-fh-variant="secondary"], button[data-fh-variant="ghost"]):not(:disabled):hover,
+    .fh-select__trigger[aria-expanded="true"],
+    .fh-combobox[data-open] > .fh-combobox__control {
+      background-color: var(--fh-card-hover);
+    }
+
+    button:is([data-fh-variant="secondary"], [data-fh-variant="ghost"]):not(:disabled):active {
+      background-color: var(--fh-card-pressed);
+    }
+
+    .fh-combobox__menu {
+      background: var(--fh-panel-fill, var(--fh-canvas));
+      border-color: var(--fh-panel-edge, var(--fh-border));
+      border-radius: 12px;
+      box-shadow: var(--fh-panel-shadow, var(--fh-popover-shadow));
+      -webkit-backdrop-filter: var(--fh-panel-blur, none);
+      backdrop-filter: var(--fh-panel-blur, none);
+    }
+
+    .fh-combobox__option[aria-selected="true"] {
+      background: var(--fh-card-pressed, var(--fh-surface-soft));
+    }
+    .fh-combobox__option[data-highlighted="true"] {
+      background: var(--fh-card-hover, var(--fh-surface));
+      box-shadow: inset 0 0 0 1px var(--fh-card-line, var(--fh-border));
+    }
+  }
+}

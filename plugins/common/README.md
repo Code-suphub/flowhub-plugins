@@ -119,6 +119,8 @@ pnpm --filter @flowhub/plugin-common run test
 
 ### 历史曲线
 
+玻璃模式下，公共表单控件和次级按钮使用宿主的卡片交互色，组合框菜单与曲线读数使用宿主面板材质。普通模式和系统「减少透明度」保留实色。业务样式只需指定控件尺寸和排版，避免给这些控件另铺背景。可在资源监控的 `pnpm run gallery` 中打开「表格与弹层 → 显示设置 → 快速筛选应用」，使用方向键查看高亮，Enter 应用筛选，Esc 关闭选项。
+
 `HistoryChart` 统一时间轴、悬浮读数和键盘定位。时间使用毫秒，传入 from、to 和 fixedRange 可让多张图表共享同一时间范围。外层用 SegmentedControl 或 Select 选择范围，保留时长由调用方独立管理。聚焦后可用左右方向键逐点查看，用 Home 和 End 跳到首尾。
 
 - 单条曲线传 `{at,value}`，电量等按变化记录的数据用 `interpolation="step"`。设置 showPoints 显示全部读数。缺测用 null，超过 gapMs 断线，零值有效。

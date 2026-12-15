@@ -1,7 +1,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Modal, Table} from 'antd';
-import {Button, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import {Button, Combobox, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
 import {LayoutSample} from './LayoutSample';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
@@ -217,6 +217,10 @@ function Sample() {
       onOk={()=>{setColumns(metrics);setHeading('应用与进程');setTable('antd');setQuery('');setScope('all');close();}}>恢复固定列和默认列顺序，并清空搜索和筛选条件。</Modal>
     <ResourceDrawer title="显示设置" open={overlay==='drawer'} onClose={close}>
       <div className="sample-body">
+        <Field label="快速筛选应用" htmlFor="preview-app">
+          <Combobox id="preview-app" placeholder="搜索或选择应用" value={query} onChange={setQuery}
+            options={[{value:'',label:'全部应用'},...rows.map(({name})=>({value:name,label:name}))]}/>
+        </Field>
         <strong>表格类型</strong>{options}
         <FormSection legend="列顺序" appearance="plain">
           <SortableSettingsList items={columns} onMove={(from,to)=>{
