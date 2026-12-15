@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, DataTable, EmptyState, Pagination, Combobox, SearchInput, Select, Toolbar } from '@flowhub/plugin-common/react';
+import { formatTimestamp, Button, DataTable, EmptyState, Pagination, Combobox, SearchInput, Select, Toolbar } from '@flowhub/plugin-common/react';
 import type { DataTableColumn } from '@flowhub/plugin-common/react';
-import type { HistoryHost, HistoryJob, HistoryResponse, HistoryStatus, HistoryWorkspaceProps } from './types';
+import type { HistoryHost, HistoryJob, HistoryResponse, HistoryWorkspaceProps } from './types';
 import { HistoryInspector, historyIdentity } from './HistoryInspector';
+import { JobStatus, jobLabels } from './JobStatus';
 import './styles.css';
 
-const STATUS_LABELS: Record<HistoryStatus, string> = {
-  queued: '排队', running: '执行中', success: '成功', failed: '失败', timeout: '超时', cancelled: '已取消', interrupted: '结果未知',
-};
-const STATUS_OPTIONS = [{ value: '', label: '全部状态' }, ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))];
+const STATUS_OPTIONS = [{ value: '', label: '全部状态' }, ...Object.entries(jobLabels).map(([value, label]) => ({ value, label }))];
 const PAGE_SIZE = 10;
 function errorText(error: unknown) { return String(error instanceof Error ? error.message : error).replace(/^(?:Error:\s*)+/, ''); }
 
@@ -78,8 +76,8 @@ export function HistoryWorkspace({ api, active = true, onOpenMachine, onRefillCo
   const columns = useMemo<DataTableColumn<HistoryJob>[]>(() => [
     { key: 'command', header: '命令', className: 'history-react__command-cell', render: job => <button type="button" className="history-react__inspect" data-history-job={job.id} aria-pressed={job.id === selectedId} onClick={event => inspect(job, event.currentTarget)}>{job.commandPreview || (job.kind === 'collect' ? '指标采集' : '远程命令')}<small>查看输出</small></button> },
     { key: 'target', header: '目标', render: job => <span className="history-react__target"><strong>{hosts.find(host => host.id === job.hostId)?.name ?? job.alias}</strong><small>{job.alias}</small></span> },
-    { key: 'status', header: '结果', render: job => <span className={`history-react__status history-react__status--${job.status}`}>{STATUS_LABELS[job.status] ?? job.status}</span> },
-    { key: 'started', header: '开始时间', render: job => <time>{new Date(job.startedAt).toLocaleString()}</time> },
+    { key: 'status', header: '结果', render: job => <JobStatus className="history-react__status" status={job.status}/> },
+    { key: 'started', header: '开始时间', render: job => <time>{formatTimestamp(job.startedAt, 'full')}</time> },
     { key: 'duration', header: '耗时', className: 'history-react__duration', render: job => job.finishedAt ? `${Math.max(0, (job.finishedAt - job.startedAt) / 1000).toFixed(1)} 秒` : '等待结束' },
     { key: 'action', header: '', className: 'history-react__table-actions', render: job => !job.finishedAt ? <Button size="sm" variant="danger" disabled={busy} onClick={() => void cancel(job)}>取消</Button> : null },
   ], [selectedId, busy, hosts, cancel]);

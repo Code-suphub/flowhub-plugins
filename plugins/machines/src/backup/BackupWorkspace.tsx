@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Button, DialogShell, Field, HelpPopover, Input, Tabs } from '@flowhub/plugin-common/react';
+import { InlineNotice, type NoticeTone, Button, DialogShell, Field, HelpPopover, Input, Tabs } from '@flowhub/plugin-common/react';
 import './styles.css';
 
 type Action = 'backup' | 'export' | 'inspect' | 'restore';
@@ -13,7 +13,7 @@ export function BackupWorkspace({ api }: { api: BackupApi | null }) {
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
   const [preview, setPreview] = useState<{ token: string; summary: Summary } | null>(null);
-  const [status, setStatus] = useState<{ error: boolean; message: string } | null>(null);
+  const [status, setStatus] = useState<{ tone: NoticeTone; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [restartRequired, setRestartRequired] = useState(false);
   const pending = useRef(false);
@@ -36,31 +36,31 @@ export function BackupWorkspace({ api }: { api: BackupApi | null }) {
     if (!api || pending.current || restartRequired) return;
     if (action === 'restore' && !preview) return;
     if (action !== 'restore' && password.length < 12) {
-      setStatus({ error: true, message: '请输入至少 12 个字符的备份口令。' }); passwordRef.current?.focus(); return;
+      setStatus({ tone: 'error', message: '请输入至少 12 个字符的备份口令。' }); passwordRef.current?.focus(); return;
     }
     if ((action === 'backup' || action === 'export') && password !== repeat) {
-      setStatus({ error: true, message: '两次口令不一致。' }); return;
+      setStatus({ tone: 'error', message: '两次口令不一致。' }); return;
     }
     const token = preview?.token ?? null;
     // A new inspection invalidates the previous confirmation, even if file selection is cancelled.
     if (action === 'inspect' || action === 'restore') setPreview(null);
-    pending.current = true; setBusy(true); setStatus({ error: false, message: '正在处理…' });
+    pending.current = true; setBusy(true); setStatus({ tone: 'progress', message: '正在处理…' });
     try {
       const result = await api(action, password, token);
-      if (result.canceled) { setStatus({ error: false, message: '已取消' }); return; }
+      if (result.canceled) { setStatus({ tone: 'info', message: '已取消' }); return; }
       if (action === 'inspect') {
         if (!result.token || !result.summary) throw new Error('备份校验结果不完整，请重新选择文件。');
         setPreview({ token: result.token, summary: result.summary });
-        setStatus({ error: false, message: '校验通过，请核对备份后确认恢复。' });
+        setStatus({ tone: 'success', message: '校验通过，请核对备份后确认恢复。' });
       } else if (action === 'restore') {
         clearCredentials(); setRestartRequired(true);
-        setStatus({ error: false, message: `恢复已准备好，请到插件市场重新加载机器插件。${result.rollback ? '\n原数据回退位置：' + result.rollback : ''}` });
+        setStatus({ tone: 'success', message: `恢复已准备好，请到插件市场重新加载机器插件。${result.rollback ? '\n原数据回退位置：' + result.rollback : ''}` });
       } else {
         clearCredentials();
-        setStatus({ error: false, message: `加密备份已保存：${result.path ?? ''}` });
+        setStatus({ tone: 'success', message: `加密备份已保存：${result.path ?? ''}` });
       }
     } catch (reason) {
-      setStatus({ error: true, message: String(reason instanceof Error ? reason.message : reason).replace(/^(?:Error:\s*)+/, '') });
+      setStatus({ tone: 'error', message: String(reason instanceof Error ? reason.message : reason).replace(/^(?:Error:\s*)+/, '') });
     } finally { pending.current = false; setBusy(false); }
   }
 
@@ -103,7 +103,7 @@ export function BackupWorkspace({ api }: { api: BackupApi | null }) {
                 <p>恢复将替换当前插件数据，原数据保留为回退副本。恢复后后台监控保持关闭。</p>
                 <Button variant="ghost" size="sm" disabled={disabled} onClick={() => void run('inspect')}>重新选择文件</Button>
               </section> : null}
-              {status ? <p className="backup-workspace__status" role={status.error ? 'alert' : 'status'} data-error={status.error}>{status.message}</p> : null}
+              {status ? <InlineNotice tone={status.tone}>{status.message}</InlineNotice> : null}
             </div>
           </Tabs.Panel>
         </Tabs>

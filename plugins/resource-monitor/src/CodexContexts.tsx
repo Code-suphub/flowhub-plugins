@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Button,Pagination,Select,StatusDot} from '@flowhub/plugin-common/react';
+import { formatTimestamp, Button,Pagination,Select,StatusDot} from '@flowhub/plugin-common/react';
 import {CopyAction} from './CopyAction';
 import {InfoPopover} from './InfoPopover';
 import {SearchInput} from './SearchInput';
@@ -193,7 +193,7 @@ export function CodexContexts({contexts,rows,unassigned,busy,canOpen,read,inspec
         <Button size="sm" variant="ghost" disabled={busy||page.previousOffset==null} onClick={()=>page.previousOffset!=null&&read({...query,offset:page.previousOffset})}>上一页</Button>
         <Button size="sm" variant="ghost" disabled={busy||page.nextOffset==null} onClick={()=>page.nextOffset!=null&&read({...query,offset:page.nextOffset})}>下一页</Button>
       </nav>:null}
-      <p className="muted text-xs mt-2">关联采集于 {new Date(contexts.diagnostics?.at??contexts.at).toLocaleTimeString()}
+      <p className="muted text-xs mt-2">关联采集于 {formatTimestamp(contexts.diagnostics?.at??contexts.at)}
         {contexts.diagnostics?.unreadable?` · ${contexts.diagnostics.unreadable} 个进程的标记不可读取`:''}</p>
     </div>:!busy?<p className="codex-context-empty muted">读取后查看本机对话和关联的工作进程。</p>:null}
   </section>;

@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {Button, ConfirmDialog, DialogActions, DialogShell,EmptyState,Field,HelpPopover,Input,Select} from '@flowhub/plugin-common/react';
+import { InlineNotice, formatTimestamp, Button, ConfirmDialog, DialogActions, DialogShell,EmptyState,Field,HelpPopover,Input,Select} from '@flowhub/plugin-common/react';
 import type {MailAccount,MailProvider,MailStatus,TwofaApi} from './api';
 import {CodeCopyButton} from './CodeCopyButton';
 
@@ -103,8 +103,8 @@ export function MailCodes({api}:{api:TwofaApi}) {
       <div className="twofa-toolbar-actions"><Button size="xs" variant="primary" disabled={api.preview} onClick={()=>setEditor({})}>＋ 连接邮箱</Button></div>
     </div>
     {api.preview?<p className="twofa-preview" role="status">只读预览 · 请在 FlowHub 中连接邮箱</p>:null}
-    {data?.accounts.some(account=>account.credentialsMissing)?<p className="mb-3 text-sm" role="status">邮箱地址已保留。请点“更新授权”，补填一次客户端授权码；之后会自动收件。</p>:null}
-    {loadError?<p className="error mb-3 text-sm" role="alert">{loadError}</p>:!data?<p className="muted text-sm">正在读取邮箱连接…</p>:null}
+    {data?.accounts.some(account=>account.credentialsMissing)?<InlineNotice tone="warning" className="mb-3">邮箱地址已保留。请点“更新授权”，补填一次客户端授权码；之后会自动收件。</InlineNotice>:null}
+    {loadError?<InlineNotice tone="error" className="mb-3">{loadError}</InlineNotice>:!data?<InlineNotice tone="progress" appearance="plain">正在读取邮箱连接…</InlineNotice>:null}
     {data?.accounts.length?<ul className="mail-list" aria-label="已连接邮箱">
       {data.accounts.map(account=><li className="mail-row" key={account.address}>
         <div className="mail-label"><strong>{account.address}</strong><span className="muted">{account.credentialsMissing?'请补填客户端授权码':statusLabels[account.status]}</span></div>
@@ -113,7 +113,7 @@ export function MailCodes({api}:{api:TwofaApi}) {
     </ul>:null}
     {data?.codes.length?<ul className="mail-list mt-4" aria-label="最近收到的验证码">
       {data.codes.map(code=><li className="mail-row" key={code.id}>
-        <div className="mail-label"><strong>{code.title}</strong><span className="muted">{code.issuer} · {new Date(code.receivedAt).toLocaleTimeString()}</span></div>
+        <div className="mail-label"><strong>{code.title}</strong><span className="muted">{code.issuer} · {formatTimestamp(code.receivedAt)}</span></div>
         <CodeCopyButton label={`复制 ${code.title} 的验证码`} caption="复制验证码"
           copy={()=>api.copyMail(code.id)} onFailure={()=>refresh(value=>value+1)}/>
       </li>)}

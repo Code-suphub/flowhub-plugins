@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Field, HelpPopover, Input, Select } from '@flowhub/plugin-common/react';
+import { Button, Field, HelpPopover, Input, SegmentedControl, Select } from '@flowhub/plugin-common/react';
 import { NetdataPanel } from './netdata';
 import type { AsyncState, NetdataChart, NetdataDraft, NetdataHistory, NetdataHistoryQuery, NetdataInstallDraft, NetdataInstallPreview, NetdataInstance, NetdataSuggestion } from './netdata';
 import { CloudTrafficPanel, CLOUD_PROVIDERS, SECRET_FIELDS, emptyCloudDraft } from '../traffic/cloud';
@@ -214,11 +214,12 @@ export function MonitoringWorkspace({ hostId, hostName, api, footerTarget }: { h
   }
 
   return <div className="monitor-workspace">
-    <div className="monitor-workspace__sources" role="group" aria-label="监控数据来源">
-      <button type="button" id="monitor-source-collector" aria-pressed={view === 'collector'} aria-controls="monitor-source-panel" onClick={() => setView('collector')}>基础采集 <span>{machineState.config?.exporters?.[hostId] ? 'Exporter' : 'SSH'}</span></button>
-      <button type="button" id="monitor-source-traffic" aria-pressed={view === 'traffic'} aria-controls="monitor-source-panel" onClick={() => setView('traffic')}>云流量 <span>{trafficState.configured ? '已配置' : '未配置'}</span></button>
-      <button type="button" id="monitor-source-netdata" aria-pressed={view === 'netdata'} aria-controls="monitor-source-panel" onClick={() => setView('netdata')}>Netdata <span>{hostInstances.length > 1 ? '需整理旧配置' : hostInstances.length ? '已接入' : '未接入'}</span></button>
-    </div>
+    <SegmentedControl<View> className="monitor-workspace__sources" label="监控数据来源"
+      value={view} onChange={setView} controls="monitor-source-panel" options={[
+        {id:'monitor-source-collector', value:'collector', label:<>基础采集 <span>{machineState.config?.exporters?.[hostId] ? 'Exporter' : 'SSH'}</span></>},
+        {id:'monitor-source-traffic', value:'traffic', label:<>云流量 <span>{trafficState.configured ? '已配置' : '未配置'}</span></>},
+        {id:'monitor-source-netdata', value:'netdata', label:<>Netdata <span>{hostInstances.length > 1 ? '需整理旧配置' : hostInstances.length ? '已接入' : '未接入'}</span></>},
+      ]}/>
     <div id="monitor-source-panel" role="region" aria-labelledby={`monitor-source-${view}`}>
       {view === 'collector' ? <section className="monitor-workspace__collector">
           <div className="monitor-workspace__collector-head"><h4>当前机器的基础指标来源</h4><HelpPopover label="基础采集说明">SSH 是默认来源；配置 Node Exporter 后，基础指标、历史曲线和桌面组件会使用该机器的 Exporter。连接失败时会报错，不自动回退到 SSH。网卡留空时汇总常见物理网卡。</HelpPopover></div>

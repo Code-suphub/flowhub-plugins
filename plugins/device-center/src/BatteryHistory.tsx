@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {HistoryChart,Disclosure,RefreshButton,InlineNotice,Button,HelpPopover,Select} from '@flowhub/plugin-common/react';
+import { formatTimestamp, HistoryChart,Disclosure,RefreshButton,InlineNotice,Button,HelpPopover,Select} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {demoBatteryHistory,type BatteryReport} from './model';
 import {DeviceDetailDisclosure} from './DeviceDetailDisclosure';
@@ -7,7 +7,6 @@ import {Icon} from './Icons';
 
 const options=[{value:'48',label:'48 小时'},{value:'168',label:'7 天'}];
 const sourceNames={system_profiler:'macOS 蓝牙',pmset:'macOS 配件电源',adb:'ADB'};
-const preciseTime=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
 
 function BatteryChart({report}:{report:BatteryReport}){
  const points=report.points.map(({at,percent})=>({at,value:percent??null}));
@@ -20,7 +19,7 @@ function BatteryChart({report}:{report:BatteryReport}){
     formatValue={point=>point.value+'%'} emptyText="还没有可绘制的电量记录"/>
   </div>
   {!!recent.length&&<ul className="dc-history-readings" aria-label="最近五条电量记录">
-   {recent.map(point=><li key={point.at+'-'+point.source}><time dateTime={new Date(point.at).toISOString()}>{preciseTime.format(point.at)}</time><strong>{point.percent}%</strong><small>{point.source?sourceNames[point.source]:''}</small></li>)}
+   {recent.map(point=><li key={point.at+'-'+point.source}><time dateTime={new Date(point.at).toISOString()}>{formatTimestamp(point.at,'precise')}</time><strong>{point.percent}%</strong><small>{point.source?sourceNames[point.source]:''}</small></li>)}
   </ul>}
  </>;
 }

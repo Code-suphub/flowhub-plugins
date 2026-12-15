@@ -3,7 +3,7 @@ import {Alert,ConfigProvider,Descriptions,Drawer,Modal,Switch,Table,Tabs,Tag,the
 import type {TableColumnsType,TableProps,TabsProps} from 'antd';
 import {StyleProvider} from '@ant-design/cssinjs';
 import {createCommonAntdTheme} from '@local/common-components/react/antd';
-import {Button,RefreshButton,DropdownMenu,Select,PageHeader,Toolbar,StatusDot,ItemCount} from '@flowhub/plugin-common/react';
+import { formatTimestamp, Button,RefreshButton,DropdownMenu,Select,PageHeader,Toolbar,StatusDot,ItemCount} from '@flowhub/plugin-common/react';
 import type {DropdownMenuItem} from '@flowhub/plugin-common/react';
 import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailControls,detailFrom,filterProcesses,filterRanking,instanceStopReason,matchesProcess,newerSnapshot,rankingFrom,processKey,processName,sortProcesses,updateDetail} from './model';
 import {AppMark,applicationIdentity,useApplications} from './applications';
@@ -697,7 +697,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     return <Descriptions column={1} size="small" items={[
         {key:'root',label:'实例根进程',children:[process?.name,`PID ${root.pid}`,`UID ${root.uid}`].filter(Boolean).join(' · ')},
         {key:'path',label:'可执行文件',children:<PathValue>{root.executable}</PathValue>},
-        {key:'start',label:'启动时间',children:root.started?new Date(root.started/1000).toLocaleString():'不可读取'},
+        {key:'start',label:'启动时间',children:root.started?formatTimestamp(root.started/1000, 'full'):'不可读取'},
         ...(currentDrawerInstance?[{key:'usage',label:'本次占用',
           children:`${instance.count} 个进程 · 足迹 ${bytes(instance.footprint)} · RSS ${bytes(instance.memory)} · CPU ${cpu(instance.cpu)}`}]:[]),
         ...(project?[
@@ -774,7 +774,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
         {key:'instance-root',label:'实例根进程',children:instance?`PID ${instance.root.pid}`:'—'},
         {key:'responsible',label:'系统归属应用',children:source.responsible?<PathValue suffix={` · PID ${source.responsible.pid}`}>{source.responsible.executable}</PathValue>:'—'},
         {key:'avd',label:'虚拟设备',children:source.avd||'—'},
-        {key:'start',label:'启动时间',children:source.started?new Date(source.started/1000).toLocaleString():'不可读取'},
+        {key:'start',label:'启动时间',children:source.started?formatTimestamp(source.started/1000, 'full'):'不可读取'},
         {key:'usage',label:'本次占用',children:`足迹 ${bytes(source.footprint)} · RSS ${bytes(source.memory)} · CPU ${source.exited||source.moved||permissionLimited(source)?'—':cpu(source.cpu)}`},
         ...(controls.contextKind?[{key:'contexts',label:'关联线索',children:association}]:[]),
       ]}/>
@@ -954,7 +954,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
           </div>
           <div className="detail-toolbar flex flex-wrap items-center gap-2 muted text-xs">
             <span>{linkedRows.filter(row=>row.liveProcesses.length).length} 项已关联 · {unassigned.length} 个应用进程未关联</span>
-            <span>采集于 {new Date(contexts.diagnostics?.at??contexts.at).toLocaleTimeString()}</span>
+            <span>采集于 {formatTimestamp(contexts.diagnostics?.at??contexts.at)}</span>
             <Button size="sm" variant="ghost" className="compact-button" onClick={showUnassigned}>查看未关联进程</Button>
           </div>
           {contexts.diagnostics?.unreadable?<p className="detail-toolbar warning text-xs">{contexts.diagnostics.unreadable} 个工作进程的标记不可读取。</p>:null}
@@ -993,7 +993,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
       {api.widget?<h1 className="monitor-heading">资源监控</h1>:null}
       <div className="monitor-sample">
         {!api.preview&&<StatusDot className="live-dot" tone={stale?'warning':!data?.at?'neutral':'positive'}/>}
-        <span className="muted text-xs">{api.preview?'只读模拟数据，结束与应用跳转已禁用。':data?.at?`本机 · ${new Date(data.at).toLocaleTimeString()} 更新 · ${stale?'采样已过期':data.sampling?'采样中':`每 ${data.interval||5} 秒采样`}`:'正在等待首次采样'}</span>
+        <span className="muted text-xs">{api.preview?'只读模拟数据，结束与应用跳转已禁用。':data?.at?`本机 · ${formatTimestamp(data.at)} 更新 · ${stale?'采样已过期':data.sampling?'采样中':`每 ${data.interval||5} 秒采样`}`:'正在等待首次采样'}</span>
         <RefreshButton className="compact-button" loading={refreshing} onRefresh={()=>refresh(true)}/>
       </div>
       <div className="monitor-actions">

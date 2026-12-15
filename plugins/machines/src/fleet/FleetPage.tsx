@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { Button, Checkbox, DataTable, ConfirmDialog, DropdownMenu, Combobox, SearchInput, cx } from '@flowhub/plugin-common/react';
+import { formatUptime, formatTimestamp, StatusLabel, Button, Checkbox, DataTable, ConfirmDialog, DropdownMenu, Combobox, SearchInput, cx } from '@flowhub/plugin-common/react';
+import { collectionTone } from './status';
 import { MachineInspector } from './MachineInspector';
 import './inspector.css';
 
@@ -87,21 +88,6 @@ function MetricValue({ value, unit, muted = false }: MetricValueProps) {
   );
 }
 
-function formatUptime(seconds: number | undefined): string {
-  if (seconds === undefined || !Number.isFinite(seconds)) return '—';
-  const days = Math.floor(seconds / 86_400);
-  const hours = Math.floor((seconds % 86_400) / 3_600);
-  return days > 0 ? `${days} 天 ${hours} 时` : `${hours} 时`;
-}
-
-function formatTime(timestamp: number | undefined): string {
-  if (!timestamp) return '等待采集';
-  return new Date(timestamp).toLocaleTimeString('zh-CN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-}
 
 function HostIdentity({ host, inspected, onInspect }: { host: FleetHost; inspected: boolean; onInspect: (button: HTMLButtonElement) => void }) {
   return (
@@ -124,13 +110,9 @@ interface StatusBadgeProps {
 
 function StatusBadge({ status, error }: StatusBadgeProps) {
   return (
-    <span
-      className={cx('fleet__status', `fleet__status--${status}`)}
-      title={error || STATUS_HINTS[status]}
-    >
-      <span className="fleet__status-dot" aria-hidden="true" />
+    <StatusLabel className="fleet__status" tone={collectionTone[status]} title={error || STATUS_HINTS[status]}>
       {STATUS_LABELS[status]}
-    </span>
+    </StatusLabel>
   );
 }
 
@@ -380,7 +362,7 @@ export function FleetPage({
           return (
             <span className="fleet__status-cell">
               <StatusBadge status={status} error={metric?.error} />
-              <small>{formatTime(metric?.at)}</small>
+              <small>{formatTimestamp(metric?.at || null, 'clock', '等待采集')}</small>
             </span>
           );
         },

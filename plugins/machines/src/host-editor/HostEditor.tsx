@@ -9,6 +9,7 @@ import {
   Field,
   HelpPopover,
   Input,
+  SegmentedControl,
   Select,
   Tabs,
   cx,
@@ -71,20 +72,6 @@ function Section({ title, hint, action, children }: { title: string; hint?: Reac
   );
 }
 
-function Choice<T extends string>({ id, label, value, options, onChange }: {
-  id: string;
-  label: string;
-  value: T;
-  options: readonly [T, string][];
-  onChange: (next: T) => void;
-}) {
-  return <div id={id} className="host-editor__choice" role="radiogroup" aria-label={label}>
-    {options.map(([key, text]) => <label key={key}>
-      <input type="radio" name={id} value={key} checked={value === key} onChange={() => onChange(key)} />
-      <span>{text}</span>
-    </label>)}
-  </div>;
-}
 
 function Sidebar({ value, jump, children }: { value: HostEditorValue; jump: boolean; children: ReactNode }) {
   const bastion = value.connectionType === 'bastion';
@@ -259,8 +246,8 @@ function SshPanel({ value, errors, actions, change, usesJumpHost, onJumpHostChan
         <EndpointFields value={value} errors={errors} change={change} usesJumpHost={usesJumpHost} onJumpHostChange={onJumpHostChange} />
       </Section>
       <Section title="身份认证" action={
-        <Choice id="host-editor-auth" label="认证方式" value={value.sshAuth}
-          options={[['key', '私钥'], ['password', '密码']]} onChange={next => change('sshAuth', next)} />
+        <SegmentedControl className="host-editor__choice" id="host-editor-auth" radioName="host-editor-auth" label="认证方式" value={value.sshAuth}
+          options={[{value:'key', label:'私钥'}, {value:'password', label:'密码'}]} onChange={next => change('sshAuth', next)} />
       }>
         {value.sshAuth === 'password' ? (
           <Field label="登录密码" htmlFor="host-editor-password" error={errors?.sshPassword}>
@@ -325,8 +312,8 @@ function ConnectionPanel({ value, errors, actions, change, usesJumpHost, setUses
       <section className="host-editor__section host-editor__section--connection">
         <div className="host-editor__section-head host-editor__section-head--control">
           <h3>连接方式</h3>
-          <Choice id="host-editor-connection-type" label="连接方式" value={value.connectionType}
-            options={[['ssh', '普通 SSH'], ['bastion', '堡垒机']]} onChange={next => change('connectionType', next)} />
+          <SegmentedControl className="host-editor__choice" id="host-editor-connection-type" radioName="host-editor-connection-type" label="连接方式" value={value.connectionType}
+            options={[{value:'ssh', label:'普通 SSH'}, {value:'bastion', label:'堡垒机'}]} onChange={next => change('connectionType', next)} />
         </div>
         {errors?.connectionType ? <p id="host-editor-connection-type-error" className="host-editor__connection-error" role="alert">{errors.connectionType}</p> : null}
         {!isSsh ? <div className="host-editor__grid host-editor__grid--two host-editor__connection-fields">

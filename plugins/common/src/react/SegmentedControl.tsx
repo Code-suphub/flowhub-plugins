@@ -4,10 +4,13 @@ import "./page-controls.css";
 
 export interface SegmentedControlProps<T extends string | number> {
   label: string;
+  id?: string;
+  /** Optional shared region controlled by the buttons. */
+  controls?: string;
   className?: string;
   /** Use native single-selection semantics and arrow keys for range controls. */
   radioName?: string;
-  options: readonly { value: T; label: ReactNode; disabled?: boolean }[];
+  options: readonly { id?: string; value: T; label: ReactNode; disabled?: boolean }[];
   value: T;
   disabled?: boolean;
   onChange: (value: T) => void;
@@ -15,15 +18,15 @@ export interface SegmentedControlProps<T extends string | number> {
 
 /** A group of pressable settings, not tab navigation. Tab and Enter work natively. */
 export function SegmentedControl<T extends string | number>({
-  label, className, radioName, options, value, disabled, onChange,
+  label, id, controls, className, radioName, options, value, disabled, onChange,
 }: SegmentedControlProps<T>) {
   if (radioName) {
     return (
-      <fieldset className={cx("fh-segments fh-segments--radio", className)} disabled={disabled}>
+      <fieldset id={id} className={cx("fh-segments fh-segments--radio", className)} disabled={disabled}>
         <legend className="sr-only">{label}</legend>
         {options.map(option => (
           <label key={typeof option.value + ":" + option.value}>
-            <input className="sr-only" type="radio" name={radioName} value={option.value}
+            <input id={option.id} aria-controls={controls} className="sr-only" type="radio" name={radioName} value={option.value}
               disabled={option.disabled} checked={value === option.value} onChange={() => onChange(option.value)} />
             <span>{option.label}</span>
           </label>
@@ -32,9 +35,9 @@ export function SegmentedControl<T extends string | number>({
     );
   }
   return (
-    <div className={cx("fh-segments", className)} role="group" aria-label={label}>
+    <div id={id} className={cx("fh-segments", className)} role="group" aria-label={label}>
       {options.map(option => (
-        <button type="button" key={typeof option.value + ":" + option.value}
+        <button type="button" id={option.id} aria-controls={controls} key={typeof option.value + ":" + option.value}
           aria-pressed={value === option.value} disabled={disabled || option.disabled}
           onClick={() => { if (option.value !== value) onChange(option.value); }}>
           {option.label}

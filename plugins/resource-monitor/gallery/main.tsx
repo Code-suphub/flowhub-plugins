@@ -1,7 +1,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Modal, Table} from 'antd';
-import {Button, Combobox, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import {formatTimestamp, formatRate, formatUptime, Button, Combobox, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
 import {LayoutSample} from './LayoutSample';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
@@ -101,6 +101,7 @@ const sampleError=new RequestError('模拟采样超时','refresh_summary','demo-
 
 function FeedbackSample() {
   const [state,setState] = useState('error');
+  const [sampleAt] = useState(Date.now);
   const [layout,setLayout] = useState<'rows'|'columns'>('columns');
   return <section className="sample-body">
     <FormSection appearance="plain" legend="采样反馈">
@@ -108,7 +109,7 @@ function FeedbackSample() {
         options={[{value:'loading',label:'加载中'},{value:'empty',label:'无数据'},
           {value:'error',label:'失败'},{value:'stale',label:'过期'},{value:'success',label:'正常'}]}/>
     </FormSection>
-    {state==='loading'?<EmptyState loading appearance="plain" size="compact" title="正在读取设备"/>:
+    {state==='loading'?<InlineNotice tone="progress" appearance="plain">正在读取设备…</InlineNotice>:
       state==='empty'?<EmptyState size="compact" appearance="plain" title="暂无连接事件" description="设备连接发生变化后会在这里记录。"/>:
       <>
         {state==='success'?<InlineNotice tone="success">已获取最新数据</InlineNotice>:
@@ -122,7 +123,8 @@ function FeedbackSample() {
             options={[{value:'columns',label:'分栏'},{value:'rows',label:'逐行'}] as const}/>
         </FormSection>
         <DetailList layout={layout}>
-          {[['设备名称','工作室显示器'],['连接方式','USB-C'],['分辨率','3840 × 2160'],['刷新率','60 Hz']].map(([key,value])=>
+          {[['设备名称','工作室显示器'],['连接方式','USB-C'],['分辨率','3840 × 2160'],['刷新率','60 Hz'],
+            ['最近采样',formatTimestamp(sampleAt,'precise')],['下载速率',formatRate(1250)],['运行时长',formatUptime(94200)]].map(([key,value])=>
             layout==='columns'?<div key={key}><dt>{key}</dt><dd>{value}</dd></div>:
             <Fragment key={key}><dt>{key}</dt><dd>{value}</dd></Fragment>)}
         </DetailList>

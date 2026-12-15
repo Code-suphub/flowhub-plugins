@@ -4,7 +4,7 @@ import {AuthorizationRecords,useScriptObserver} from './ScriptObservation';
 import {RequestDetails} from './RequestDetails';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
-import {Toolbar,Button,RefreshButton} from '@flowhub/plugin-common/react';
+import { formatTimestamp, Toolbar,Button,RefreshButton} from '@flowhub/plugin-common/react';
 import {AppMark,applicationIdentity,useApplications} from './applications';
 import type {Api,ScriptActivity,ScriptNode} from './types';
 
@@ -12,7 +12,7 @@ import {InfoPopover} from './InfoPopover';
 import {ResourceDrawer} from './ResourceDrawer';
 
 const keychainHelp='需授予 FlowHub 辅助功能权限。只从系统钥匙串弹窗的静态提示提取应用名，跳过密码框和其他输入控件。';
-const date=(at:number)=>at?new Date(at).toLocaleTimeString():'未读取';
+const date=(at:number)=>at?formatTimestamp(at):'未读取';
 /** 查看脚本采样和认证窗口，管理宿主观察设置。 */
 export function ScriptDrawer({api,onClose,selectedEventId}:{api:Api;onClose:()=>void;selectedEventId?:string}) {
   const keychainHelpId=useId();
@@ -68,7 +68,7 @@ export function ScriptDrawer({api,onClose,selectedEventId}:{api:Api;onClose:()=>
             <ol className="script-chain">{record.chain.map(node=><li key={`${node.pid}:${node.started}`}><div className="flex items-center gap-2"><strong>{nodeName(node)}</strong><span className="muted text-xs">PID {node.pid} · {node.uid===0?'root':`UID ${node.uid}`}</span></div><p className="path muted text-xs mt-1">{node.executable}</p></li>)}</ol>
             {record.chainNote?<p className="muted text-xs mt-2">{record.chainNote}</p>:null}
             {record.responsible&&!record.chain.some(node=>node.pid===record.responsible?.pid&&node.started===record.responsible.started)?<div className="script-responsibility"><strong className="text-xs">系统责任归属：{nodeName(record.responsible)} · PID {record.responsible.pid}</strong><p className="path muted text-xs mt-1">{record.responsible.executable}</p><p className="muted text-xs mt-1">这是系统提供的另一条来源线索，不代表直接父进程。</p></div>:null}
-            <Descriptions size="small" column={1} items={[{key:'first',label:'首次采集',children:new Date(record.firstSeen).toLocaleString()},{key:'last',label:'最近采集',children:new Date(record.lastSeen).toLocaleString()}]}/>
+            <Descriptions size="small" column={1} items={[{key:'first',label:'首次采集',children:formatTimestamp(record.firstSeen, 'full')},{key:'last',label:'最近采集',children:formatTimestamp(record.lastSeen, 'full')}]}/>
           </div>:null}
         </section>;
       })}</div>

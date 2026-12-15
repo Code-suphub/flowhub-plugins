@@ -269,44 +269,7 @@ dialog.fleet__remove-dialog { width: min(420px, calc(100vw - 24px)); }
   font-variant-numeric: tabular-nums;
 }
 
-.fleet__status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--fleet-muted);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.fleet__status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fh-muted,#8da497) 10%, transparent);
-}
-
-.fleet__status--success {
-  color: var(--fh-positive);
-}
-
-.fleet__status--failed,
-.fleet__status--timeout {
-  color: var(--fleet-red);
-}
-
-.fleet__status--stale {
-  color: var(--fleet-amber);
-}
-
-.fleet__status--cancelled,
-.fleet__status--interrupted {
-  color: var(--fleet-amber);
-}
-
-.fleet__status--unknown {
-  color: var(--fleet-faint);
-}
+.fleet__status { font-size: var(--fh-size-micro, 11px); }
 
 .fleet__metric-value {
   color: var(--fleet-ink);

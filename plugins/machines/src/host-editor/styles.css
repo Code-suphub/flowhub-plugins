@@ -189,43 +189,8 @@ dialog.host-editor .host-editor__tab-trigger[aria-selected=true] {
   gap: 6px;
 }
 .host-editor__section-head--control { margin-bottom: 0; }
-.host-editor__choice {
-  display: inline-flex;
-  padding: 3px;
-  gap: 2px;
-  border-radius: 10px;
-  background: var(--fh-surface-soft);
-}
-.host-editor__choice label { display: flex; position: relative; }
-.host-editor__choice input {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-  margin: 0;
-}
-.host-editor__choice span {
-  display: grid;
-  place-items: center;
-  min-width: 65px;
-  min-height: 29px;
-  border-radius: 7px;
-  padding: 0 11px;
-  color: var(--fh-muted);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.host-editor__choice label:hover span { color: var(--fh-text); }
-.host-editor__choice input:checked + span {
-  background: var(--fh-canvas);
-  color: var(--fh-accent);
-  box-shadow: 0 1px 4px #06261c1c;
-  font-weight: 600;
-}
-.host-editor__choice input:focus-visible + span { outline: 2px solid var(--fh-accent); }
+.host-editor__choice { width: fit-content; }
+.host-editor__choice label > span { min-width: 65px; min-height: 29px; display: grid; place-items: center; }
 .host-editor__grid { display: grid; gap: 13px 15px; align-items: start; }
 .host-editor__endpoint { grid-template-columns: minmax(0,1fr) 105px; }
 .host-editor__grid--two { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -376,53 +341,9 @@ dialog.host-editor .host-editor__tab-trigger[aria-selected=true] {
   margin-inline: auto;
 }
 
-.monitor-workspace__sources {
-  display: flex;
-  align-items: center;
-  gap: 1.2rem;
-  margin-bottom: 0.35rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--host-editor-line) 72%, transparent);
-}
-
-.monitor-workspace__sources > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 2.65rem;
-  margin-bottom: -1px;
-  padding: 0.35rem 0.1rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--host-editor-muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.monitor-workspace__sources > button[aria-pressed="true"] {
-  border-bottom-color: var(--host-editor-green);
-  color: var(--host-editor-green);
-}
-
-.monitor-workspace__sources > button:focus-visible {
-  outline: 2px solid var(--host-editor-green);
-  outline-offset: 2px;
-}
-
-.monitor-workspace__sources > button span {
-  color: var(--host-editor-faint);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-@media (max-width: 520px) {
-  .monitor-workspace__sources { gap: 0.8rem; }
-  .monitor-workspace__sources > button { flex-direction: column; align-items: flex-start; gap: 0; }
-  .monitor-workspace__sources > button span { display: none; }
-}
+.monitor-workspace__sources { width: fit-content; max-width: 100%; margin-bottom: 4px; }
+.monitor-workspace__sources > button { min-height: 29px; padding-inline: 11px; }
+.monitor-workspace__sources > button span { color: var(--fh-muted); font-weight: 500; }
 
 .monitor-workspace__collector { display: grid; gap: 1rem; padding: 1rem 0; }
 .monitor-workspace__collector-head { display: flex; align-items: center; gap: 0.35rem; }
@@ -493,29 +414,6 @@ dialog.host-editor .host-editor__tab-trigger[aria-selected=true] {
   }
 }
 
-.monitor-workspace__sources {
-  width: fit-content;
-  max-width: 100%;
-  gap: 2px;
-  padding: 3px;
-  background: var(--fh-surface-soft);
-  border: 0;
-  border-radius: 10px;
-}
-.monitor-workspace__sources > button {
-  min-height: 29px;
-  margin: 0;
-  border: 0;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 0 11px;
-  border-radius: 7px;
-}
-.monitor-workspace__sources > button[aria-pressed=true] {
-  background: var(--fh-canvas);
-  box-shadow: 0 1px 4px #06261c1c;
-  font-weight: 600;
-}
 .host-editor .ct-grid > .ct-wide-field { grid-column: 1/-1; }
 @media(max-width:784px) {
   dialog.host-editor { --editor-rail: 155px; --editor-pad: 16px; }
@@ -538,7 +436,7 @@ dialog.host-editor .host-editor__tab-trigger[aria-selected=true] {
   .host-editor__tab-panel { padding-block: 13px; }
   .host-editor__section + .host-editor__section { margin-top: 13px; padding-top: 13px; }
   .host-editor__endpoint { grid-template-columns: minmax(0,1fr) 82px; }
-  .host-editor__choice span { min-width: 52px; padding-inline: 7px; }
+  .host-editor__choice label > span { min-width: 52px; padding-inline: 7px; }
   .host-editor__shell > footer { gap: 4px; }
   .host-editor__feedback { order: -1; flex: 1 0 100%; max-height: 48px; }
   .host-editor__feedback:empty { display: none; }

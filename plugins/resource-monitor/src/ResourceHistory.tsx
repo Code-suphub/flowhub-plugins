@@ -1,7 +1,7 @@
 import {memo,useEffect,useId,useMemo,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {Modal,Radio,Segmented} from 'antd';
-import {Button,DetailLayout,MetricSummary,TrendToolbar,DisclosureChevron,EmptyState,HistoryChart,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
+import { formatTimestamp, Button,DetailLayout,MetricSummary,TrendToolbar,DisclosureChevron,EmptyState,HistoryChart,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
 import {InfoPopover} from './InfoPopover';
 import type {Api} from './types';
 import {bytes} from './model';
@@ -9,7 +9,6 @@ import {historyModel,historyRange,historyStats,systemHistoryView,systemHistoryVi
 const applicationMetrics:[ResourceMetric,string][]=[['cpu','CPU'],['footprint','活跃足迹'],['rss','RSS']];
 const retention=[{value:'48',label:'48 小时'},{value:'168',label:'7 天'}];
 const viewingRanges=[{value:1,label:'1 小时'},{value:24,label:'24 小时'},{value:72,label:'3 天'},{value:0,label:'全部'}];
-const sampleTime=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 
 /** 展示应用或整机指标的历史采样与全局保留设置。 */
 export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAction}:{api:Api;groupId:string;headerAction?:ReactNode}){
@@ -102,9 +101,9 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
     :!error?<p className="muted" role="status">正在读取历史…</p>:null}
   </div>;
   const statistics=[
-   {label:'最新采样',value:stats?.latest?.value,detail:stats?.latest?sampleTime.format(stats.latest.at):'暂无读数'},
+   {label:'最新采样',value:stats?.latest?.value,detail:stats?.latest?formatTimestamp(stats.latest.at, 'sample'):'暂无读数'},
    {label:'区间平均',value:stats?.average,detail:stats?`${stats.count.toLocaleString('zh-CN')} 条读数`:'—'},
-   {label:'区间峰值',value:stats?.peak?.value,detail:stats?.peak?sampleTime.format(stats.peak.at):'暂无读数'},
+   {label:'区间峰值',value:stats?.peak?.value,detail:stats?.peak?formatTimestamp(stats.peak.at, 'sample'):'暂无读数'},
   ];
   return <DetailLayout className="system-history" aria-label={`${systemView.label}历史`} data-history-group={groupId}
    headerClassName="system-history-header" header={<>

@@ -122,25 +122,6 @@ input {
   background-position: 6px 1px, 3px 5px;
 }
 
-.widget-editor__status {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  min-height: 32px;
-  padding: 7px 9px;
-  border:1px solid var(--widget-border);
-  border-radius:8px;
-  background:var(--widget-panel);
-  color:var(--widget-muted);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.widget-editor__status[data-tone='error'] {
-  color:var(--widget-error);
-}
-
-
 .widget-editor button { font-size: 12px; font-weight: 500; border-radius: 7px; }
 .widget-editor .preview-size button { color: var(--fh-accent); padding: 0 6px; min-height: 26px; }
 .widget-editor button:not(:disabled,[aria-disabled=true]) { cursor: pointer; }

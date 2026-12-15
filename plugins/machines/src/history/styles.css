@@ -13,10 +13,7 @@
 .history-react__layout tr:has(.history-react__inspect[aria-pressed="true"]) { background: color-mix(in srgb, var(--fh-accent) 10%, transparent); }
 .history-react__inspect { display: block; min-width: 140px; max-width: 260px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--fh-text); text-align: left; overflow-wrap: anywhere; font-size: 12px; white-space: normal; }
 .history-react__inspect small { display: block; margin-top: 5px; color: var(--fh-muted); font-size: 11px; font-family: inherit; }
-.history-react__status { display: inline-flex; align-items: center; min-height: 22px; color: var(--fh-muted); font-size: 11px; white-space: nowrap; }
-.history-react__status--success { color: var(--fh-positive, #16805a); }
-.history-react__status--running, .history-react__status--queued { color: var(--fh-accent); }
-.history-react__status--failed, .history-react__status--timeout, .history-react__status--interrupted { color: var(--fh-danger); }
+.history-react__status { min-height: 22px; font-size: var(--fh-size-micro, 11px); }
 .history-react__target { display: grid; gap: 3px; }
 .history-react__target small { color: var(--fh-muted); font-size: 11px; }
 .history-react time { color: var(--fh-muted); font-size: 11px; white-space: nowrap; }

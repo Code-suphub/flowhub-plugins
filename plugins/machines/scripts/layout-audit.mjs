@@ -937,7 +937,7 @@ async function main() {
           Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'uptime');input.dispatchEvent(new Event('input',{bubbles:true}));
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
           input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
-          for(let n=0;n<120&&!document.querySelector('.command-react__job-status--success');n++)await new Promise(resolve=>setTimeout(resolve,50));
+          for(let n=0;n<120&&!document.querySelector('.command-react__job-status[data-status="success"][data-tone="positive"]');n++)await new Promise(resolve=>setTimeout(resolve,50));
           if(!document.querySelector('.command-react__job pre')?.textContent.includes('模拟输出'))throw Error('截图任务不是隔离模拟结果');
           return true;
         })()`);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Checkbox, DialogShell, Field, HelpPopover, Input, Combobox, Select, Tabs } from '@flowhub/plugin-common/react';
+import { InlineNotice, Button, Checkbox, DialogShell, Field, HelpPopover, Input, Combobox, Select, Tabs } from '@flowhub/plugin-common/react';
 import type { MachinesApi } from '../api/machines';
 import { TimeSeriesChart } from './TimeSeriesChart';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from './history-metrics';
@@ -69,7 +69,9 @@ function SettingsSession({ api, onSaved }: { api: MachinesApi; onSaved: () => vo
   }
   useEffect(() => { void load(); }, [api]);
 
-  if (!config) return <div aria-busy={busy}>{status?.error ? <><p role="alert">读取失败：{status.text}</p><Button onClick={() => void load()} disabled={busy}>重试</Button></> : <p role="status">正在读取监控配置…</p>}</div>;
+  if (!config) return <div aria-busy={busy}>{status?.error
+    ? <InlineNotice tone="error" action={<Button onClick={() => void load()} disabled={busy}>重试</Button>}>读取失败：{status.text}</InlineNotice>
+    : <InlineNotice tone="progress" appearance="plain">正在读取监控配置…</InlineNotice>}</div>;
   return <Tabs value={tab} onValueChange={value => { if (!busy) { setTab(value); setStatus(null); } }}>
     <Tabs.List aria-label="监控设置页签"><Tabs.Trigger value="settings" disabled={busy}>全局采集</Tabs.Trigger><Tabs.Trigger value="history" disabled={busy}>历史曲线</Tabs.Trigger></Tabs.List>
     <Tabs.Panel value="settings">
@@ -103,7 +105,7 @@ function SettingsSession({ api, onSaved }: { api: MachinesApi; onSaved: () => vo
       {hostId ? <div className="monitor-settings__charts" aria-busy={historyLoading}>{HISTORY_METRIC_KEYS.map(metric => <HistoryChart key={metric} metric={metric} history={history[metric]} onZoom={() => setZoom(metric)} />)}</div> : <p>请选择机器以查看历史曲线。</p>}
       <p className="monitor-settings__intro">显示已保存的监控采样。未采集、FlowHub 未运行的时段保留空档。</p>
     </div></Tabs.Panel>
-    {status ? <p className="monitor-settings__status" data-error={status.error} role={status.error ? 'alert' : 'status'}>{status.text}</p> : null}
+    {status ? <InlineNotice tone={status.error ? 'error' : 'success'}>{status.text}</InlineNotice> : null}
     <DialogShell open={zoom !== null} onOpenChange={open => !open && setZoom(null)} title={zoom ? HISTORY_METRICS[zoom] : ''} className="monitor-settings__zoom">
       {zoom ? <HistoryChart metric={zoom} history={history[zoom]} /> : null}
     </DialogShell>

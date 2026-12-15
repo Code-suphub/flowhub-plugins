@@ -14,9 +14,8 @@
 .machine-inspector__facts > div { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
 .machine-inspector__facts dt { color: var(--fh-muted); flex-shrink: 0; }
 .machine-inspector__facts dd { margin: 0; text-align: right; }
-.machine-inspector__facts [data-status="success"] { color: var(--fh-positive); }
 .machine-inspector__facts [data-status], .machine-inspector__records time { font-variant-numeric: tabular-nums; }
-.machine-inspector__facts [data-status="failed"], .machine-inspector__error { color: var(--fh-danger); }
+.machine-inspector__error { color: var(--fh-danger); }
 .machine-inspector__metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0; padding-bottom: 16px; border-bottom: 1px solid var(--fleet-line); }
 .machine-inspector__metrics > div > span { display: block; color: var(--fh-muted); font-size: 11px; }
 .machine-inspector__metrics strong { display: block; margin-top: 5px; font-size: 19px; font-variant-numeric: tabular-nums; }

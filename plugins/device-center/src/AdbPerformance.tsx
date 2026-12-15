@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Button} from '@flowhub/plugin-common/react';
+import { formatGiB, Button} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {time} from './model';
 import {AdbPerformanceHistory} from './AdbPerformanceHistory';
@@ -8,7 +8,6 @@ import {Icon} from './Icons';
 
 type Sample={status:'read';sampledAt:number;cpuPercent:number|null;memory:{usedKiB:number;totalKiB:number}|null;storage:{usedKiB:number;totalKiB:number;availableKiB:number;mountPoint:string}|null};
 type Reply=Sample|{status:'pending'}|{status:'unavailable';error:string};
-const gib=(kib:number)=>(kib/1024**2).toFixed(1);
 
 export function AdbPerformance({api,id,online=true}:{api:Api;id:string;online?:boolean}) {
  const [attempt,setAttempt]=useState(0);
@@ -47,8 +46,8 @@ export function AdbPerformance({api,id,online=true}:{api:Api;id:string;online?:b
   </div>
   {sample?<dl className="dc-telemetry-readings">
    <div><dt>CPU 使用率</dt><dd>{sample.cpuPercent==null?'—':sample.cpuPercent+'%'}</dd></div>
-   <div><dt>内存占用</dt><dd>{memory?<>{gib(memory.usedKiB)} <small>GiB</small></>:'—'}</dd>{memory?<dd className="dc-telemetry-reading-note">共 {gib(memory.totalKiB)} GiB</dd>:null}</div>
-   <div><dt>内部存储</dt><dd>{storage?<>{gib(storage.usedKiB)} <small>GiB</small></>:'—'}</dd>{storage?<dd className="dc-telemetry-reading-note">共 {gib(storage.totalKiB)} GiB{storage.totalKiB>0?` · ${(100*storage.usedKiB/storage.totalKiB).toFixed(1)}%`:null}<br/>可用 {gib(storage.availableKiB)} GiB</dd>:null}</div>
+   <div><dt>内存占用</dt><dd>{memory?<>{formatGiB(memory.usedKiB,'KiB')} <small>GiB</small></>:'—'}</dd>{memory?<dd className="dc-telemetry-reading-note">共 {formatGiB(memory.totalKiB,'KiB')} GiB</dd>:null}</div>
+   <div><dt>内部存储</dt><dd>{storage?<>{formatGiB(storage.usedKiB,'KiB')} <small>GiB</small></>:'—'}</dd>{storage?<dd className="dc-telemetry-reading-note">共 {formatGiB(storage.totalKiB,'KiB')} GiB{storage.totalKiB>0?` · ${(100*storage.usedKiB/storage.totalKiB).toFixed(1)}%`:null}<br/>可用 {formatGiB(storage.availableKiB,'KiB')} GiB</dd>:null}</div>
   </dl>:<p className="dc-telemetry-status" role={online&&!busy?'alert':'status'}>{reply.status==='unavailable'?reply.error:'正在读取 CPU、内存和存储…'}</p>}
   <AdbPerformanceHistory api={api} id={id} sampledAt={sample?.sampledAt} online={online}/>
   <DeviceDetailDisclosure label="采样口径">

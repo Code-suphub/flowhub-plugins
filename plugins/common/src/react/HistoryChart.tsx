@@ -1,5 +1,6 @@
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import './history-chart.css';
+import {formatTimestamp} from './format';
 
 export type HistoryChartPoint={at:number;value:number|null};
 export type HistorySeriesPoint = {at:number;values:readonly (number|null)[]};
@@ -39,7 +40,6 @@ export function historyAxis(values: readonly number[], zoomed = false) {
 }
 
 const clock=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
-const precise=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
 const timeOfDay=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const dayOfMonth=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit'});
 const timeSteps=[5,10,15,30,60,120,180,240,360,720,1440,2880,5760].map(minutes=>minutes*60_000);
@@ -130,7 +130,7 @@ export function HistoryChart({points,from,to,label,max=100,unit='%',height=132,f
  const tooltipLeft=selectedX+tooltipWidth+10<=viewWidth?selectedX+10:Math.max(0,selectedX-tooltipWidth-10);
  const tooltipHeight=series?Math.min(viewHeight,32+series.length*16):47;
  const tooltipTop=Math.max(0,Math.min(viewHeight-tooltipHeight,selectedY>=tooltipHeight?selectedY-tooltipHeight:selectedY+10));
- const readout=selected?<><time dateTime={new Date(selected.at).toISOString()}>{precise.format(selected.at)}</time>
+ const readout=selected?<><time dateTime={new Date(selected.at).toISOString()}>{formatTimestamp(selected.at,'precise')}</time>
   {series?series.map(({label,color},i)=>{
    const value=valueAt(selected,i);
    return <span key={i} className="fh-history-chart__series">

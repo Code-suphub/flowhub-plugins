@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState, type FormEvent} from "react";
-import {Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
+import { InlineNotice, Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
 import type {AuthorizeParams, Connector, Conversation, Message, SocialHubApi} from "./api";
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "操作失败，请重试";
@@ -107,7 +107,7 @@ function AuthorizeDialog({api, open, onClose, onNotice}: {api: SocialHubApi; ope
         <a href={resultUrl} target="_blank" rel="noopener noreferrer">在浏览器中打开 open.douyin.com</a>
       </div> : null}
       {api.preview ? <p className="social-hub__muted m-0 text-xs">浏览器预览为只读模拟，不会生成真实链接。</p> : null}
-      {error ? <p className="social-hub__error m-0" role="alert">{error}</p> : null}
+      {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
     </form>
   </DialogShell>;
 }
@@ -227,8 +227,8 @@ export function App({api}: {api: SocialHubApi}) {
       </div>
     </header>
 
-    {notice ? <p className="social-hub__notice" role="status">{notice.text}</p> : null}
-    {connectorError ? <div className="social-hub__error-banner" role="alert"><span>{connectorError}</span><Button size="xs" onClick={() => setRefreshKey(value => value + 1)}>重试</Button></div> : null}
+    {notice ? <InlineNotice className="social-hub__notice" tone="success">{notice.text}</InlineNotice> : null}
+    {connectorError ? <InlineNotice className="social-hub__error-banner" tone="error" action={<Button size="xs" onClick={() => setRefreshKey(value => value + 1)}>重试</Button>}>{connectorError}</InlineNotice> : null}
     <ConnectorStatus connectors={connectors} onAuthorize={() => setAuthorizeOpen(true)}/>
 
     <section className="social-hub__workspace" aria-label="社交会话工作台">
@@ -239,8 +239,8 @@ export function App({api}: {api: SocialHubApi}) {
         </div>
         <SearchInput type="search" aria-label="搜索会话" placeholder="搜索联系人或内容" value={query}
           onChange={event => setQuery(event.target.value)} onClear={() => setQuery("")}/>
-        {conversationsLoading ? <p className="social-hub__muted" role="status">正在读取会话…</p> : null}
-        {loadError ? <p className="social-hub__error" role="alert">{loadError}</p> : null}
+        {conversationsLoading ? <InlineNotice tone="progress" appearance="plain">正在读取会话…</InlineNotice> : null}
+        {loadError ? <InlineNotice tone="error">{loadError}</InlineNotice> : null}
         {!conversationsLoading && (!loadError || conversations.length > 0)
           ? <ConversationList items={conversations} selectedId={selectedId} onSelect={id => {setSelectedId(id); setSendErrors(current => ({...current, [id]: ""}));}}/>
           : null}
@@ -252,7 +252,7 @@ export function App({api}: {api: SocialHubApi}) {
             <div className="min-w-0"><h2 id="thread-heading">{selected.title}</h2><p className="social-hub__muted">{selected.platformName} · {selected.contact}</p></div>
           </div>
           <div className="social-hub__thread-body">
-            {messagesLoading ? <p className="social-hub__muted">正在读取消息…</p> : threadError ? <p className="social-hub__error" role="alert">{threadError}</p> : <MessageThread messages={messages}/>}
+            {messagesLoading ? <InlineNotice tone="progress" appearance="plain">正在读取消息…</InlineNotice> : threadError ? <InlineNotice tone="error">{threadError}</InlineNotice> : <MessageThread messages={messages}/>}
           </div>
           <form className="social-hub__composer" onSubmit={send}>
             <Field label="回复草稿" htmlFor="social-reply">
@@ -263,7 +263,7 @@ export function App({api}: {api: SocialHubApi}) {
               }} placeholder="输入回复" disabled={sending}/>
             </Field>
             <div className="social-hub__composer-actions"><Button variant="primary" type="submit" disabled={sending || !draft.trim()}>{sending ? "发送中…" : "发送"}</Button></div>
-            {sendError ? <p className="social-hub__error" role="alert">{sendError}</p> : null}
+            {sendError ? <InlineNotice tone="error">{sendError}</InlineNotice> : null}
           </form>
         </> : <EmptyState id="thread-heading" title="选择一个会话"/>}
       </section>

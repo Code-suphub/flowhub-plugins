@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react';
 import {InfoPopover} from './InfoPopover';
-import {FormSection,SegmentedControl} from '@flowhub/plugin-common/react';
+import { formatGiB, FormSection,SegmentedControl} from '@flowhub/plugin-common/react';
 import {summaryLayouts} from './card-preferences';
 import {systemHistoryViews,type SystemHistoryView} from './history-model';
 import {bytes,cpu,startupDiskDisplay} from './model';
@@ -37,8 +37,8 @@ export function SystemSummary({system,layout,onOpenHistory}:{system?:SystemInfo;
   const gib=1024**3;
   const valid=(value:number|null|undefined):value is number=>typeof value==='number'&&Number.isFinite(value)&&value>=0;
   const total=system?.totalMemory,used=system?.usedMemory;
-  const usedText=valid(used)?(used/gib).toFixed(1):'—';
-  const totalText=valid(total)&&total>0?(total/gib).toFixed(total%gib===0?0:1):'—';
+  const usedText=formatGiB(used,'B');
+  const totalText=valid(total)&&total>0?formatGiB(total,'B',total%gib===0?0:1):'—';
   const cpuText=valid(system?.cpuUsage)?cpu(system.cpuUsage):'—';
   const swapText=bytes(system?.swapUsed);
   const disk=startupDiskDisplay(system?.startupDisk);

@@ -1,4 +1,5 @@
 import "./control-surfaces.css";
+export { formatGiB, formatRate, formatTimestamp, formatUptime } from "./format";
 
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { DialogActions, type DialogActionsProps } from "./DialogActions";

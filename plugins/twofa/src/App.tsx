@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent} from 'react';
-import {Button, Icon, ConfirmDialog, DialogActions, DialogShell, DropdownMenu, EmptyState, Field, HelpPopover, Input, SearchInput, Tabs} from '@flowhub/plugin-common/react';
+import { InlineNotice, Button, Icon, ConfirmDialog, DialogActions, DialogShell, DropdownMenu, EmptyState, Field, HelpPopover, Input, SearchInput, Tabs} from '@flowhub/plugin-common/react';
 import type {Account, TwofaApi} from './api';
 import {CodeCache, filterAccounts,formatCode} from './codes';
 import {ImportAccount} from './ImportAccount';
@@ -145,9 +145,9 @@ function Authenticator({api}: {api: TwofaApi}) {
     {api.preview ? <p className="twofa-preview" role="status">只读预览 · 示例验证码，不连接真实账户</p> : null}
     <div className="twofa-search"><SearchInput type="search" aria-label="搜索账户" placeholder="搜索名称或发行方" value={query} onChange={event => setQuery(event.target.value)} onClear={() => setQuery('')}/>
       {query ? <span className="muted shrink-0 text-xs" role="status">{visible.length} 个匹配账户</span> : null}</div>
-    {notice ? <p role="status" className="muted my-3 text-sm">{notice.text}</p> : null}
-    {loading ? <p role="status" className="muted text-sm">加载账户中…</p>
-      : loadError ? <div role="alert" className="my-4 flex items-center gap-3"><span className="error text-sm">{loadError}</span><Button onClick={() => setRevision(v => v + 1)}>重试</Button></div>
+    {notice ? <InlineNotice tone="success" className="my-3">{notice.text}</InlineNotice> : null}
+    {loading ? <InlineNotice tone="progress" appearance="plain">加载账户中…</InlineNotice>
+      : loadError ? <InlineNotice tone="error" className="my-4" action={<Button onClick={() => setRevision(v => v + 1)}>重试</Button>}>{loadError}</InlineNotice>
       : visible.length ? <AccountList accounts={visible} cache={cache} onEdit={account => setEditor({account})} onRemove={account => {setRemoving(account); setDeleteError('');}}/>
       : <EmptyState size="compact" className="twofa-empty" title={accounts.length ? '没有匹配的账户' : '暂无账户'}/>}
     {editor ? <Editor account={editor.account} accounts={accounts} api={api} onClose={() => setEditor(null)} onSaved={saved}/> : null}

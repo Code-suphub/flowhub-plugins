@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, CopyButton, Tabs } from '@flowhub/plugin-common/react';
+import { formatTimestamp, Button, CopyButton, Tabs } from '@flowhub/plugin-common/react';
 import type { MachinesApi } from '../api/machines';
 import type { HistoryJob, HistoryJobDetail } from './types';
 
@@ -44,7 +44,7 @@ export function HistoryInspector({ api, job, active, onClose, onOpenMachine, onR
   const output = channel === 'stderr' ? detail?.stderr : detail?.stdout;
   return <aside className="history-inspector" aria-label="执行输出详情">
     <header><h3>执行输出</h3><Button size="sm" variant="ghost" aria-label="返回执行记录" onClick={onClose}>返回列表</Button></header>
-    <dl><div><dt>目标</dt><dd>{job.alias}</dd></div><div><dt>开始时间</dt><dd>{new Date(job.startedAt).toLocaleString()}</dd></div><div><dt>退出码</dt><dd>{detail?.exitCode ?? job.exitCode ?? (detail?.finishedAt ? '未提供' : '等待结束')}</dd></div></dl>
+    <dl><div><dt>目标</dt><dd>{job.alias}</dd></div><div><dt>开始时间</dt><dd>{formatTimestamp(job.startedAt, 'full')}</dd></div><div><dt>退出码</dt><dd>{detail?.exitCode ?? job.exitCode ?? (detail?.finishedAt ? '未提供' : '等待结束')}</dd></div></dl>
     {state?.error ? <div className="history-react__error" role="alert"><p>读取输出失败：{state.error}</p><Button size="sm" variant="ghost" onClick={() => setAttempt(value => value + 1)}>重试</Button></div> : null}
     {!detail ? <p role="status">{state?.error ? '未取得执行输出' : '正在读取执行输出…'}</p> : <>
       <pre className="history-inspector__command">{detail.command || (job.kind === 'collect' ? '指标采集' : '命令未提供')}</pre>

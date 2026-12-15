@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, SettingRow, Combobox, DisclosureChevron, Field, Tabs, WidgetEditorLayout, WidgetPreviewCard } from '@flowhub/plugin-common/react';
+import { formatUptime, formatRate, InlineNotice, Button, SettingRow, Combobox, DisclosureChevron, Field, Tabs, WidgetEditorLayout, WidgetPreviewCard } from '@flowhub/plugin-common/react';
 import { Card } from '../widget/CardContent';
 import { expiry, flag, traffic } from '../widget/metadata.cjs';
 import { displayOrder } from '../widget/order';
@@ -47,8 +47,8 @@ function sample(row: MachineRow | undefined, key: DisplayOptionKey) {
   const value = row.values?.[key];
   if (value == null || !Number.isFinite(value)) return '—';
   if (key === 'load') return value.toFixed(1);
-  if (key === 'uptime') return (value / 86400).toFixed(1) + ' 天';
-  if (key === 'rx' || key === 'tx') return value >= 1000 ? (value / 1000).toFixed(1) + ' MB/s' : value.toFixed(1) + ' KB/s';
+  if (key === 'uptime') return formatUptime(value, 'compact');
+  if (key === 'rx' || key === 'tx') return formatRate(value);
   return Math.round(value) + '%';
 }
 
@@ -105,7 +105,7 @@ export function App() {
     setState(prev => ({ ...prev, selected: selectedOptionsFromConfig(undefined), order: undefined, useStandardSize: false }));
   }
 
-  if (!state.initialized) return <p role="status">{EDITOR_LABELS.loading}</p>;
+  if (!state.initialized) return <InlineNotice tone="progress" appearance="plain">{EDITOR_LABELS.loading}</InlineNotice>;
   const error = errorFor(state);
   const row = state.rows.find(item => item.id === state.row);
   const preview = compare ? original.current : state;
@@ -193,7 +193,7 @@ export function App() {
             调整顺序
           </Tabs.Trigger>
         </Tabs.List>
-        {error && <p className="widget-editor__status" data-tone="error" role="alert">{error}</p>}
+        {error && <InlineNotice className="widget-editor__status" tone="error">{error}</InlineNotice>}
         <Tabs.Panel value="order">
           <div className="order-flag">{choice('country')}</div>
           <MetricOrder order={order} selected={selected} sample={key => sample(row, key)} onMove={order => change({ order })} onToggle={toggle} />

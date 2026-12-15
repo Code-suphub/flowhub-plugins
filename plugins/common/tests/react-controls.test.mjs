@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { Combobox, HistoryChart, historyAxis, Icon, DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { formatGiB, formatTimestamp, formatUptime, formatRate, Combobox, HistoryChart, historyAxis, Icon, DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -481,6 +481,34 @@ test("counts distinguish zero from missing values and indicators stay decorative
     h(StatusDot,{tone:"warning"})));
   assert.equal(query("#root").textContent, "0(—)(0 / 12)");
   assert.ok(query('.fh-status-dot[data-tone=warning][aria-hidden=true]'));
+});
+
+test("统一时间、速率和时长格式，区分缺测、零值与不足一小时的运行时间", () => {
+  const midnight = new Date(2026, 0, 2, 0, 3, 4).getTime();
+  assert.equal(formatTimestamp(midnight), "00:03:04");
+  assert.match(formatTimestamp(midnight, "full"), /^2026.01.02.*00:03:04$/);
+  assert.match(formatTimestamp(midnight, "precise"), /^01.02.*00:03:04$/);
+  assert.equal(formatTimestamp(NaN, "clock", "等待采集"), "等待采集");
+  assert.equal(formatTimestamp(1e18), "—");
+  assert.equal(formatGiB(1024 ** 2, "KiB"), "1.0");
+  assert.equal(formatGiB(1024 ** 3, "B", 2), "1.00");
+  assert.equal(formatGiB(-1, "B"), "—");
+  assert.equal(formatRate(0), "0.0 KB/s");
+  assert.equal(formatRate(1000), "1.0 MB/s");
+  assert.equal(formatRate(-1), "—");
+  assert.equal(formatUptime(null), "—");
+  assert.equal(formatUptime(0), "0 秒");
+  assert.equal(formatUptime(360, "compact"), "6 分");
+  assert.equal(formatUptime(90000), "1 天 1 时");
+  assert.equal(formatUptime(172800, "compact"), "2.0 天");
+});
+
+test("分段切换时保留来源到详情区域的关联", async () => {
+  await render(h(SegmentedControl, {id:"sources", label:"采集来源", value:"ssh", controls:"details",
+    options:[{value:"ssh",label:"SSH",id:"source-ssh"}], onChange:()=>{}}));
+  const trigger = query("#sources #source-ssh");
+  assert.equal(trigger.getAttribute("aria-controls"),"details");
+  assert.equal(trigger.getAttribute("aria-pressed"),"true");
 });
 
 test("single-choice segments preserve native radio semantics and numeric values", async () => {

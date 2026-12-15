@@ -11,6 +11,15 @@
 - `src/react/`：React 版 Button、Checkbox、Combobox、DataTable、Field、HelpPopover、Pagination 和 Select；由使用方的 Vite 构建直接打进插件产物。
 - 颜色、字体、面板背景和页面布局由具体插件覆盖；公共层不读取业务状态，也不包含插件桥接逻辑。
 
+## 状态、选择与显示格式
+
+- 持续状态使用 `StatusLabel`。业务侧把状态转换为 `neutral / positive / warning / danger`，保留可读文字。加载、重试、保存结果使用 `InlineNotice`。例如 `<InlineNotice tone="progress" appearance="plain">正在采集…</InlineNotice>`。交互按钮放在 `action` 中，避免与通知一起朗读。
+- 互斥表单项用 `SegmentedControl` 的 `radioName`，由原生单选组处理方向键。切换同一区域的按钮用 `controls` 关联目标区域的 ID，并在每个 option 上指定唯一的 `id`，让区域的 `aria-labelledby` 指向当前按钮。使用示例见机器插件的 HostEditor 和 MonitoringWorkspace。
+- `formatTimestamp(at, style, fallback)` 接收毫秒时间戳，按本地时区显示 24 小时时间。默认 `clock` 精确到秒，`sample` 显示月日和时分，`precise` 增加秒，`full` 再增加年份。原始秒、微秒和字符串由调用方先转换。
+- `formatRate(1250)` 显示 1.3 MB/s，入参是十进制 KB/s。`formatGiB(1048576, 'KiB')` 返回不含单位的 1.0，可用于已用量和总量共用单位的场合。`formatUptime(seconds, 'compact')` 在满一天后显示一位小数的天数。缺测值用「—」表示，零值保留。
+
+在 `plugins/resource-monitor` 执行 `pnpm run gallery` 后，使用安装了 Playwright 的 Python 运行 `python3 scripts/check-gallery.py`。使用已安装的 Chromium 可设置 `CHROME_PATH`。脚本仅打开本地模拟预览，检查深浅主题、宽窄窗口、普通和玻璃材质、减少透明度、键盘交互与图表刻度边界，无需连接正式插件。
+
 ## 使用方式
 
 源码页面使用构建标记：

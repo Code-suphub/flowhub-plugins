@@ -1,10 +1,10 @@
 import { useEffect, useId, useState } from 'react';
-import { Button, DialogShell, EmptyState, HelpPopover } from '@flowhub/plugin-common/react';
+import { formatTimestamp, Button, DialogShell, EmptyState, HelpPopover } from '@flowhub/plugin-common/react';
 import type { MachinesApi } from '../api/machines';
 import type { HistoryHost, HistoryJob, HistoryJobDetail } from '../history/types';
+import { JobStatus } from '../history/JobStatus';
 import './styles.css';
 
-const labels: Record<string, string> = { success: '成功', failed: '失败', timeout: '超时', cancelled: '已取消', interrupted: '结果未知', running: '执行中', queued: '排队' };
 
 function CollectionRow({ job, api }: { job: HistoryJob; api: MachinesApi | null }) {
   const [expanded, setExpanded] = useState(false);
@@ -27,8 +27,8 @@ function CollectionRow({ job, api }: { job: HistoryJob; api: MachinesApi | null 
   const unsupported = /仅支持 Linux|基础指标采集当前/i.test(detail?.stderr ?? '');
   return <li className="collections__row">
     <button type="button" className="collections__toggle" aria-expanded={expanded} aria-controls={outputId} onClick={() => setExpanded(value => !value)}>
-      <span className="collections__status" data-status={job.status}>{labels[job.status] ?? job.status}</span>
-      <time dateTime={new Date(job.startedAt).toISOString()}>{new Date(job.startedAt).toLocaleString()}</time>
+      <JobStatus className="collections__status" status={job.status}/>
+      <time dateTime={new Date(job.startedAt).toISOString()}>{formatTimestamp(job.startedAt, 'full')}</time>
       <span aria-hidden="true">{expanded ? '−' : '+'}</span>
     </button>
     <div id={outputId} hidden={!expanded} className="collections__output">

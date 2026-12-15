@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Sparkline} from '@flowhub/plugin-common/react';
+import { formatGiB, Sparkline} from '@flowhub/plugin-common/react';
 import {ResourceHistory} from './ResourceHistory';
 import {systemHistoryViews,type ResourcePoint,type ResourceReport,type SystemHistoryView} from './history-model';
 import type {Api} from './types';
@@ -48,7 +48,7 @@ export function MetricStrip({api,active,select}:{api:Api;active?:SystemHistoryVi
     const points=reports[key==='disk'?1:0]?.points??[];
     const last=points.at(-1),value=last?.[fields[key]];
     const total=(last?.diskAvailable??0)+(last?.diskUsed??0);
-    const text=value==null?'—':key==='cpu'?value.toFixed(1)+'%':key==='disk'&&total?Math.round(value/total*100)+'%':bytes(value).replace(/(\.\d)\d GiB$/,'$1 GiB');
+    const text=value==null?'—':key==='cpu'?value.toFixed(1)+'%':key==='disk'&&total?Math.round(value/total*100)+'%':value>=1024**3?formatGiB(value,'B')+' GiB':bytes(value);
     return <button key={key} type="button" data-metric={key} title={titles[key]+' · 近 2 小时'} aria-pressed={active===key} onClick={()=>select(key)}>
       <span><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d={icons[key]} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"/></svg>{titles[key]}</span>
       <strong>{text}</strong><Spark metric={key} points={points}/>

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Button, EmptyState, Select, Tabs } from '@flowhub/plugin-common/react';
+import { formatTimestamp, InlineNotice, StatusLabel, Button, EmptyState, Select, Tabs } from '@flowhub/plugin-common/react';
 import type { MachinesApi } from '../api/machines';
 import type { HistoryJob } from '../history/types';
 import { TimeSeriesChart } from '../monitoring/TimeSeriesChart';
 import type { FleetHost, FleetHostAction, FleetMetric } from './types';
+import { collectionTone } from './status';
 import { fleetMetricStatus } from './types';
 
 interface Props {
@@ -42,8 +43,8 @@ function InspectorHistory({ api, hostId, active }: { api: MachinesApi | null; ho
   return <section className="machine-inspector__history" aria-label="CPU 历史">
     <div className="machine-inspector__chart-tools"><span>CPU 历史</span><Select aria-label="详情历史范围" value={range} onChange={setRange} options={[{ value: '3600', label: '最近 1 小时' }, { value: '86400', label: '最近 1 天' }]} /></div>
     {current?.error ? <div role="alert"><p>历史读取失败：{current.error}</p><Button size="sm" variant="ghost" onClick={() => setAttempt(value => value + 1)}>重试</Button></div> : null}
-    {current?.data ? <><TimeSeriesChart compact rows={current.data.data ?? []} series={['CPU']} unit={current.data.unit ?? '%'} label="选中机器的 CPU 历史" />{current.loading ? <p role="status">正在刷新历史…</p> : null}</>
-      : <p role="status">{!api ? '当前环境无法读取历史' : current?.error ? '未取得历史采样' : '正在读取历史…'}</p>}
+    {current?.data ? <><TimeSeriesChart compact rows={current.data.data ?? []} series={['CPU']} unit={current.data.unit ?? '%'} label="选中机器的 CPU 历史" />{current.loading ? <InlineNotice tone="progress" appearance="plain">正在刷新历史…</InlineNotice> : null}</>
+      : <InlineNotice tone={!api || current?.error ? 'warning' : 'progress'} appearance="plain">{!api ? '当前环境无法读取历史' : current?.error ? '未取得历史采样' : '正在读取历史…'}</InlineNotice>}
   </section>;
 }
 
@@ -72,7 +73,7 @@ export function MachineInspector({ host, metric, interval, now, api, active, job
       <Tabs value={tab} onValueChange={setTab}>
         <Tabs.List aria-label="机器详情页面"><Tabs.Trigger value="overview">概览</Tabs.Trigger><Tabs.Trigger value="connection">连接</Tabs.Trigger><Tabs.Trigger value="collections">采集记录</Tabs.Trigger></Tabs.List>
         <Tabs.Panel value="overview" forceMount>
-          <dl className="machine-inspector__facts"><div><dt>最近采集</dt><dd data-status={status}>{labels[status]}{metric?.at ? ` · ${new Date(metric.at).toLocaleTimeString()}` : ''}</dd></div><div><dt>连接状态</dt><dd>在任务与会话中查看</dd></div></dl>
+          <dl className="machine-inspector__facts"><div><dt>最近采集</dt><dd data-status={status}><StatusLabel tone={collectionTone[status]}>{labels[status]}</StatusLabel>{metric?.at ? ` · ${formatTimestamp(metric.at)}` : ''}</dd></div><div><dt>连接状态</dt><dd>在任务与会话中查看</dd></div></dl>
           {metric?.error ? <p className="machine-inspector__error" role="alert">{metric.error}</p> : null}
           <div className="machine-inspector__metrics">{([['cpu', 'CPU'], ['memory', '内存'], ['disk', '根磁盘']] as const).map(([key, label]) => <div key={key}><span>{label}</span><strong>{Number.isFinite(values?.[key]) ? values![key].toFixed(1) : '—'}{Number.isFinite(values?.[key]) ? <small>%</small> : null}</strong><div className="machine-inspector__track"><span style={{ width: `${Math.min(100, Math.max(0, values?.[key] ?? 0))}%` }} /></div></div>)}</div>
           <dl className="machine-inspector__facts"><div><dt>运行时长</dt><dd>{Number.isFinite(values?.uptime) ? `${Math.floor(values!.uptime / 86400)} 天 ${Math.floor(values!.uptime % 86400 / 3600)} 时` : '—'}</dd></div><div><dt>系统负载</dt><dd>{Number.isFinite(values?.load) ? values!.load.toFixed(2) : '—'}</dd></div></dl>
@@ -82,7 +83,7 @@ export function MachineInspector({ host, metric, interval, now, api, active, job
         <Tabs.Panel value="collections" forceMount><div className="machine-inspector__records">
           {stored?.error ? <p className="machine-inspector__error" role="alert">{stored.error}</p> : null}
           {records.length ? records.map(sample => <section key={sample.id}>
-            <div><span>{labels[sample.status] ?? sample.status}</span><time>{new Date(sample.at).toLocaleString()}</time></div>
+            <div><span>{labels[sample.status] ?? sample.status}</span><time>{formatTimestamp(sample.at, 'full')}</time></div>
             {sample.error ? <p className="machine-inspector__error">{sample.error}</p> : null}
           </section>) : <EmptyState size="compact" title="暂无近期采集记录" />}
           <Button size="sm" variant="ghost" onClick={() => onAction('collections')}>查看采集输出</Button>

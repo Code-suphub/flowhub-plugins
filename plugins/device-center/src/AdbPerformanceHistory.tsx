@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {InlineNotice,Checkbox,HistoryChart,Select,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
+import { formatGiB, InlineNotice,Checkbox,HistoryChart,Select,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {time} from './model';
 import {DeviceDetailDisclosure} from './DeviceDetailDisclosure';
@@ -9,7 +9,6 @@ type Point={at:number;cpu:number|null;memory:[number,number]|null;storage:[numbe
 type Report={deviceId:string;hours:number;enabled:boolean;intervalSeconds:number;from:number;to:number;points:Point[];error:string|null};
 const metrics:[Metric,string][]=[['cpu','CPU'],['memory','内存'],['storage','存储']];
 const retention=[{value:'48',label:'48 小时'},{value:'168',label:'7 天'}];
-const gib=(kib:number)=>(kib/1024**2).toFixed(1);
 
 export function AdbPerformanceHistory({api,id,sampledAt,online}:{api:Api;id:string;sampledAt?:number;online:boolean}){
  const [storedReport,setReport]=useState<Report|null>(null);
@@ -54,7 +53,7 @@ export function AdbPerformanceHistory({api,id,sampledAt,online}:{api:Api;id:stri
    {metrics.map(([key,label])=><TabsPanel key={key} value={key}>
     <HistoryChart label={label+'占用历史曲线'} from={report.from} to={report.to} gapMs={150_000}
      points={report.points.map(point=>({at:point.at,value:key==='cpu'?point.cpu:point[key]&&point[key]![1]>0?point[key]![0]/point[key]![1]*100:null}))}
-     formatValue={point=>{const reading=report.points.find(p=>p.at===point.at);const amount=key==='cpu'?null:reading?.[key];return key==='cpu'?point.value!.toFixed(1)+'%':amount?`${gib(amount[0])} / ${gib(amount[1])} GiB · ${point.value!.toFixed(1)}%`:'未提供';}}/>
+     formatValue={point=>{const reading=report.points.find(p=>p.at===point.at);const amount=key==='cpu'?null:reading?.[key];return key==='cpu'?point.value!.toFixed(1)+'%':amount?`${formatGiB(amount[0],'KiB')} / ${formatGiB(amount[1],'KiB')} GiB · ${point.value!.toFixed(1)}%`:'未提供';}}/>
    </TabsPanel>)}
   </Tabs><p className="dc-telemetry-status">{readings.length} 次采样 · 最近 {time(readings.at(-1)!.at)}</p></>:report?<p className="dc-telemetry-status" role="status">
    {report.enabled?(online?'暂无记录，连接时每分钟采样。':'暂无记录，等待设备重新连接。'):'暂无历史记录。'}

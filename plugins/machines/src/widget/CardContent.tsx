@@ -1,5 +1,5 @@
 import './card-content.css';
-import { WidgetCard, WidgetCardBody, StatusLabel } from '@flowhub/plugin-common/react';
+import { formatTimestamp, formatRate, formatUptime,  WidgetCard, WidgetCardBody, StatusLabel } from '@flowhub/plugin-common/react';
 import { Trends } from './Trends';
 import { details, orderedKeys, type DetailKey } from './order';
 import { useEffect, useState } from 'react';
@@ -28,11 +28,11 @@ function MachineMetrics({ row, metrics, order, expiryInfo, now, preview }: { row
     catch { setOpenError(true); }
     finally { setOpening(false); }
   }
-  const rate = (key: 'tx' | 'rx') => { const value = number(row.values?.[key]); return value == null ? '—' : value >= 1000 ? `${(value / 1000).toFixed(1)} MB/s` : `${value.toFixed(1)} KB/s`; };
+  const rate = (key: 'tx' | 'rx') => formatRate(number(row.values?.[key]));
   const trafficInfo = metrics.includes('traffic') ? traffic(row.traffic, now, row.status ?? 'unknown') : null;
   const load = metrics.includes('load') && <span><span className="metric-label">负载</span> {number(row.values?.load)?.toFixed(1) ?? '—'}</span>;
   const seconds = number(row.values?.uptime);
-  const uptime = metrics.includes('uptime') && <span><span className="metric-label">运行</span> {seconds == null ? '—' : `${(seconds / 86400).toFixed(1)} 天`}</span>;
+  const uptime = metrics.includes('uptime') && <span><span className="metric-label">运行</span> {formatUptime(seconds, 'compact')}</span>;
   const tx = metrics.includes('tx') && <span aria-label={`上传速率 ${rate('tx')}`}>↑ {rate('tx')}</span>;
   const rx = metrics.includes('rx') && <span aria-label={`下载速率 ${rate('rx')}`}>↓ {rate('rx')}</span>;
   const usage = trafficInfo && (trafficInfo.zgoCloudAuth && !preview
@@ -41,7 +41,7 @@ function MachineMetrics({ row, metrics, order, expiryInfo, now, preview }: { row
         {opening ? '正在打开…' : openError ? '打开失败 · 重试' : trafficInfo.label}
       </button>
     : <div className="traffic-metric" data-kind={trafficInfo.kind} title={[trafficInfo.title, trafficInfo.hint].filter(Boolean).join(" · ")} aria-label={[trafficInfo.kind === 'usage' ? '流量采集结果' : '', trafficInfo.label, trafficInfo.title, trafficInfo.hint].filter(Boolean).join(" · ")}><b>{metricText(trafficInfo.label)}</b></div>);
-  const countdown = expiryInfo && <span className={`expiry ${expiryInfo.expired ? 'expired' : expiryInfo.urgent ? 'urgent' : ''}`} aria-label={expiryInfo.text} title={`到期时间：${new Date(row.expiresAt!).toLocaleString()}`}>{metricText(expiryInfo.text.replace(/^剩余/, '余'))}</span>;
+  const countdown = expiryInfo && <span className={`expiry ${expiryInfo.expired ? 'expired' : expiryInfo.urgent ? 'urgent' : ''}`} aria-label={expiryInfo.text} title={`到期时间：${formatTimestamp(row.expiresAt!, 'full')}`}>{metricText(expiryInfo.text.replace(/^剩余/, '余'))}</span>;
   const nodes: Record<DetailKey, React.ReactNode> = { traffic: usage, load, uptime, tx, rx, expiry: countdown };
   const keys = orderedKeys(details, order).filter(key => nodes[key]);
   if (!keys.length) return null;
@@ -70,7 +70,7 @@ export function Card({ context, readHistory = !context.preview }: { context: Wid
   if (view !== 'machine') {
     const visible = view === 'alerts' ? rows.filter((item) => item.status !== 'healthy') : rows;
     return <WidgetCard className="card" headerClassName="card-head" heading={<h2>{title}</h2>}>
-      <WidgetCardBody className="card-body">{visible.length ? visible.map((item) => <div className="row" key={item.id}><div className="row-head"><b>{item.name}</b><StatusLabel tone={tone(item.status)}>{statusLabel(item)}</StatusLabel></div><div className="values">{Object.entries(item.values ?? {}).filter(([, value]) => number(value) != null).slice(0, 5).map(([key, value]) => <span key={key}><small>{({ cpu: 'CPU', memory: '内存', disk: '磁盘', load: '负载', uptime: '运行秒数' } as Record<string, string>)[key] ?? key}</small>{number(value)?.toLocaleString(undefined, { maximumFractionDigits: 1 })}{['cpu', 'memory', 'disk'].includes(key) ? '%' : ''}</span>)}</div><time>{item.at ? new Date(item.at).toLocaleTimeString() : '尚无采集数据'}</time></div>) : <p className="empty">{view === 'alerts' ? '当前没有异常' : '暂无状态数据'}</p>}</WidgetCardBody>
+      <WidgetCardBody className="card-body">{visible.length ? visible.map((item) => <div className="row" key={item.id}><div className="row-head"><b>{item.name}</b><StatusLabel tone={tone(item.status)}>{statusLabel(item)}</StatusLabel></div><div className="values">{Object.entries(item.values ?? {}).filter(([, value]) => number(value) != null).slice(0, 5).map(([key, value]) => <span key={key}><small>{({ cpu: 'CPU', memory: '内存', disk: '磁盘', load: '负载', uptime: '运行秒数' } as Record<string, string>)[key] ?? key}</small>{number(value)?.toLocaleString(undefined, { maximumFractionDigits: 1 })}{['cpu', 'memory', 'disk'].includes(key) ? '%' : ''}</span>)}</div><time>{item.at ? formatTimestamp(typeof item.at === 'string' ? Date.parse(item.at) : item.at, 'clock', '尚无采集数据') : '尚无采集数据'}</time></div>) : <p className="empty">{view === 'alerts' ? '当前没有异常' : '暂无状态数据'}</p>}</WidgetCardBody>
     </WidgetCard>;
   }
   if (!row) return <WidgetCard className="card"><p className="empty">{context.snapshot ? '目标已移除或尚无数据' : '正在等待插件状态…'}</p></WidgetCard>;

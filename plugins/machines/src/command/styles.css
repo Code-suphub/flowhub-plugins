@@ -89,13 +89,6 @@
 .command-react__job pre,
 .command-react__bastion-output { margin: 8px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; color: var(--fh-accent,#a9bcb0); font: 11px/1.62 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .command-react__job pre b { color: var(--fh-text,#dbe9df); font-weight: 500; }
-.command-react__job-status { padding: 3px 5px; border-radius: 3px; color: var(--fh-muted,#98a99f); background: var(--fh-surface,#18241d); }
-.command-react__job-status--success { color: var(--fh-accent,#9edbb0); background: var(--fh-surface,#143020); }
-.command-react__job-status--failed,
-.command-react__job-status--timeout,
-.command-react__job-status--interrupted { color: var(--fh-danger,#f2a49d); background: var(--fh-danger-soft,#351d1d); }
-.command-react__job-status--running,
-.command-react__job-status--queued { color: var(--fh-accent,#91c5d8); background: var(--fh-surface,#142b34); }
 
 .command-react__composer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 10px; padding: 9px 10px; border: 1px solid var(--fh-border,#314b3c); border-radius: 7px; background: var(--fh-canvas,#0b1711); }
 .command-react__composer > span { align-self: center; color: var(--fh-muted,#87b397); font: 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }

@@ -4,7 +4,7 @@ import { flag } from './metadata.cjs';
 import { usageLevel } from './level';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Disclosure, Icon, IconButton, RefreshButton, DialogShell, historyAxis, HistoryChart, InlineNotice, DetailLayout, SegmentedControl, StatusLabel, TrendToolbar } from '@flowhub/plugin-common/react';
+import { formatTimestamp, Disclosure, Icon, IconButton, RefreshButton, DialogShell, historyAxis, HistoryChart, InlineNotice, DetailLayout, SegmentedControl, StatusLabel, TrendToolbar } from '@flowhub/plugin-common/react';
 import type { FlowHubWidgetApi, WidgetContext, WidgetDetail } from './types';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from '../monitoring/history-metrics';
 
@@ -20,9 +20,6 @@ function sampleTime(at?: string | number | null) {
   return Number.isFinite(time) ? new Date(time) : null;
 }
 
-const shortTime = new Intl.DateTimeFormat('zh-CN', {
-  month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-});
 
 
 const chartOrder: HistoryMetric[] = ['cpu', 'memory', 'disk', 'load', 'rx', 'tx'];
@@ -179,7 +176,7 @@ function Detail({ context }: { context: WidgetContext }) {
         </span>
         {target?.source && <span>{target.source}</span>}
         <span>{statusTimeLabel} {success
-          ? <time dateTime={success.toISOString()} title={success.toLocaleString()}>{shortTime.format(success)}</time>
+          ? <time dateTime={success.toISOString()} title={formatTimestamp(success.getTime(), 'full')}>{formatTimestamp(success.getTime(), 'precise')}</time>
           : '暂无记录'}</span>
       </div>
       {separateAttempt && <Disclosure className="collection-details" label="采集详情">

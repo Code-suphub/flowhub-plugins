@@ -1,5 +1,7 @@
+import { JobStatus } from '../history/JobStatus';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
+  formatTimestamp,
   Button,
   Checkbox,
   Combobox,
@@ -20,7 +22,6 @@ import { commandContext, EMPTY_COMMAND_DRAFT, updateCommandDraft, type CommandDr
 import type {
   CommandHost,
   CommandJob,
-  CommandJobStatus,
   CommandState,
   CommandTemplate,
   CommandWorkspaceProps,
@@ -28,9 +29,6 @@ import type {
 import './styles.css';
 import './workbench.css';
 
-const STATUS_LABELS: Record<CommandJobStatus, string> = {
-  queued: '排队', running: '执行中', success: '成功', failed: '失败', timeout: '超时', cancelled: '已取消', interrupted: '结果未知',
-};
 const IDLE_OPTIONS = [
   { value: '3600', label: '1 小时' }, { value: '28800', label: '8 小时' },
   { value: '86400', label: '24 小时' }, { value: '604800', label: '7 天' },
@@ -162,7 +160,7 @@ function JobConsole({ jobs, selectedHosts, contextKey, onCancel, onClear }: {
     <header><div><span className="command-react__lamp" aria-hidden="true" />执行输出</div><span>{jobs.length} 条 · {active} 条执行中</span><Checkbox label="自动跟随" checked={following} onChange={follow} /><CopyButton key={contextKey} text={copyText} label="复制输出" disabled={!jobs.length} /><Button size="xs" variant="ghost" disabled={!jobs.some((job) => job.finishedAt)} onClick={onClear}>清除已完成</Button></header>
     <div ref={outputRef} className="command-react__output" onScroll={event => { const output = event.currentTarget; const atEnd = output.scrollHeight - output.scrollTop - output.clientHeight < 24; positions.current.set(contextKey, { top: output.scrollTop, follow: atEnd }); if (atEnd !== following) setFollowState({ key: contextKey, value: atEnd }); }}>
       {jobs.length ? jobs.map((job) => <article key={job.id} className="command-react__job">
-        <div><span className={`command-react__job-status command-react__job-status--${job.status}`}>{STATUS_LABELS[job.status] ?? job.status}</span><strong>{job.alias}</strong><time>{new Date(job.startedAt).toLocaleTimeString()}</time>{job.exitCode != null ? <span>exit {job.exitCode}</span> : null}{!job.finishedAt ? <Button size="xs" variant="ghost" onClick={() => onCancel(job)}>取消</Button> : null}</div>
+        <div><JobStatus className="command-react__job-status" status={job.status}/><strong>{job.alias}</strong><time>{formatTimestamp(job.startedAt)}</time>{job.exitCode != null ? <span>exit {job.exitCode}</span> : null}{!job.finishedAt ? <Button size="xs" variant="ghost" onClick={() => onCancel(job)}>取消</Button> : null}</div>
         <pre><b>$ {job.command}</b>{job.stdout ? `\n${job.stdout}` : ''}{job.stderr ? `\n[stderr]\n${job.stderr}` : ''}{job.finishedAt && !job.stdout && !job.stderr ? '\n（无输出）' : ''}</pre>
       </article>) : <div className="command-react__console-empty"><span>$</span><p>{selectedHosts.length ? '输入命令后按 Enter 执行' : '先选择目标机器'}</p></div>}
     </div>
