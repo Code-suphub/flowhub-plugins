@@ -20,6 +20,21 @@ export function floatingPosition(anchor: DOMRect, width: number, height: number,
   };
 }
 
+/** Retain the owner dialog's focus scope while escaping overflow and transforms. */
+export function showFloatingSurface(surface: HTMLElement) {
+  if (!surface.showPopover) return;
+  try {
+    surface.setAttribute("popover", "manual");
+    surface.showPopover();
+    return () => {
+      if (surface.matches(":popover-open")) surface.hidePopover();
+      surface.removeAttribute("popover");
+    };
+  } catch {
+    surface.removeAttribute("popover");
+  }
+}
+
 /** Follow the anchor, but don't reposition when the user scrolls inside the popup. */
 export function followAnchor(anchor: HTMLElement, panel: HTMLElement, measure: () => void) {
   function onScroll(event: Event) {

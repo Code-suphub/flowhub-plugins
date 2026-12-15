@@ -87,3 +87,4 @@ export * from "./Sparkline";
 export * from "./SettingRow";
 export * from "./RefreshButton";
 export * from "./FilterBar";
+export { isComposingKey, useInputGuard } from "./keyboard";

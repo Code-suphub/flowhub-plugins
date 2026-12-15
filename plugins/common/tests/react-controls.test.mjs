@@ -27,6 +27,81 @@ beforeEach(() => {
   root = createRoot(document.getElementById("root"));
 });
 
+test("有搜索词时 Escape 清空并保留焦点，空值、输入法和调用方拦截时不清空", async () => {
+  let outer=0, cleared=0;
+  await render(h("div",{onKeyDown:()=>outer++},
+    h(SearchInput,{defaultValue:"机器", onClear:()=>cleared++,
+      onKeyDown:event=>{if (event.ctrlKey) event.preventDefault();}})));
+  const field=query("input");
+  field.focus();
+  for (const extra of [{isComposing:true},{keyCode:229},{ctrlKey:true}]) {
+    await act(()=>field.dispatchEvent(new window.KeyboardEvent("keydown",{
+      key:"Escape", bubbles:true, cancelable:true, ...extra,
+    })));
+    assert.equal(field.value,"机器");
+  }
+  outer=0;
+  await press(field,"Escape");
+  assert.equal(field.value,"");
+  assert.equal(document.activeElement,field);
+  assert.equal(outer,0);
+  await press(field,"Escape");
+  assert.equal(outer,1);
+  assert.equal(cleared,1);
+});
+
+test("弹窗组合输入、连续选字与长按 Enter 不提交或取消，恢复后可以正常提交", async () => {
+  window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  let submitted=0, closed=0, enters=0;
+  await render(h(DialogShell,{open:true,title:"输入测试",onOpenChange:()=>closed++},
+    h("form",{onSubmit:event=>{event.preventDefault();submitted++;}},h("input",{onKeyDown:event=>{if(event.key==="Enter") enters++;}}),h("textarea"))));
+  const input=query("input");
+  const compose=type=>act(()=>input.dispatchEvent(new window.CompositionEvent(type,{bubbles:true})));
+  const send=()=>act(()=>query("form").dispatchEvent(new window.Event("submit",{cancelable:true,bubbles:true})));
+  const cancel=()=>act(()=>query("dialog").dispatchEvent(new window.Event("cancel",{cancelable:true})));
+  await act(()=>input.dispatchEvent(new window.KeyboardEvent("keydown",{key:"Enter",keyCode:229,bubbles:true})));
+  assert.equal(enters,0);
+  await press(input,"Enter");
+  assert.equal(enters,1);
+  await send();
+  assert.equal(submitted,0);
+  await compose("compositionstart");
+  await send();
+  await cancel();
+  await compose("compositionend");
+  await send();
+  await compose("compositionstart");
+  await delay(100);
+  await send();
+  assert.equal(submitted,0);
+  assert.equal(closed,0);
+  await compose("compositionend");
+  await delay(100);
+  for (const target of [input,query("textarea")]) {
+    const event=new window.KeyboardEvent("keydown",{bubbles:true,cancelable:true,key:"Enter",repeat:true});
+    await act(()=>target.dispatchEvent(event));
+    assert.equal(event.defaultPrevented,target===input);
+  }
+  await send();
+  assert.equal(submitted,1);
+  await cancel();
+  assert.equal(closed,1);
+});
+
+test("仅报告 229 的输入法事件也不会提交或选择下拉项", async () => {
+  let changes=0;
+  await render(h(Combobox,{value:"a",options:[{value:"a",label:"甲"},{value:"b",label:"乙"}],onChange:()=>changes++}));
+  const input=query('[role=combobox]');
+  await press(input,"ArrowDown");
+  for (const extra of [{keyCode:229},{repeat:true}]) {
+    await act(()=>input.dispatchEvent(new window.KeyboardEvent("keydown",{bubbles:true,cancelable:true,key:"Enter",...extra})));
+    assert.equal(changes,0);
+    assert.ok(query('[role=listbox]'));
+  }
+  await press(input,"Escape");
+  assert.equal(query('[role=listbox]'),null);
+});
+
 test("搜索下拉随容器滚动和窗口缩放翻转，保持搜索词和选项焦点", async () => {
   let top = 420;
   const options = Array.from({length:10}, (_,i) => ({value:String(i),label:"指标"+i}));

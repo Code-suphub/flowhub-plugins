@@ -268,3 +268,9 @@ pnpm --filter @flowhub/plugin-common run test
 - `DialogShell` 的 Escape 只向父级请求关闭。保存中传 `closeDisabled`，有未保存内容时可先确认再更新 `open`。关闭后回到原入口，避免重新打开时被上一次的回焦打断。
 
 可在资源监控公共组件预览的「表格与弹层 → 反馈与详情」切换加载、过期和失败状态，并点击「重新读取」。
+
+### 中文输入和分层关闭
+
+- `DialogShell` 在捕获阶段保护内部表单。输入法选字期间以及结束后的 80 毫秒内，拦截误提交和原生取消。长按回车不能重复确认，文本域仍可连续换行。独立表单可用 `const guard = useInputGuard()` 和 `<form {...guard.bindings} onSubmit={submit}>`。业务仍负责保存中禁用与校验。
+- 自定义快捷键先判断 `isComposingKey(event.nativeEvent)`，单次操作再排除 `event.repeat`。WebKit 可能只报告键码 229。
+- `SearchInput` 有内容时 Esc 清空并保持焦点，空值向外传递。已展开的弹窗菜单先收起并回焦，下一次 Esc 才关闭弹窗。公共组件预览的「表格与弹层 → 对话框 → 标题预设」可验证。

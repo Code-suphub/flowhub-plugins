@@ -1,5 +1,5 @@
 import {useId,useRef,useState,type KeyboardEvent} from 'react';
-import {Button,Input,NumberInput} from '@flowhub/plugin-common/react';
+import {isComposingKey,Button,Input,NumberInput} from '@flowhub/plugin-common/react';
 
 type Props = {
   kind: 'alias' | 'threshold';
@@ -49,7 +49,7 @@ export function AdbPreferenceEditor({kind,saved,disabled,sharedAlias,save,onCanc
     setMessage('');
   }
   function onInputKeyDown(event:KeyboardEvent<HTMLInputElement>) {
-    if(event.key==='Enter'&&!event.nativeEvent.isComposing){
+    if(event.key==='Enter'&&!isComposingKey(event.nativeEvent)&&!event.repeat){
       event.preventDefault();
       void submit();
     }

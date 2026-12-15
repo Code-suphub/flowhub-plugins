@@ -1,3 +1,4 @@
+import { isComposingKey } from "./keyboard";
 import { useListboxPlacement } from "./floating";
 import {
   useEffect,
@@ -200,7 +201,7 @@ function ComboboxControl({
   }
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>): void {
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.defaultPrevented || isComposingKey(event.nativeEvent)) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       if (!open) openMenu();
@@ -208,6 +209,7 @@ function ComboboxControl({
       keyboardSelectionRef.current = true;
     } else if (event.key === "Enter" && open && !(multiline && event.shiftKey)) {
       event.preventDefault();
+      if (event.repeat) return;
       if (allowCustomValue && !keyboardSelectionRef.current) closeMenu();
       else commit(activeOption);
     } else if (event.key === "Escape" && open) {

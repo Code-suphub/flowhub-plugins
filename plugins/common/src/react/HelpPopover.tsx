@@ -1,4 +1,5 @@
-import { floatingPosition, followAnchor } from "./floating";
+import { isComposingKey } from "./keyboard";
+import { floatingPosition, followAnchor, showFloatingSurface } from "./floating";
 import { Icon } from "./Icon";
 import {
   useEffect,
@@ -56,7 +57,7 @@ export function HelpPopover({
 
     function handleEscape(event: KeyboardEvent): void {
       if (event.key !== "Escape") return;
-      if (event.defaultPrevented || event.isComposing) return;
+      if (event.defaultPrevented || isComposingKey(event)) return;
       event.preventDefault();
       event.stopPropagation();
       // 回焦可能触发预览，最后关闭以免被回焦重新打开。
@@ -80,14 +81,8 @@ export function HelpPopover({
 
     // Keep the panel in its dialog and theme, above transformed or clipped ancestors.
     const surface = panelRef.current;
-    if (surface?.showPopover) {
-      try {
-        surface.setAttribute("popover", "manual");
-        surface.showPopover();
-      } catch {
-        surface.removeAttribute("popover");
-      }
-    }
+    if (!surface || !triggerRef.current) return;
+    const hide = showFloatingSurface(surface);
 
     function updatePosition(): void {
       const trigger = triggerRef.current;
@@ -104,11 +99,10 @@ export function HelpPopover({
       setPosition({ ...coords, width });
     }
 
-    if (!surface || !triggerRef.current) return;
     const release = followAnchor(triggerRef.current, surface, updatePosition);
     return () => {
       release();
-      if (surface?.hasAttribute("popover")) surface.hidePopover?.();
+      hide?.();
     };
   }, [open, placement, maxWidth]);
 

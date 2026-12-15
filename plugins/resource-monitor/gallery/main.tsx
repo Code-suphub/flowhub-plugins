@@ -283,6 +283,10 @@ function Sample() {
         <Field label="列表标题" htmlFor="list-heading" help="只在当前预览中生效，重新打开预览后恢复默认标题。">
           <Input ref={titleInput} id="list-heading" required maxLength={18} pattern=".*\S.*" disabled={saving} defaultValue={heading}/>
         </Field>
+        {!saving && <DropdownMenu label="标题预设" ariaLabel="标题预设" showChevron
+          items={['应用与进程','资源用量'].map(name=>({id:name,label:name,onSelect:()=>{
+            if (titleInput.current) titleInput.current.value=name;
+          }}))}/>}
         <SegmentedControl className="mt-3" label="表格类型" value={draftTable} onChange={setDraftTable} disabled={saving}
           options={tableTypes}/>
       </form>}

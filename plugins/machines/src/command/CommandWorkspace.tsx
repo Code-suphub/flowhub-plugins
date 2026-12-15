@@ -1,6 +1,7 @@
 import { JobStatus } from '../history/JobStatus';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
+  isComposingKey,
   formatTimestamp,
   Button,
   Checkbox,
@@ -341,8 +342,8 @@ export function CommandWorkspace({ api, run, active = true, selectedHostIds, onS
   }
 
   function commandKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitCommand(); return; }
+    if (isComposingKey(event.nativeEvent)) return;
+    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (!event.repeat) submitCommand(); return; }
     if (!['ArrowUp', 'ArrowDown'].includes(event.key) || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || command.includes('\n') || !history.commands.length) return;
     event.preventDefault();
     if (history.index === history.commands.length) history.draft = command;
@@ -404,7 +405,7 @@ export function CommandWorkspace({ api, run, active = true, selectedHostIds, onS
         {hasBastion ? <section className="command-react__bastion">
           {!bastionHost ? <EmptyState size="compact" title="请选择一台机器" description="清除其他目标后即可连接共享会话。" /> : <>
             <div className="command-react__query"><Combobox className="command-react__session-command" aria-label={bastionHost.readOnly ? '选择查询命令' : '选择模板或输入命令'} value={query} options={bastionCommandOptions(templates, !!bastionHost.readOnly)} allowCustomValue={!bastionHost.readOnly} multiline={!bastionHost.readOnly} placeholder="选择模板或输入命令" emptyMessage={bastionHost.readOnly ? '没有可用的查询命令' : '没有匹配的模板，可直接执行输入的命令'} disabled={running || bastionBusy} onChange={setQuery} /><Button disabled={running || bastionBusy || !bastion.connected || !query.trim() || (!!bastion.phase && bastion.phase !== 'ready')} onClick={() => void execute([bastionHost], query)}>{bastionHost.readOnly ? '执行查询' : running ? '执行中…' : '执行命令'}</Button><HelpPopover label="会话命令说明">选择模板会填入完整命令，也可直接输入或修改。点击执行后在当前机器会话中运行，输出保存到执行记录；单次命令最长 60 秒。交互式程序请使用下方终端输入或系统终端。仅允许查询的机器只能使用内置查询。</HelpPopover><Checkbox label="遮盖输入框" checked={secret} disabled={!!bastionHost.readOnly} onChange={setSecret} /></div>
-            <section className="command-react__terminal"><header><div><span className="command-react__lamp" aria-hidden="true" />共享终端</div><span>{sessionStatus}</span></header><pre ref={bastionOutputRef} className="command-react__bastion-output" tabIndex={0} onScroll={event => { const output = event.currentTarget; followOutput.current = output.scrollHeight - output.scrollTop - output.clientHeight < 24; }}>{terminalOutput}</pre><div className="command-react__session-input"><Input type={secret ? 'password' : 'text'} aria-label="终端输入" value={sessionInput} disabled={!bastion.connected || bastionBusy || !!bastionHost.readOnly} placeholder="输入内容后按 Enter 发送" onChange={(event) => setSessionInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); const value = sessionInput; setSessionInput(''); void sessionAction('bastionSend', { text: value }); } }} /><Button disabled={!bastion.connected || bastionBusy || !!bastionHost.readOnly} onClick={() => { const value = sessionInput; setSessionInput(''); void sessionAction('bastionSend', { text: value }); }}>发送并回车</Button><Button variant="ghost" disabled={!bastion.connected || bastionBusy || !!bastionHost.readOnly} onClick={() => void sessionAction('bastionSend', { key: 'Enter' })}>仅回车</Button></div></section>
+            <section className="command-react__terminal"><header><div><span className="command-react__lamp" aria-hidden="true" />共享终端</div><span>{sessionStatus}</span></header><pre ref={bastionOutputRef} className="command-react__bastion-output" tabIndex={0} onScroll={event => { const output = event.currentTarget; followOutput.current = output.scrollHeight - output.scrollTop - output.clientHeight < 24; }}>{terminalOutput}</pre><div className="command-react__session-input"><Input type={secret ? 'password' : 'text'} aria-label="终端输入" value={sessionInput} disabled={!bastion.connected || bastionBusy || !!bastionHost.readOnly} placeholder="输入内容后按 Enter 发送" onChange={(event) => setSessionInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !isComposingKey(event.nativeEvent)) { event.preventDefault(); if (event.repeat) return; const value = sessionInput; setSessionInput(''); void sessionAction('bastionSend', { text: value }); } }} /><Button disabled={!bastion.connected || bastionBusy || !!bastionHost.readOnly} onClick={() => { const value = sessionInput; setSessionInput(''); void sessionAction('bastionSend', { text: value }); }}>发送并回车</Button><Button variant="ghost" disabled={!bastion.connected || bastionBusy || !!bastionHost.readOnly} onClick={() => void sessionAction('bastionSend', { key: 'Enter' })}>仅回车</Button></div></section>
           </>}
         </section> : <>
           <div className="command-react__controls" aria-label="命令设置">

@@ -1,3 +1,4 @@
+import { isComposingKey } from "./keyboard";
 import { Icon } from "./Icon";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 
@@ -14,7 +15,7 @@ export interface SearchInputProps extends InputProps {
 
 /** 为输入框提供清除按钮，原生属性和 ref 均指向输入框。 */
 export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(function SearchInput(
-  { className, containerClassName, defaultValue, value, disabled, readOnly, onInput, onClear, ...props },
+  { className, containerClassName, defaultValue, value, disabled, readOnly, onInput, onClear, onKeyDown, ...props },
   ref,
 ) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -72,6 +73,14 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
         disabled={disabled}
         readOnly={readOnly}
         className={cx("[&::-webkit-search-cancel-button]:appearance-none", canShowClear && "pr-10", className)}
+        onKeyDown={event => {
+          onKeyDown?.(event);
+          if (event.defaultPrevented || event.key !== "Escape" || isComposingKey(event.nativeEvent)) return;
+          if (readOnly || !event.currentTarget.value) return;
+          event.preventDefault();
+          event.stopPropagation();
+          clear();
+        }}
         onInput={(event) => {
           if (value == null) setInputValue(event.currentTarget.value);
           onInput?.(event);

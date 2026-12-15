@@ -7,7 +7,7 @@ export function ImportAccount({api,accounts,onClose,onSaved}:{api:TwofaApi;accou
   const [uri,setUri]=useState(api.preview?demoImportUri:''),[preview,setPreview]=useState<ImportPreview|null>(null),[name,setName]=useState('');
   const [phase,setPhase]=useState<'parse'|'save'|'image'|'capture'|null>(null),[error,setError]=useState(''),[hint,setHint]=useState('');
   const fileInput=useRef<HTMLInputElement>(null),nameInput=useRef<HTMLInputElement>(null),restoreInput=useRef(false);
-  const input=useRef<HTMLInputElement>(null),pending=useRef(false),saving=useRef(false),capturing=useRef(false),alive=useRef(true),request=useRef(0),composing=useRef(false),imeEnded=useRef(-Infinity);
+  const input=useRef<HTMLInputElement>(null),pending=useRef(false),saving=useRef(false),capturing=useRef(false),alive=useRef(true),request=useRef(0);
   useEffect(()=>()=>{alive.current=false;request.current++;},[]);
   const duplicate=accounts.some(account=>account.name===name.trim()),busy=phase!==null;
   useEffect(()=>{if(!busy && restoreInput.current){restoreInput.current=false;(preview?nameInput:input).current?.focus();}},[busy,preview]);
@@ -45,7 +45,7 @@ export function ImportAccount({api,accounts,onClose,onSaved}:{api:TwofaApi;accou
     },'capture');
   }
   async function submit(event:FormEvent){
-    event.preventDefault();if(pending.current || composing.current || performance.now()-imeEnded.current<80)return;
+    event.preventDefault();if(pending.current)return;
     if(!uri.trim()){setError('请粘贴 otpauth://totp/ 开头的验证器链接');return;}
     if(preview && (api.preview || !name.trim() || duplicate))return;
     const id=++request.current;pending.current=true;saving.current=Boolean(preview);setPhase(preview?'save':'parse');setError('');
@@ -56,14 +56,14 @@ export function ImportAccount({api,accounts,onClose,onSaved}:{api:TwofaApi;accou
     finally{pending.current=false;saving.current=false;if(alive.current && request.current===id)setPhase(null);}
   }
   return <DialogShell closeDisabled={phase==='save'||phase==='capture'} open title="导入验证器账户" className="twofa-import-dialog" contentClassName="twofa-dialog-content" initialFocusRef={input}
-    onOpenChange={open=>{if(!open)close();}} onCancel={event=>{if(saving.current || capturing.current || composing.current || performance.now()-imeEnded.current<80)event.preventDefault();}}
+    onOpenChange={open=>{if(!open)close();}} onCancel={event=>{if(saving.current || capturing.current)event.preventDefault();}}
     footer={<DialogActions form="twofa-import-form" onCancel={close} cancelDisabled={phase==='save'||phase==='capture'}
       busy={busy} disabled={Boolean(preview && (api.preview || duplicate || !name.trim()))}
       busyLabel={phase==='capture'?'框选中…':phase==='image'?'识别中…':phase==='parse'?'解析中…':'导入中…'}
       confirmLabel={preview?'确认导入':'解析链接'}>
       {preview&&<Button disabled={busy} onClick={()=>{setPreview(null);setError('');}}>重新解析</Button>}
     </DialogActions>}>
-    <form id="twofa-import-form" className="grid gap-4" onSubmit={submit} onPasteCapture={pasteImage} onCompositionStartCapture={()=>{composing.current=true;}} onCompositionEndCapture={()=>{composing.current=false;imeEnded.current=performance.now();}} onKeyDownCapture={event=>{if(event.key==='Enter' && event.repeat)event.preventDefault();if(event.nativeEvent.isComposing || event.nativeEvent.keyCode===229){imeEnded.current=performance.now();event.stopPropagation();}}}>
+    <form id="twofa-import-form" className="grid gap-4" onSubmit={submit} onPasteCapture={pasteImage}>
       <Field label="验证器链接" helpLabel="验证器链接说明" help="粘贴 otpauth://totp/ 链接，在本机解析。支持 SHA1、SHA256、SHA512，6–8 位和 15–120 秒周期。解析不保存账户。" htmlFor="twofa-import-uri">
         <Input id="twofa-import-uri" ref={input} type="password" autoComplete="off" spellCheck={false} maxLength={8192} value={uri} disabled={busy} placeholder="otpauth://totp/…" onChange={event=>{setUri(event.target.value);setPreview(null);setName('');setError('');}}/>
       </Field>

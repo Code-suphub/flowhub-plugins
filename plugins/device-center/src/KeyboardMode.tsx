@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import { pollWhileVisible, DetailActions, Disclosure,InlineNotice,Button,HelpPopover,Input} from '@flowhub/plugin-common/react';
+import { isComposingKey, pollWhileVisible, DetailActions, Disclosure,InlineNotice,Button,HelpPopover,Input} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 
 type Mode='mac'|'windows';
@@ -92,7 +92,7 @@ export function KeyboardMode({api,id}:{api:Api;id:string}) {
    <DetailActions label="记录键位预设" className="dc-keyboard-actions">
     <Input aria-label="预设名称" value={name} maxLength={36} placeholder="预设名称" disabled={busy}
       onChange={event=>setName(event.target.value)} onKeyDown={event=>{
-       if(event.key!=='Enter'||event.nativeEvent.isComposing||!canConfigure||!name.trim())return;
+       if(event.key!=='Enter'||isComposingKey(event.nativeEvent)||event.repeat||!canConfigure||!name.trim())return;
        event.preventDefault();event.stopPropagation();record();
       }}/>
     <Button className="dc-button" disabled={!canConfigure||!name.trim()} onClick={record}>记录当前</Button>

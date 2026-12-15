@@ -1,4 +1,5 @@
-import { floatingPosition, followAnchor } from './floating';
+import { isComposingKey } from './keyboard';
+import { floatingPosition, followAnchor, showFloatingSurface } from './floating';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button';
@@ -44,10 +45,11 @@ export function DropdownMenu({ label, ariaLabel, items, className, showChevron =
   }
   useLayoutEffect(() => {
     if (!open) return;
+    const hide = menu.current?.closest('dialog[open]') ? showFloatingSurface(menu.current) : undefined;
     const release = followAnchor(trigger.current!, menu.current!, positionMenu);
     const buttons = enabled();
     ((firstFocus.current === 'last' ? buttons.at(-1) : buttons[0]) ?? menu.current)?.focus({ preventScroll: true });
-    return release;
+    return () => { release(); hide?.(); };
   }, [open]);
   useEffect(() => {
     if (!open) return;
@@ -64,14 +66,22 @@ export function DropdownMenu({ label, ariaLabel, items, className, showChevron =
   return <>
     <Button ref={trigger} size="sm" variant="ghost" className={className} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={ariaLabel}
       onClick={() => { firstFocus.current = 'first'; setOpen(value => !value); }}
-      onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); firstFocus.current = event.key === 'ArrowUp' ? 'last' : 'first'; setOpen(true); } }}>
+      onKeyDown={event => {
+        if (event.defaultPrevented || isComposingKey(event.nativeEvent)) return;
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          firstFocus.current = event.key === 'ArrowUp' ? 'last' : 'first';
+          setOpen(true);
+        }
+      }}>
       {label}{showChevron?<DisclosureChevron/>:null}
     </Button>
     {open ? createPortal(<div ref={menu} id={id} role="menu" tabIndex={-1} aria-label={ariaLabel}
       className="fh-dropdown-menu fh-floating-surface fixed z-[1000] grid min-w-[136px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] gap-1 overflow-auto rounded-lg border border-[var(--fh-border,#355442)] bg-[var(--fh-surface,#101f17)] p-1 outline-none shadow-[var(--fh-popover-shadow,0_8px_24px_rgba(0,0,0,0.22))]"
-      style={position}
+      style={{...position, right:'auto', bottom:'auto', margin:0}}
       onBlur={event => { if (event.relatedTarget !== trigger.current && !event.currentTarget.contains(event.relatedTarget as Node | null)) close(); }}
       onKeyDown={event => {
+        if (event.defaultPrevented || isComposingKey(event.nativeEvent)) return;
         const buttons = enabled(), index = buttons.indexOf(document.activeElement as HTMLButtonElement);
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); }
         else if (event.key === 'Tab') { close(true); }
@@ -84,6 +94,6 @@ export function DropdownMenu({ label, ariaLabel, items, className, showChevron =
       {items.map(item => <button key={item.id} type="button" role="menuitem" tabIndex={-1} disabled={item.disabled}
         className={cx('rounded-md border-0 bg-transparent px-3 py-2 text-left text-sm hover:bg-[var(--fh-surface-soft,#20382a)] focus:bg-[var(--fh-surface-soft,#20382a)] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--fh-accent,#b9f2ca)] forced-colors:focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-40', item.danger ? 'text-[var(--fh-danger,#ff9fa8)]' : 'text-[var(--fh-text,#dce9e0)]')}
         onClick={() => { close(true); item.onSelect(); }}>{item.label}</button>)}
-    </div>, document.body) : null}
+    </div>, trigger.current?.closest('dialog[open]') ?? document.body) : null}
   </>;
 }

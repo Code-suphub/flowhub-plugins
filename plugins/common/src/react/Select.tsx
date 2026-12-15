@@ -1,3 +1,4 @@
+import { isComposingKey } from "./keyboard";
 import { useListboxPlacement } from "./floating";
 import {
   useEffect,
@@ -153,7 +154,7 @@ export function Select({
     }
 
     function handleEscape(event: KeyboardEvent): void {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented || isComposingKey(event)) return;
       event.preventDefault();
       setOpen(false);
       triggerRef.current?.focus();
@@ -189,6 +190,7 @@ export function Select({
   }
 
   function handleTriggerKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>): void {
+    if (event.defaultPrevented || isComposingKey(event.nativeEvent)) return;
     const enabledSelection = selectedIndex >= 0 && !options[selectedIndex]?.disabled;
     if (event.key === "ArrowDown") {
       event.preventDefault();
@@ -198,11 +200,12 @@ export function Select({
       openMenu(enabledSelection ? selectedIndex : lastEnabledIndex(options));
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      openMenu();
+      if (!event.repeat) openMenu();
     }
   }
 
   function handleMenuKeyDown(event: ReactKeyboardEvent<HTMLUListElement>): void {
+    if (event.defaultPrevented || isComposingKey(event.nativeEvent)) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       scrollActiveRef.current = true;
@@ -219,7 +222,7 @@ export function Select({
       setActiveIndex(lastEnabledIndex(options));
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      commit(activeIndex);
+      if (!event.repeat) commit(activeIndex);
     } else if (event.key === "Tab") {
       setOpen(false);
     }

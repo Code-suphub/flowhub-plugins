@@ -13,6 +13,7 @@ test('common multi combobox filters, toggles, caps selection and preserves it on
   const jsx = (type, props) => typeof type === 'function' ? type(props) : { type, props };
   const exports = {};
   vm.runInNewContext(code, { exports, require(name) {
+    if (name === './keyboard') return require('../../common/src/react/keyboard.ts');
     if (name === './floating') return { useListboxPlacement: () => ({ placement: 'below', menuMaxHeight: 256 }) };
     if (name === './Icon') return { Icon: () => null };
     if (name === './DisclosureChevron') return { DisclosureChevron: () => null };

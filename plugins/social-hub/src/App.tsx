@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState, type FormEvent} from "react";
-import { LoadFeedback, ListAction, InlineNotice, Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
+import { useInputGuard, LoadFeedback, ListAction, InlineNotice, Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
 import type {AuthorizeParams, Connector, Conversation, Message, SocialHubApi} from "./api";
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "操作失败，请重试";
@@ -112,6 +112,7 @@ function AuthorizeDialog({api, open, onClose, onNotice}: {api: SocialHubApi; ope
 }
 
 export function App({api}: {api: SocialHubApi}) {
+  const composer = useInputGuard();
   const [connectors, setConnectors] = useState<Connector[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -258,7 +259,7 @@ export function App({api}: {api: SocialHubApi}) {
               initialLabel="正在读取消息…" retryLabel="重试读取消息" retry={()=>setRetryThread(v=>v+1)}/>
             {thread?.id===selectedId && <MessageThread messages={thread.messages}/>}
           </div>
-          <form className="social-hub__composer" onSubmit={send}>
+          <form {...composer.bindings} className="social-hub__composer" onSubmit={send}>
             <Field label="回复草稿" htmlFor="social-reply">
               <Textarea id="social-reply" rows={3} value={draft} onChange={event => {
                 const text = event.target.value;

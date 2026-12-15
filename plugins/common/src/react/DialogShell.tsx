@@ -1,3 +1,4 @@
+import { useInputGuard } from "./keyboard";
 import { Icon } from "./Icon";
 import {
   forwardRef,
@@ -69,6 +70,7 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
     },
     forwardedRef,
   ) {
+    const guard = useInputGuard();
     const generatedId = useId().replace(/:/g, "");
     const titleId = `fh-dialog-${generatedId}-title`;
     const descriptionId = `fh-dialog-${generatedId}-description`;
@@ -145,7 +147,7 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
     function handleCancel(event: SyntheticEvent<HTMLDialogElement>): void {
       if (event.target !== event.currentTarget) return;
       event.stopPropagation();
-      if (closeDisabled) event.preventDefault();
+      if (closeDisabled || guard.blocked()) event.preventDefault();
       onCancel?.(event);
       if (event.defaultPrevented) return;
       // Native Escape must not bypass the owner's pending/unsaved-change decision.
@@ -184,6 +186,11 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
     return (
       <dialog
         {...props}
+        onCompositionStartCapture={event => { guard.bindings.onCompositionStartCapture(event); props.onCompositionStartCapture?.(event); }}
+        onCompositionEndCapture={event => { guard.bindings.onCompositionEndCapture(); props.onCompositionEndCapture?.(event); }}
+        onBlurCapture={event => { guard.bindings.onBlurCapture(event); props.onBlurCapture?.(event); }}
+        onKeyDownCapture={event => { guard.bindings.onKeyDownCapture(event); if (!event.isPropagationStopped()) props.onKeyDownCapture?.(event); }}
+        onSubmitCapture={event => { guard.bindings.onSubmitCapture(event); if (!event.isPropagationStopped()) props.onSubmitCapture?.(event); }}
         ref={mergeRefs(dialogRef, forwardedRef)}
         className={cx(
           "fh-dialog-shell m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(42rem,calc(100vw-2rem))] overflow-hidden rounded-[14px] border border-[var(--fh-border,#355442)] bg-[var(--fh-canvas,#0b1711)] p-0 text-[var(--fh-text,#dce9e0)] shadow-[0_24px_80px_rgba(0,0,0,0.58)] backdrop:bg-[var(--fh-canvas,#040b07)]/75 backdrop:backdrop-blur-[2px] focus:outline-none",
