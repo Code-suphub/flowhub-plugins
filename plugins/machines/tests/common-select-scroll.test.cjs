@@ -23,6 +23,7 @@ test('common Select contains wheel scrolling and only follows deliberate keyboar
       },
     },
     require(name) {
+      if (name === './floating') return { useListboxPlacement: () => ({ placement: 'below', menuMaxHeight: 256 }) };
       if (name === './Icon') return { Icon: () => null };
       if (name.endsWith('/dom/popup')) return { observePopupOwner: () => () => {} };
       if (name === 'react') return {
@@ -58,15 +59,15 @@ test('common Select contains wheel scrolling and only follows deliberate keyboar
   const menu = { scrollTop: 0, getBoundingClientRect: () => ({ top: 0, bottom: 100 }) };
   slots[2].current = menu;
   assert.equal(find(node => node.props?.role === 'listbox').props.style.overscrollBehavior, 'contain');
-  layouts[1]();
+  layouts.at(-1)();
 
   find(node => node.props?.id?.endsWith('-option-4')).props.onMouseEnter();
   render();
-  layouts[1]();
+  layouts.at(-1)();
   assert.equal(menu.scrollTop, 0, 'hover must not pull a manually scrolled menu');
 
   find(node => node.props?.role === 'listbox').props.onKeyDown({ key: 'ArrowDown', preventDefault() {} });
   render();
-  layouts[1]();
+  layouts.at(-1)();
   assert.equal(menu.scrollTop, 140, 'keyboard navigation should reveal the active option');
 });

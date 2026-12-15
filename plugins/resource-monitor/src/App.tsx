@@ -3,7 +3,7 @@ import {Alert,ConfigProvider,Descriptions,Drawer,Modal,Switch,Table,Tabs,Tag,the
 import type {TableColumnsType,TableProps,TabsProps} from 'antd';
 import {StyleProvider} from '@ant-design/cssinjs';
 import {createCommonAntdTheme} from '@local/common-components/react/antd';
-import { DetailActions, ListAction, formatTimestamp, Button,RefreshButton,DropdownMenu,Select,PageHeader,Toolbar,StatusDot,ItemCount} from '@flowhub/plugin-common/react';
+import { Icon, DetailActions, ListAction, formatTimestamp, Button,RefreshButton,DropdownMenu,Select,PageHeader,Toolbar,StatusDot,ItemCount} from '@flowhub/plugin-common/react';
 import type {DropdownMenuItem} from '@flowhub/plugin-common/react';
 import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailControls,detailFrom,filterProcesses,filterRanking,instanceStopReason,matchesProcess,newerSnapshot,rankingFrom,processKey,processName,sortProcesses,updateDetail} from './model';
 import {AppMark,applicationIdentity,useApplications} from './applications';
@@ -40,11 +40,12 @@ export function Theme({children}:{children:React.ReactNode}) {
   useEffect(()=>{const update=()=>setDark(document.documentElement.dataset.theme!=='light');window.addEventListener('flowhub-theme-change',update);return()=>window.removeEventListener('flowhub-theme-change',update);},[]);
   const color=(name:string)=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const shared=createCommonAntdTheme({token:{colorPrimary:color('--fh-accent'),colorText:color('--fh-text'),colorTextSecondary:color('--fh-muted'),colorBorder:color('--fh-border'),colorBgContainer:color('--fh-surface'),colorBgLayout:color('--fh-canvas'),colorError:color('--fh-danger'),colorSuccess:color('--fh-positive'),colorWarning:color('--fh-warning'),fontFamily:'-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif',controlHeight:28}});
-  return <StyleProvider layer><ConfigProvider componentSize="small"
+  return <StyleProvider layer><ConfigProvider componentSize="small" switch={{className:"fh-switch"}}
     drawer={{classNames:{section:'resource-panel fh-panel',close:'resource-panel-close fh-panel-close',mask:'resource-panel-mask fh-panel-mask'}}}
     modal={{classNames:{container:'resource-panel fh-panel',close:'resource-panel-close fh-panel-close',mask:'resource-panel-mask fh-panel-mask'}}}
     theme={{...shared,token:{...shared.token,fontSize:12},algorithm:dark?theme.darkAlgorithm:theme.defaultAlgorithm,
       components:{
+        Switch:{trackHeightSM:18,trackMinWidthSM:32,handleSizeSM:14,trackPadding:2},
         Table:{fontSize:12,cellPaddingBlockSM:7,cellPaddingInlineSM:10,headerBg:color('--fh-surface-soft'),
           headerSortActiveBg:color('--fh-surface-soft'),bodySortBg:'transparent'},
         Modal:{titleFontSize:14,contentBg:color('--fh-surface'),headerBg:'transparent'},
@@ -1071,9 +1072,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
         </div>
         <div className="detail-header-close">
           <Button size="sm" variant="ghost" aria-label="关闭详情" title="关闭详情" className="detail-close-button" onClick={closeDetail}>
-            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-              <path d="M4 4l8 8m0-8-8 8"/>
-            </svg>
+            <Icon name="close" size={14}/>
           </Button>
         </div>
       </header>

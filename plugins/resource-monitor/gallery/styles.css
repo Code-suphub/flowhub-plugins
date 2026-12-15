@@ -10,6 +10,12 @@
   background: radial-gradient(ellipse at 10% 20%, #c4dce6, transparent 58%),
     linear-gradient(125deg, #d4d8e6, #f2ede6 70%, #dfc9c3);
 }
+
+.sample-metrics { display: grid; gap: 4px; }
+.sample-reading { display: flex; gap: 10px; align-items: center; min-height: 32px; }
+.sample-metrics .sample-reading { padding: 0 10px; border-bottom: 1px solid var(--fh-card-line); }
+.sample-reading strong { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.sample-selectors { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .stage[data-mode=dark] iframe { color-scheme: dark; }
 .stage[data-mode=dark] {
   background: radial-gradient(ellipse at 10% 20%, #243841, transparent 58%),

@@ -102,7 +102,9 @@ const VIEWS = [
         previous.querySelector('button[aria-label="关闭"]').click();
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       }
-      document.querySelector('#fleetReactRoot .fleet__row-actions button[aria-haspopup="menu"]').click();
+      const menuTrigger = document.querySelector('#fleetReactRoot .fleet__row-actions button[aria-haspopup="menu"]');
+      menuTrigger.scrollIntoView({block:'nearest', inline:'nearest'});
+      menuTrigger.click();
       for (let i=0; i<100 && !document.querySelector('[role="menu"]'); i++) await new Promise(resolve=>setTimeout(resolve,20));
       const edit = [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent.trim() === '编辑' && el.getBoundingClientRect().width);
       if (!edit) throw Error('机器编辑入口缺失');
@@ -203,7 +205,9 @@ const VIEWS = [
         previous.querySelector('button[aria-label="关闭"]').click();
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       }
-      document.querySelector('#fleetReactRoot .fleet__row-actions button[aria-haspopup="menu"]').click();
+      const menuTrigger = document.querySelector('#fleetReactRoot .fleet__row-actions button[aria-haspopup="menu"]');
+      menuTrigger.scrollIntoView({block:'nearest', inline:'nearest'});
+      menuTrigger.click();
       await wait('[role="menu"]');
       const edit = [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent.trim() === '编辑' && el.getBoundingClientRect().width);
       if (!edit) throw Error('机器编辑入口缺失');
@@ -739,9 +743,13 @@ async function main() {
           if (document.activeElement !== trigger) throw Error('Dialog focus was not restored');
         }
         const more = [...document.querySelectorAll('#fleetReactRoot button')].find(button => button.getAttribute('aria-label')?.startsWith('打开 ') && button.getBoundingClientRect().width > 0);
+        more.scrollIntoView({block:'nearest', inline:'nearest'});
         more.click(); await frame();
         const records = [...document.querySelectorAll('[role="menuitem"]')].find(item => item.textContent.trim() === '采集记录');
-        if (!records) throw Error('Collection menu item missing');
+        if (!records) throw Error('Collection menu item missing at ' + innerWidth + ': ' + JSON.stringify(more.getBoundingClientRect()));
+        const menuBounds = records.closest('[role="menu"]').getBoundingClientRect();
+        if (menuBounds.left < 0 || menuBounds.right > innerWidth || menuBounds.bottom > innerHeight || menuBounds.top < 0)
+          throw Error('机器操作菜单超出窗口');
         records.click(); await frame();
         const collection = document.querySelector('dialog.collections[open]');
         if (!collection || !collection.textContent.includes('采集记录')) throw Error('Collection dialog did not open');
@@ -818,6 +826,7 @@ async function main() {
         connectionTab().click(); await frame();
         if (document.querySelector('#host-editor-alias')) throw Error('Ordinary SSH should not ask for an alias');
         document.querySelector('dialog.host-editor button[aria-label="关闭"]').click(); await frame();
+        more.scrollIntoView({block:'nearest', inline:'nearest'});
         more.click(); await frame();
         [...document.querySelectorAll('[role="menuitem"]')].find(item => item.textContent.trim() === '复制').click(); await frame();
         for (let attempt = 0; attempt < 50 && !document.querySelector('#host-editor-name')?.value.endsWith('副本'); attempt++) await frame();

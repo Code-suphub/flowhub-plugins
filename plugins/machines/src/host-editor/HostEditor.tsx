@@ -174,7 +174,6 @@ function BasicPanel({
         label="仅允许查询"
         checked={value.readOnly}
         onChange={(checked) => change('readOnly', checked)}
-        className="host-editor__checkbox"
         containerClassName="host-editor__check-row"
         aria-describedby="host-editor-read-only-hint"
       />

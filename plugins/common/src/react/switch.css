@@ -1,0 +1,48 @@
+/* Managed pages use Ant Design's small Switch. Lightweight editors keep the native input. */
+.fh-switch[role=switch] {
+  --track: color-mix(in srgb, var(--fh-text) 32%, transparent);
+  --thumb: #fff;
+  background: var(--track);
+  box-shadow: inset 0 0 0 1px var(--fh-card-line, var(--fh-border));
+  cursor: pointer;
+}
+.fh-switch[role=switch]:is(:checked, [aria-checked=true]) {
+  --thumb: var(--fh-on-accent, white);
+  background: var(--fh-switch-checked-bg, var(--fh-accent));
+}
+.fh-switch[role=switch]:disabled { cursor: not-allowed; }
+.fh-switch[role=switch]:focus-visible { outline: 2px solid var(--fh-accent); outline-offset: 3px; }
+input.fh-switch {
+  appearance: none;
+  box-sizing: border-box;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 99px;
+}
+input.fh-switch::before, .fh-switch .ant-switch-handle::before {
+  background: var(--thumb);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #0003;
+}
+input.fh-switch::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  transition: transform .16s ease;
+}
+input.fh-switch:checked::before { transform: translateX(14px); }
+input.fh-switch:checked:dir(rtl)::before { transform: translateX(-14px); }
+@media (prefers-reduced-motion: reduce) {
+  input.fh-switch::before, .fh-switch .ant-switch-handle { transition: none; }
+}
+@media (forced-colors: active) {
+  input.fh-switch { appearance: auto; }
+  input.fh-switch::before { display: none; }
+  button.fh-switch { outline: 1px solid ButtonText; }
+  button.fh-switch .ant-switch-handle::before { background: ButtonText; }
+}

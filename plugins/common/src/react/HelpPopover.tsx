@@ -1,3 +1,4 @@
+import { floatingPosition, followAnchor } from "./floating";
 import { Icon } from "./Icon";
 import {
   useEffect,
@@ -98,32 +99,16 @@ export function HelpPopover({
       const triggerRect = trigger.getBoundingClientRect();
       const width = Math.max(0, Math.min(maxWidth, window.innerWidth - margin * 2));
       const height = panel.getBoundingClientRect().height;
-      const left = Math.min(
-        window.innerWidth - width - margin,
-        Math.max(margin, placement.endsWith("Right") ? triggerRect.right - width : triggerRect.left),
-      );
-      const below = triggerRect.bottom + gap;
-      const roomAbove = triggerRect.top - gap - margin;
-      const roomBelow = window.innerHeight - margin - below;
-      const above = placement.startsWith("top")
-        ? roomAbove >= height || roomAbove > roomBelow
-        : roomBelow < height && roomAbove > roomBelow;
-      const top = Math.max(margin, Math.min(window.innerHeight - margin - height,
-        above ? triggerRect.top - gap - height : below));
-
-      setPosition({ left, top, width });
+      const coords = floatingPosition(triggerRect, width, height, placement.endsWith("Right"),
+        placement.startsWith("top"), margin, gap);
+      setPosition({ ...coords, width });
     }
 
-    updatePosition();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updatePosition);
-    if (surface) observer?.observe(surface);
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
+    if (!surface || !triggerRef.current) return;
+    const release = followAnchor(triggerRef.current, surface, updatePosition);
     return () => {
-      observer?.disconnect();
+      release();
       if (surface?.hasAttribute("popover")) surface.hidePopover?.();
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
     };
   }, [open, placement, maxWidth]);
 
@@ -181,7 +166,7 @@ export function HelpPopover({
           aria-label={label}
           style={panelStyle}
           className={cx(
-            "fh-help__content fixed rounded-[10px] border border-[var(--fh-border,#355442)] bg-[var(--fh-surface,#0c1912)] px-3 py-2.5 text-left text-sm font-normal normal-case tracking-normal leading-6 text-[var(--fh-text,#bed0c4)] shadow-[var(--fh-popover-shadow,0_8px_24px_rgba(0,0,0,0.22))]",
+            "fh-help__content fh-floating-surface fixed rounded-[10px] border border-[var(--fh-border,#355442)] bg-[var(--fh-surface,#0c1912)] px-3 py-2.5 text-left text-sm font-normal normal-case tracking-normal leading-6 text-[var(--fh-text,#bed0c4)] shadow-[var(--fh-popover-shadow,0_8px_24px_rgba(0,0,0,0.22))]",
             panelClassName,
           )}
         >

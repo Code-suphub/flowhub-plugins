@@ -23,20 +23,6 @@ function sampleTime(at?: string | number | null) {
 
 
 const chartOrder: HistoryMetric[] = ['cpu', 'memory', 'disk', 'load', 'rx', 'tx'];
-const icons = {
-  cpu: 'M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
-  memory: 'M2 6h20v11H2z M6 10v3m4-3v3m4-3v3m4-3v3 M6 17v2m4-2v2m4-2v2m4-2v2',
-  disk: 'M2 13l3-8h14l3 8v6H2z M2 13h20 M6 16h.5m3.5 0h.5',
-  load: 'M2 12h5l3-8 4 16 3-8h5',
-  rx: 'M12 3v13M6 10l6 6 6-6M4 20h16',
-  tx: 'M12 16V3M6 9l6-6 6 6M4 20h16',
-};
-
-function MetricIcon({ name }: { name: keyof typeof icons }) {
-  return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]}/></svg>;
-}
-
 function Chart({ metric, result, from, to, onZoom }: {
   metric: HistoryMetric; result?: HistoryResult; from: number; to: number; onZoom?: () => void;
 }) {
@@ -60,7 +46,7 @@ function Chart({ metric, result, from, to, onZoom }: {
   const reading = (value: number) => <>{value.toFixed(2)}{unit && <span className="chart-unit">{unit}</span>}</>;
   return <section className="chart-card" data-metric={metric} data-level={level}>
     <div className="chart-head">
-      {onZoom && <h2><MetricIcon name={metric}/>{label}</h2>}
+      {onZoom && <h2><Icon name={metric}/>{label}</h2>}
       {latest !== undefined && <>
         <div className="chart-latest">{onZoom ? <span className="sr-only">区间最近读数 </span> : <small>最近读数</small>}{reading(latest)}</div>
         {onZoom ? <IconButton label={`放大${label}历史曲线`} aria-haspopup="dialog" title="放大查看" onClick={onZoom}>

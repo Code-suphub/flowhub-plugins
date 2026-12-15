@@ -1,5 +1,6 @@
 """Run after pnpm run gallery. Only the local gallery and its mock data are used."""
 import os
+import re
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -90,6 +91,39 @@ def check_panel(page, width, theme, material, reduced=False):
     expect(button(actions, "关注应用")).to_be_visible()
     assert root.evaluate("e => e.scrollWidth <= innerWidth + 1")
 
+    button(page, "控件与浮层").click()
+    native = sample.get_by_role("switch", name="显示图标")
+    managed = sample.get_by_role("switch", name="显示读数")
+    expect(sample.locator(".sample-reading svg")).to_have_count(7)
+    for control in (native, managed):
+        expect(control).to_be_checked()
+        control.press("Space")
+        expect(control).not_to_be_checked()
+        control.press("Space")
+        expect(control).to_be_checked()
+    def track(control):
+        return control.evaluate("""e => {
+            const {width, height, backgroundColor} = getComputedStyle(e);
+            return [width, height, backgroundColor];
+        }""")
+    expect(managed).to_have_class(re.compile(r"\bfh-switch\b"))
+    assert track(native)[:2] == ["32px","18px"], track(native)
+    expect(managed).to_have_css("background-color", track(native)[2])
+    assert track(native) == track(managed), (track(native), track(managed))
+    for trigger in [button(sample, "更多设置"), button(sample, "指标说明"),
+                    sample.locator(".fh-select__trigger"), sample.get_by_role("combobox", name="查找指标")]:
+        trigger.press("ArrowDown" if trigger.get_attribute("role") == "combobox" else "Enter")
+        surface = sample.locator(".fh-floating-surface")
+        expect(surface).to_be_visible()
+        check_fill(surface, glass)
+        assert surface.evaluate("""e => {
+            const r = e.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && r.left >= -1 && r.top >= -1 &&
+              r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+        }""")
+        page.keyboard.press("Escape")
+        expect(surface).to_have_count(0)
+    assert root.evaluate("e => e.scrollWidth <= innerWidth + 1")
     button(page, "采样曲线").click()
     graph = sample.get_by_role("img", name="网络速率")
     graph.focus()

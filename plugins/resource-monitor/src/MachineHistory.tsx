@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import { formatGiB, Sparkline} from '@flowhub/plugin-common/react';
+import { Icon, formatGiB, Sparkline} from '@flowhub/plugin-common/react';
 import {ResourceHistory} from './ResourceHistory';
 import {systemHistoryViews,type ResourcePoint,type ResourceReport,type SystemHistoryView} from './history-model';
 import type {Api} from './types';
@@ -8,12 +8,6 @@ import {bytes} from './model';
 const metrics=['cpu','memory','disk','swap'] as const;
 const titles={cpu:'整机 CPU',memory:'物理内存',disk:'启动盘',swap:'交换空间'};
 const fields={cpu:'cpu',memory:'memoryUsed',disk:'diskUsed',swap:'swapUsed'} as const;
-const icons={
- cpu:'M4 4H16V16H4Z M7 7H13V13H7Z M7 1V4 M13 1V4 M7 16V19 M13 16V19 M1 7H4 M1 13H4 M16 7H19 M16 13H19',
- memory:'M2 5H18V14H2Z M6 8V11 M10 8V11 M14 8V11 M5 14V16 M10 14V16 M15 14V16',
- disk:'M1 12L4 4H16L19 12V16H1Z M1 11H19 M5 13.5H6 M9 13.5H10',
- swap:'M2 6H17L13 2 M18 14H3L7 18',
-};
 
 function Spark({points,metric}:{points:ResourcePoint[];metric:SystemHistoryView}){
   const samples=points.slice(-121);
@@ -50,7 +44,7 @@ export function MetricStrip({api,active,select}:{api:Api;active?:SystemHistoryVi
     const total=(last?.diskAvailable??0)+(last?.diskUsed??0);
     const text=value==null?'—':key==='cpu'?value.toFixed(1)+'%':key==='disk'&&total?Math.round(value/total*100)+'%':value>=1024**3?formatGiB(value,'B')+' GiB':bytes(value);
     return <button key={key} type="button" data-metric={key} title={titles[key]+' · 近 2 小时'} aria-pressed={active===key} onClick={()=>select(key)}>
-      <span><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d={icons[key]} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"/></svg>{titles[key]}</span>
+      <span><Icon name={key}/>{titles[key]}</span>
       <strong>{text}</strong><Spark metric={key} points={points}/>
     </button>;
   })}</div>;

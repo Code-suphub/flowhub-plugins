@@ -8,6 +8,7 @@ function control(allowCustomValue=true,multiline=true) {
   const slots=[];let cursor=0,tree,value='uptime';
   const jsx=(type,props)=>typeof type==='function'?type(props):{type,props};const exports={};
   vm.runInNewContext(compile('../common/src/react/Combobox.tsx'),{exports,window:{requestAnimationFrame(){}},require(name){
+    if (name === './floating') return { useListboxPlacement: () => ({ placement: 'below', menuMaxHeight: 256 }) };
     if (name === './Icon') return { Icon: () => null };
     if (name === './DisclosureChevron') return { DisclosureChevron: () => null };
     if(name.endsWith('/dom/popup'))return{observePopupOwner:()=>()=>{}};

@@ -17,7 +17,7 @@
       background-color: var(--fh-card-pressed);
     }
 
-    .fh-combobox__menu {
+    .fh-floating-surface {
       background: var(--fh-panel-fill, var(--fh-canvas));
       border-color: var(--fh-panel-edge, var(--fh-border));
       border-radius: 12px;

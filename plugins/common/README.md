@@ -251,3 +251,11 @@ pnpm --filter @flowhub/plugin-common run test
 - `DetailActions` 提供带名称的操作组，保持 DOM 顺序并允许换行，权限、二次确认与请求由页面处理。对话框底部继续用 `DialogActions`。
 
 可运行示例见资源监控公共组件预览的「列表与详情」。
+
+### 图标、开关和浮层
+
+插件管理页通过 Ant Design ConfigProvider 为小号 Switch 配置 `fh-switch` 与 32 × 18 的轨道。轻量编辑器用 `<Checkbox role="switch" label="显示图标" checked={shown} onChange={setShown}/>`。两者使用同一份开关样式和主题色，分别保留组件库及原生表单的键盘、标签与禁用语义。普通复选框保持方形。
+
+`Icon` 包含 cpu、memory、disk、load、swap、rx、tx 等监控图标，默认 16px。请为外层图标按钮提供可访问名称。
+
+`Select` 和 `Combobox` 使用共同的列表定位逻辑。优先在滚动容器中展示，空间不足时借助原生 popover 保持弹窗内部的焦点与主题。操作菜单和帮助提示共享视口边界计算。四者都使用 `fh-floating-surface` 读取宿主面板材质，在资源监控的「控件与浮层」预览里可以切换明暗主题、材质和窗口宽度。

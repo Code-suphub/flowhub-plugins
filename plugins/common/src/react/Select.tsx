@@ -1,3 +1,4 @@
+import { useListboxPlacement } from "./floating";
 import {
   useEffect,
   useId,
@@ -92,8 +93,7 @@ export function Select({
   const scrollActiveRef = useRef(false);
   const restoreFocusRef = useRef(false);
   const [open, setOpen] = useState(false);
-  const [placement, setPlacement] = useState<"above" | "below">("below");
-  const [menuMaxHeight, setMenuMaxHeight] = useState(256);
+  const { placement, menuMaxHeight } = useListboxPlacement(open, shellRef, menuRef, options, fitMenuToContent);
   const selectedIndex = options.findIndex((option) => option.value === value);
   const [activeIndex, setActiveIndex] = useState(
     selectedIndex >= 0 ? selectedIndex : firstEnabledIndex(options),
@@ -132,104 +132,6 @@ export function Select({
     });
     return () => window.cancelAnimationFrame(frame);
   }, [open, disabled]);
-
-  useLayoutEffect(() => {
-    if (!open || !shellRef.current || !menuRef.current) return;
-
-    function measure(): void {
-      const shell = shellRef.current;
-      const menu = menuRef.current;
-      if (!shell || !menu) return;
-
-      const viewportBottom = window.innerHeight;
-      const viewportRight = document.documentElement.clientWidth || window.innerWidth;
-      let top = 0;
-      let bottom = viewportBottom;
-      let left = 0;
-      let right = viewportRight;
-      for (let parent = shell.parentElement; parent; parent = parent.parentElement) {
-        const { overflowX, overflowY } = window.getComputedStyle(parent);
-        const clipsY = /^(auto|scroll|hidden|clip|overlay)$/.test(overflowY);
-        const clipsX = fitMenuToContent && /^(auto|scroll|hidden|clip|overlay)$/.test(overflowX);
-        if (!clipsX && !clipsY) continue;
-        const bounds = parent.getBoundingClientRect();
-        if (clipsY) {
-          const innerTop = bounds.top + parent.clientTop;
-          top = Math.max(top, innerTop);
-          bottom = Math.min(bottom, innerTop + parent.clientHeight);
-        }
-        if (clipsX) {
-          const innerLeft = bounds.left + parent.clientLeft;
-          left = Math.max(left, innerLeft);
-          right = Math.min(right, innerLeft + parent.clientWidth);
-        }
-      }
-
-      const trigger = shell.getBoundingClientRect();
-      const anchorVisible = trigger.bottom > top && trigger.top < bottom;
-      const desiredHeight = Math.min(256, menu.scrollHeight);
-      const maxInlineSpace = Math.max(trigger.top - top, bottom - trigger.bottom) - 14;
-      const maxViewportSpace = Math.max(trigger.top, viewportBottom - trigger.bottom) - 14;
-      // 原生 popover 保留 DOM 层级和主题继承，同时可在模态弹窗内脱离裁切。
-      // 容器内能显示至少两行时保留原位，较长的菜单仍可自行滚动。
-      const needsSpace = anchorVisible && Math.min(desiredHeight, 96) > maxInlineSpace;
-      const lift = needsSpace && maxViewportSpace > maxInlineSpace
-        && typeof menu.showPopover === "function";
-      if (lift) {
-        if (!menu.hasAttribute("popover")) {
-          menu.setAttribute("popover", "manual");
-          menu.showPopover();
-        }
-        top = 0;
-        bottom = viewportBottom;
-        left = 0;
-        right = viewportRight;
-      } else {
-        menu.removeAttribute("popover");
-      }
-
-      const spaceAbove = Math.max(0, trigger.top - top - 14);
-      const spaceBelow = Math.max(0, bottom - trigger.bottom - 14);
-      const nextPlacement = spaceBelow < desiredHeight && spaceAbove > spaceBelow ? "above" : "below";
-      // 无法脱离裁切时，允许菜单覆盖触发器附近的空间，避免只剩几像素可滚动。
-      const overlap = needsSpace && !lift;
-      const inlineHeight = Math.max(0, bottom - top - 8);
-      const inlineTop = Math.max(top + 4, Math.min(trigger.bottom + 6, bottom - 4 - Math.min(desiredHeight, inlineHeight)));
-      const origin = trigger.left + shell.clientLeft;
-      Object.assign(menu.style, {
-        position: lift ? "fixed" : "",
-        margin: lift || overlap ? "0" : "",
-        top: lift ? (nextPlacement === "below" ? `${trigger.bottom + 6}px` : "auto")
-          : overlap ? `${inlineTop - trigger.top - shell.clientTop}px` : "",
-        bottom: lift || overlap ? (lift && nextPlacement === "above" ? `${viewportBottom - trigger.top + 6}px` : "auto") : "",
-        right: lift ? "auto" : "",
-        width: lift && !fitMenuToContent ? `${Math.min(shell.clientWidth, viewportRight - 8)}px` : "",
-        minWidth: lift && fitMenuToContent ? `${Math.min(shell.clientWidth, viewportRight - 8)}px` : "",
-      });
-      if (fitMenuToContent) {
-        left += 4;
-        right -= 4;
-        menu.style.setProperty("--fh-menu-available-width", `${Math.max(0, right - left)}px`);
-      }
-      if (lift || fitMenuToContent) {
-        const menuLeft = Math.max(left, Math.min(origin, right - menu.offsetWidth));
-        menu.style.left = `${lift ? menuLeft : menuLeft - origin}px`;
-      } else {
-        menu.style.left = "";
-      }
-      setPlacement(nextPlacement);
-      const availableHeight = overlap ? inlineHeight : nextPlacement === "above" ? spaceAbove : spaceBelow;
-      setMenuMaxHeight(Math.min(256, menu.scrollHeight, availableHeight));
-    }
-
-    measure();
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, true);
-    return () => {
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure, true);
-    };
-  }, [open, fitMenuToContent, options]);
 
   useLayoutEffect(() => {
     if (!open || !scrollActiveRef.current || !menuRef.current || !activeOptionId) return;
@@ -367,7 +269,7 @@ export function Select({
           data-fit-content={fitMenuToContent || undefined}
           style={{ maxHeight: menuMaxHeight, overscrollBehavior: "contain" }}
           className={cx(
-            "fh-select__menu absolute z-50 box-border overflow-y-auto rounded-[10px] border border-[var(--fh-border,#355442)] bg-[var(--fh-canvas,#0b1711)] p-1.5 text-sm text-[var(--fh-text,#dce9e0)] outline-none shadow-[var(--fh-popover-shadow,0_8px_24px_rgba(0,0,0,0.22))]",
+            "fh-select__menu fh-floating-surface absolute z-50 box-border overflow-y-auto rounded-[10px] border border-[var(--fh-border,#355442)] bg-[var(--fh-canvas,#0b1711)] p-1.5 text-sm text-[var(--fh-text,#dce9e0)] outline-none shadow-[var(--fh-popover-shadow,0_8px_24px_rgba(0,0,0,0.22))]",
             fitMenuToContent
               ? "w-max min-w-[min(100%,var(--fh-menu-available-width,100%))] max-w-[min(20rem,var(--fh-menu-available-width,calc(100vw_-_8px)))]"
               : "w-full",

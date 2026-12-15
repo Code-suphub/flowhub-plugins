@@ -246,25 +246,6 @@ dialog.host-editor .host-editor__tab-trigger { min-height: 39px; padding: 0 13px
   min-height: 0;
   color: var(--fh-text);
 }
-.host-editor__check-row .host-editor__checkbox {
-  width: 32px;
-  height: 19px;
-  border-radius: 12px;
-  background: var(--fh-border);
-  border: none;
-  padding: 2px;
-}
-.host-editor__check-row .host-editor__checkbox:checked { background: var(--fh-accent); }
-.host-editor__checkbox::before {
-  display: block;
-  content: "";
-  background: #fff;
-  border-radius: 50%;
-  box-shadow: 0 1px 2px #0002;
-  width: 15px;
-  height: 15px;
-}
-.host-editor__checkbox:checked::before { transform: translateX(13px); }
 .host-editor__network { margin-top: 15px; padding-top: 10px; }
 .host-editor__network > summary {
   color: var(--fh-text);

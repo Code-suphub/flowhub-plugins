@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 
+import "./switch.css";
 import { cx } from "./cx";
 
 export interface CheckboxProps
@@ -53,7 +54,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
         checked={checked}
         disabled={disabled}
         onChange={handleChange}
-        className={cx(
+        className={props.role === "switch" ? cx("fh-switch", className) : cx(
           "peer h-5 w-5 shrink-0 cursor-pointer appearance-none rounded-[5px] border border-[var(--fh-border,#496354)] bg-[var(--fh-canvas,#0b1711)] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors",
           "checked:border-[var(--fh-accent,#a9e8bc)] checked:bg-[var(--fh-accent,#a9e8bc)]",
           "checked:bg-[linear-gradient(135deg,transparent_44%,var(--fh-on-accent,#08140d)_44%,var(--fh-on-accent,#08140d)_56%,transparent_56%),linear-gradient(45deg,transparent_44%,var(--fh-on-accent,#08140d)_44%,var(--fh-on-accent,#08140d)_60%,transparent_60%)]",

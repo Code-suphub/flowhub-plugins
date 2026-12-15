@@ -1,3 +1,4 @@
+import { floatingPosition, followAnchor } from './floating';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button';
@@ -38,15 +39,15 @@ export function DropdownMenu({ label, ariaLabel, items, className, showChevron =
     if (!trigger.current || !menu.current) return;
     const anchor = trigger.current!.getBoundingClientRect();
     const box = menu.current!.getBoundingClientRect();
-    if (!anchor.width || anchor.bottom < 0 || anchor.top > innerHeight) { close(); return; }
-    setPosition({ left: Math.max(8, Math.min(innerWidth - box.width - 8, anchor.right - box.width)),
-      top: Math.max(8, Math.min(innerHeight - box.height - 8, anchor.bottom + box.height + 6 > innerHeight ? anchor.top - box.height - 6 : anchor.bottom + 6)) });
+    if (!anchor.width || anchor.bottom < 0 || anchor.top > window.innerHeight || anchor.right < 0 || anchor.left > window.innerWidth) { close(); return; }
+    setPosition(floatingPosition(anchor, box.width, box.height));
   }
   useLayoutEffect(() => {
     if (!open) return;
-    positionMenu();
+    const release = followAnchor(trigger.current!, menu.current!, positionMenu);
     const buttons = enabled();
     ((firstFocus.current === 'last' ? buttons.at(-1) : buttons[0]) ?? menu.current)?.focus({ preventScroll: true });
+    return release;
   }, [open]);
   useEffect(() => {
     if (!open) return;
@@ -54,15 +55,10 @@ export function DropdownMenu({ label, ariaLabel, items, className, showChevron =
     const outside = (event: PointerEvent) => {
       if (!menu.current?.contains(event.target as Node) && !trigger.current?.contains(event.target as Node)) close();
     };
-    const scroll = (event: Event) => { if (!menu.current?.contains(event.target as Node)) positionMenu(); };
     document.addEventListener('pointerdown', outside);
-    window.addEventListener('resize', positionMenu);
-    window.addEventListener('scroll', scroll, true);
     return () => {
       stopWatching?.();
       document.removeEventListener('pointerdown', outside);
-      window.removeEventListener('resize', positionMenu);
-      window.removeEventListener('scroll', scroll, true);
     };
   }, [open]);
   return <>
@@ -72,7 +68,7 @@ export function DropdownMenu({ label, ariaLabel, items, className, showChevron =
       {label}{showChevron?<DisclosureChevron/>:null}
     </Button>
     {open ? createPortal(<div ref={menu} id={id} role="menu" tabIndex={-1} aria-label={ariaLabel}
-      className="fh-dropdown-menu fixed z-[1000] grid min-w-[136px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] gap-1 overflow-auto rounded-lg border border-[var(--fh-border,#355442)] bg-[var(--fh-surface,#101f17)] p-1 outline-none shadow-[var(--fh-popover-shadow,0_8px_24px_rgba(0,0,0,0.22))]"
+      className="fh-dropdown-menu fh-floating-surface fixed z-[1000] grid min-w-[136px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] gap-1 overflow-auto rounded-lg border border-[var(--fh-border,#355442)] bg-[var(--fh-surface,#101f17)] p-1 outline-none shadow-[var(--fh-popover-shadow,0_8px_24px_rgba(0,0,0,0.22))]"
       style={position}
       onBlur={event => { if (event.relatedTarget !== trigger.current && !event.currentTarget.contains(event.relatedTarget as Node | null)) close(); }}
       onKeyDown={event => {

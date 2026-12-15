@@ -1,7 +1,7 @@
+import { useListboxPlacement } from "./floating";
 import {
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -94,8 +94,6 @@ function ComboboxControl({
   const scrollActiveRef = useRef(false);
   const keyboardSelectionRef = useRef(false);
   const [open, setOpen] = useState(false);
-  const [menuPlacement, setMenuPlacement] = useState<"above" | "below">("below");
-  const [menuMaxHeight, setMenuMaxHeight] = useState(256);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const selectedOption = options.find((option) => option.value === value);
@@ -140,21 +138,7 @@ function ComboboxControl({
       ? current : filteredOptions.findIndex((option) => !option.disabled));
   }, [filteredOptions]);
 
-  useLayoutEffect(() => {
-    if (!open || !shellRef.current) return;
-    const shell = shellRef.current;
-    let scrollParent = shell.parentElement;
-    while (scrollParent && !/(auto|scroll)/.test(getComputedStyle(scrollParent).overflowY)) scrollParent = scrollParent.parentElement;
-    const boundary = scrollParent?.getBoundingClientRect();
-    const trigger = shell.getBoundingClientRect();
-    const top = Math.max(0, boundary?.top ?? 0) + 8;
-    const bottom = Math.min(window.innerHeight, boundary?.bottom ?? window.innerHeight) - 8;
-    const above = Math.max(0, trigger.top - top - 6);
-    const below = Math.max(0, bottom - trigger.bottom - 6);
-    const placement = below < 256 && above > below ? "above" : "below";
-    setMenuPlacement(placement);
-    setMenuMaxHeight(Math.min(256, placement === "above" ? above : below));
-  }, [open]);
+  const { placement: menuPlacement, menuMaxHeight } = useListboxPlacement(open, shellRef, menuRef, filteredOptions);
 
   useEffect(() => {
     if (!scrollActiveRef.current || !activeOptionId || !menuRef.current) return;
@@ -290,7 +274,7 @@ function ComboboxControl({
       </div>
 
       {open && !disabled ? (
-        <div ref={menuRef} style={{ maxHeight: menuMaxHeight, overscrollBehavior: 'contain' }} className={cx("fh-combobox__menu absolute z-50 w-full overflow-y-auto rounded-[10px] border border-[var(--fh-border,#355442)] bg-[var(--fh-canvas,#0b1711)] p-1.5 text-sm text-[var(--fh-text,#dce9e0)] shadow-[0_18px_50px_rgba(0,0,0,0.42)]", menuPlacement === "above" ? "bottom-full mb-1.5" : "top-full mt-1.5", menuClassName)}>
+        <div ref={menuRef} style={{ maxHeight: menuMaxHeight, overscrollBehavior: 'contain' }} className={cx("fh-combobox__menu fh-floating-surface absolute z-50 w-full overflow-y-auto rounded-[10px] border border-[var(--fh-border,#355442)] bg-[var(--fh-canvas,#0b1711)] p-1.5 text-sm text-[var(--fh-text,#dce9e0)] shadow-[0_18px_50px_rgba(0,0,0,0.42)]", menuPlacement === "above" ? "bottom-full mb-1.5" : "top-full mt-1.5", menuClassName)}>
         {multipleValue ? <div className="flex items-center justify-between gap-2 px-2 py-1">
           <Button size="sm" variant="ghost" disabled={disabled || !filteredOptions.some(option => !isDisabled(option) && !isSelected(option))} onMouseDown={event => event.preventDefault()} onClick={() => onMultipleChange?.([...new Set([...multipleValue, ...filteredOptions.filter(option => !option.disabled).map(option => option.value)])].slice(0, maxSelected))}>选择筛选结果</Button>
           <Button size="sm" variant="ghost" disabled={disabled || !multipleValue.length} onMouseDown={event => event.preventDefault()} onClick={() => onMultipleChange?.([])}>清空</Button>

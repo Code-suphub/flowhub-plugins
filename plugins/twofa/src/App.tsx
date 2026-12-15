@@ -51,9 +51,7 @@ function AccountList({accounts, cache, onEdit, onRemove}: {
       return <li key={account.name} className="account-row">
         <div className="account-identity"><span className="service-avatar" aria-hidden="true">{(account.issuer || account.name).trim().slice(0,2).toLocaleUpperCase()}</span><div className="min-w-0"><strong>{account.issuer || account.name}</strong>{account.issuer ? <span className="muted">{account.name}</span> : null}</div></div>
         <div className="account-timer" role="progressbar" aria-label={`${account.name}到期时间`} aria-valuemin={0} aria-valuemax={period} aria-valuenow={remaining} aria-valuetext={remaining?`${remaining} 秒后更新`:'正在更新'} style={{'--otp-progress':`${Math.min(1,remaining/period)*100}%`} as CSSProperties}><span>{remaining || '…'}</span></div>
-        <DropdownMenu className="account-menu" label={<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
-          <circle cx="4" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="14" cy="9" r="1.5"/>
-        </svg>} ariaLabel={`${account.name}更多操作`} items={[
+        <DropdownMenu className="account-menu" label={<Icon name="more" size={18}/>} ariaLabel={`${account.name}更多操作`} items={[
           {id: 'edit', label: '编辑', onSelect: () => onEdit(account)},
           {id: 'remove', label: '删除', danger: true, onSelect: () => onRemove(account)}
         ]}/>

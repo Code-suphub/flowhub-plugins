@@ -1,7 +1,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Modal, Table} from 'antd';
-import { SideNavigation, DisclosureButton, ListAction, DetailActions, formatTimestamp, formatRate, formatUptime, Button, Combobox, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import {Modal, Table, Switch} from 'antd';
+import { Checkbox, Select, DropdownMenu, HelpPopover, SideNavigation, DisclosureButton, ListAction, DetailActions, formatTimestamp, formatRate, formatUptime, Button, Combobox, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
 import {LayoutSample} from './LayoutSample';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
@@ -48,17 +48,56 @@ function Gallery() {
       </Toolbar>
     </PageHeader>
     <SegmentedControl label="预览页面" value={page} onChange={setPage} options={[
-      {value:'table',label:'表格与弹层'},{value:'browse',label:'列表与详情'},{value:'history',label:'整机趋势'},{value:'series',label:'采样曲线'},{value:'editor',label:'组件设置'},
+      {value:'table',label:'表格与弹层'},{value:'browse',label:'列表与详情'},{value:'controls',label:'控件与浮层'},{value:'history',label:'整机趋势'},{value:'series',label:'采样曲线'},{value:'editor',label:'组件设置'},
     ]}/>
     <div className="stage" data-mode={mode}>
       <iframe ref={frame} onLoad={syncMaterial} title="正式组件交互示例" src={src.href} style={{width}}/>
     </div>
     <p>模拟数据 · {page==='history'?'切换整机指标和时间范围，聚焦曲线后可用方向键查看采样。':
+      page==='controls'?'滚动指标列表后打开下拉框，试试搜索、方向键和 Esc。设置只影响当前预览。':
       page==='browse'?'切换分组、收起列表或选择应用，标记只在本次预览中保留。':
       page==='series'?'用方向键或悬停查看读数。清空与恢复只影响本页的模拟记录。':
       page==='editor'?'调整显示指标和顺序，卡片随草稿更新。切换页面将重置草稿。':
       '点击列名排序，窄窗内可横向滚动，按 Esc 关闭弹层。'}</p>
   </main>;
+}
+
+const indicators=[
+  {value:'cpu',label:'CPU'}, {value:'memory',label:'内存'}, {value:'disk',label:'磁盘'},
+  {value:'swap',label:'交换空间'}, {value:'load',label:'负载'}, {value:'rx',label:'下载速率'}, {value:'tx',label:'上传速率'},
+] as const;
+
+function ControlsSample() {
+  const [metric,setMetric]=useState('cpu');
+  const [showIcons,setShowIcons]=useState(true);
+  const [showValues,setShowValues]=useState(true);
+  const values=['12.4%', '8.9 GiB', '62%', '512 MiB', '0.73', '328 KB/s', '24 KB/s'];
+  return <Theme>
+    <PageHeader title="监控指标" className="sample-header">
+      <Toolbar label="指标设置" appearance="plain">
+        <HelpPopover label="指标说明" placement="bottomRight">列表显示模拟读数，选中的指标会排在最前面。</HelpPopover>
+        <DropdownMenu label={<Icon name="more"/>} ariaLabel="更多设置" items={[
+          {id:'reset',label:'恢复默认',onSelect:()=>{setShowValues(true);setShowIcons(true);setMetric('cpu');}},
+          {id:'hide',label:'隐藏读数',onSelect:()=>setShowValues(false)},
+        ]}/>
+      </Toolbar>
+    </PageHeader>
+    <section className="sample-body">
+      <Toolbar label="指标显示" appearance="plain">
+        <Checkbox role="switch" label="显示图标" checked={showIcons} onChange={setShowIcons}/>
+        <label className="sample-reading"><Switch aria-label="显示读数" checked={showValues} onChange={setShowValues}/>显示读数</label>
+      </Toolbar>
+      <div className="sample-metrics">
+        {indicators.map(({value,label},i)=><div className="sample-reading" key={value} style={{order:value===metric?-1:0}}>
+          {showIcons&&<Icon name={value}/>}{label}{showValues&&<strong>{values[i]}</strong>}
+        </div>)}
+      </div>
+      <div className="sample-selectors">
+        <Select aria-label="首选指标" value={metric} options={[...indicators]} onChange={setMetric}/>
+        <Combobox aria-label="查找指标" value={metric} options={[...indicators]} onChange={setMetric}/>
+      </div>
+    </section>
+  </Theme>;
 }
 
 function BrowseSample() {
@@ -295,4 +334,4 @@ if (sample) {
 }
 const page=params.get('page');
 createRoot(document.getElementById('root')!).render(!sample?<Gallery/>:
-  page==='browse'?<BrowseSample/>:page==='series'?<SeriesSample/>:page==='history'||page==='editor'?<Theme><LayoutSample editor={page==='editor'}/></Theme>:<Sample/>);
+  page==='controls'?<ControlsSample/>:page==='browse'?<BrowseSample/>:page==='series'?<SeriesSample/>:page==='history'||page==='editor'?<Theme><LayoutSample editor={page==='editor'}/></Theme>:<Sample/>);

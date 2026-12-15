@@ -26,6 +26,47 @@ beforeEach(() => {
   createDocument();
   root = createRoot(document.getElementById("root"));
 });
+
+test("搜索下拉随容器滚动和窗口缩放翻转，保持搜索词和选项焦点", async () => {
+  let top = 420;
+  const options = Array.from({length:10}, (_,i) => ({value:String(i),label:"指标"+i}));
+  await render(h("div", {id:"scroller", style:{overflowY:"auto"}},
+    h(Combobox, {value:"0",options,onChange:()=>assert.fail("重新定位不能选择选项")})));
+  const parent = query("#scroller");
+  parent.getBoundingClientRect = () => ({top:0,bottom:500});
+  Object.defineProperty(parent, "clientHeight", {value:500});
+  query(".fh-combobox").getBoundingClientRect = () => ({top, bottom:top+36, left:10, right:180});
+  const input = query('[role="combobox"]');
+  await press(input,"ArrowDown");
+  const menu = query(".fh-floating-surface");
+  const active = input.getAttribute("aria-activedescendant");
+  const value = input.value;
+  assert.ok(menu.classList.contains("bottom-full"));
+  top = 60;
+  await act(() => parent.dispatchEvent(new window.Event("scroll")));
+  assert.ok(menu.classList.contains("top-full"));
+  top = 200;
+  window.innerHeight = 270;
+  await act(() => window.dispatchEvent(new window.Event("resize")));
+  assert.ok(menu.classList.contains("bottom-full"));
+  assert.equal(input.getAttribute("aria-activedescendant"), active);
+  assert.equal(input.value,value);
+  await press(input,"Escape");
+  assert.equal(query(".fh-floating-surface"),null);
+});
+
+test("监控图标复用同一尺寸和描边，不重复朗读装饰图标", async () => {
+  const names = ["cpu","memory","disk","load","swap","rx","tx"];
+  await render(h("div",null,names.map(name=>h(Icon,{key:name,name}))));
+  const icons = [...document.querySelectorAll("svg")];
+  assert.equal(icons.length,names.length);
+  assert.equal(new Set(icons.map(icon=>icon.querySelector("path").getAttribute("d"))).size,names.length);
+  for (const icon of icons) {
+    assert.equal(icon.getAttribute("width"),"16");
+    assert.equal(icon.getAttribute("stroke-width"),"1.8");
+    assert.equal(icon.getAttribute("aria-hidden"),"true");
+  }
+});
 afterEach(async () => {
   await act(() => root.unmount());
   window.close();
