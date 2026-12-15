@@ -3,7 +3,7 @@ import {Alert,ConfigProvider,Descriptions,Drawer,Modal,Switch,Table,Tabs,Tag,the
 import type {TableColumnsType,TableProps,TabsProps} from 'antd';
 import {StyleProvider} from '@ant-design/cssinjs';
 import {createCommonAntdTheme} from '@local/common-components/react/antd';
-import { Icon, DetailActions, ListAction, formatTimestamp, Button,RefreshButton,DropdownMenu,Select,PageHeader,Toolbar,StatusDot,ItemCount} from '@flowhub/plugin-common/react';
+import { scheduleSearch, pollWhileVisible, NoMatches, Icon, DetailActions, ListAction, formatTimestamp, Button,RefreshButton,DropdownMenu,Select,PageHeader,Toolbar,StatusDot,ItemCount} from '@flowhub/plugin-common/react';
 import type {DropdownMenuItem} from '@flowhub/plugin-common/react';
 import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailControls,detailFrom,filterProcesses,filterRanking,instanceStopReason,matchesProcess,newerSnapshot,rankingFrom,processKey,processName,sortProcesses,updateDetail} from './model';
 import {AppMark,applicationIdentity,useApplications} from './applications';
@@ -93,6 +93,8 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
   const [data,setData]=useState<RankingSnapshot>();
   const dataRef=useRef<RankingSnapshot|undefined>(undefined);
   const [error,setError]=useState<DisplayError>('');const [notice,setNotice]=useState('');
+  const rankingSearch=useRef<HTMLInputElement>(null);
+  const processSearch=useRef<HTMLInputElement>(null);
   const [query,setQuery]=useState('');const deferredQuery=useDeferredValue(query);
   const {key:savedSortKey,order:sortOrder}=data?.sorting??defaultRankingOrder;
   const sortKey=savedSortKey==='accounting'?'footprint':savedSortKey;
@@ -366,14 +368,12 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
   useEffect(()=>{
     if(searchSelection.current===deferredQuery)return;
     searchSelection.current=deferredQuery;
-    const timer=setTimeout(()=>{if(!document.hidden)void refresh();},120);return()=>clearTimeout(timer);
+    return scheduleSearch(deferredQuery,()=>{if(!document.hidden)void refresh();});
   },[api,deferredQuery]);
   useEffect(()=>{
-    alive.current=true;let timer:ReturnType<typeof setTimeout>|undefined;let running=false;
-    async function tick(){if(running)return;running=true;clearTimeout(timer);try{if(!document.hidden)await Promise.all([refresh(),readDetail()]);}finally{running=false;if(alive.current)timer=setTimeout(tick,5000);}}
-    const visible=()=>{if(!document.hidden){clearTimeout(timer);void tick();}};
-    void tick();document.addEventListener('visibilitychange',visible);
-    return()=>{alive.current=false;contextGeneration.current++;clearTimeout(timer);clearTimeout(transitionTimer.current);pendingTransition.current=undefined;document.removeEventListener('visibilitychange',visible);};
+    alive.current=true;
+    const stop=pollWhileVisible(5000,async()=>{await Promise.all([refresh(),readDetail()]);},{afterRead:true});
+    return()=>{alive.current=false;contextGeneration.current++;stop();clearTimeout(transitionTimer.current);pendingTransition.current=undefined;};
   },[api]);
   useEffect(()=>{if(!plan&&!quitPlan)return;const update=()=>setRemaining(Math.max(0,Math.ceil((expires-Date.now())/1000)));update();const timer=setInterval(update,500);return()=>clearInterval(timer);},[plan,quitPlan,expires]);
 
@@ -871,7 +871,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
       <Table<Process> className="detail-list-table" size="small" dataSource={visibleProcesses} {...processTableOptions()}
         onChange={changeProcessSort} sortDirections={processSortDirections} showSorterTooltip={{target:'sorter-icon'}}
         pagination={{pageSize:12,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:520,y:'100%'}}
-        locale={{emptyText:'没有匹配的进程',triggerDesc:'点击降序',triggerAsc:'点击升序'}}/>
+        locale={{emptyText:filteringProcesses?<NoMatches title="没有匹配的进程" reset={()=>{setProcessQuery('');setProcessFilter('all');processSearch.current?.focus();}}/>:'没有匹配的进程',triggerDesc:'点击降序',triggerAsc:'点击升序'}}/>
     </>,
   };
   const instanceCount=detail?.instances?.length??0;
@@ -884,7 +884,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
       pagination={{pageSize:8,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:560,y:'100%'}} locale={{emptyText:'暂无运行实例'}}/>,
   };
   const tabExtra=activeTab==='processes'?<div className="process-filters">
-    <SearchInput className="search-input" aria-label="搜索详情进程" placeholder="筛选进程名、PID、路径"
+    <SearchInput ref={processSearch} className="search-input" aria-label="搜索详情进程" placeholder="筛选进程名、PID、路径"
       value={processQuery} onChange={event=>setProcessQuery(event.target.value)} onClear={()=>setProcessQuery('')}/>
     <Select className="process-filter-select" aria-label="进程快捷筛选"
       options={processFilters.map(option=>({...option,disabled:option.value==='unmapped'&&!contexts}))}
@@ -1029,7 +1029,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     {actionNotice?<Alert type="success" showIcon title={actionNotice} className="mb-3"/>:null}
     {stale?<Alert type="warning" showIcon title="数据已过期，请刷新后再操作。" className="mb-3"/>:null}
     <Toolbar appearance="plain" label="应用筛选" className="mb-3">
-      <SearchInput className="search-input" aria-label="搜索应用、进程、PID 或路径" maxLength={4096} placeholder="搜索应用、进程、PID 或路径"
+      <SearchInput ref={rankingSearch} className="search-input" aria-label="搜索应用、进程、PID 或路径" maxLength={4096} placeholder="搜索应用、进程、PID 或路径"
         value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>
       <label className="flex items-center gap-2 muted text-xs" title="同步应用到桌面卡片"><Switch size="small" aria-label="包含系统进程" checked={system} loading={viewSaving} disabled={!data} onChange={includeSystem=>void changeView({includeSystem})}/>包含系统进程</label>
       <div className="flex items-center gap-1.5 muted text-xs ml-auto">
@@ -1044,7 +1044,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
         </InfoPopover>
       </div>
     </Toolbar>
-    <Table<GroupSummary> className="ranking-table" size="small" rowKey="id" columns={columns} dataSource={groups} onChange={changeSort} sortDirections={['descend','ascend','descend']} showSorterTooltip={{target:'sorter-icon'}} loading={!data&&!error} scroll={{x:430}} pagination={{pageSize:20,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} locale={{emptyText:query?'没有匹配的应用或进程':'暂无应用数据',triggerDesc:'点击降序',triggerAsc:'点击升序'}}/>
+    <Table<GroupSummary> className="ranking-table" size="small" rowKey="id" columns={columns} dataSource={groups} onChange={changeSort} sortDirections={['descend','ascend','descend']} showSorterTooltip={{target:'sorter-icon'}} loading={!data&&!error} scroll={{x:430}} pagination={{pageSize:20,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} locale={{emptyText:query?<NoMatches title="没有匹配的应用或进程" label="清空搜索" reset={()=>{setQuery('');rankingSearch.current?.focus();}}/>:'暂无应用数据',triggerDesc:'点击降序',triggerAsc:'点击升序'}}/>
 
     <Modal title={<span className="sr-only">{detailIdentity?.name??detail?.name??'进程详情'}</span>}
       open={!!detailId} onCancel={closeDetail} closable={false} keyboard={!rowDrawer&&!rowDetail}

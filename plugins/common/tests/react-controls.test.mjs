@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { pollWhileVisible, LoadFeedback, DialogShell, formatBytes, formatPercent, DetailActions, DisclosureButton, ListAction, SideNavigation, formatGiB, formatTimestamp, formatUptime, formatRate, Combobox, HistoryChart, historyAxis, Icon, DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { useSettingsSave, useQueryRead, useNotice, NoticeBanner, pollWhileVisible, LoadFeedback, DialogShell, formatBytes, formatPercent, DetailActions, DisclosureButton, ListAction, SideNavigation, formatGiB, formatTimestamp, formatUptime, formatRate, Combobox, HistoryChart, historyAxis, Icon, DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -1064,4 +1064,88 @@ test("百分比允许多核读数，内存和镜像分别使用二进制和十�
   assert.equal(formatBytes(1024**3,"memory"),"1.00 GiB");
   assert.equal(formatBytes(10**9,"decimal"),"1.00 GB");
   assert.equal(formatBytes(NaN,"decimal","未知"),"未知");
+});
+
+test("连续保存串行合并，旧写入失败也不覆盖最新快照，重试只写最后一份", async () => {
+  const writes=[];
+  let settings;
+  function View() {
+    settings=useSettingsSave(value=>new Promise((resolve,reject)=>writes.push({value,resolve,reject})));
+    return null;
+  }
+  await render(h(View));
+  await act(()=>{void settings.save(1);void settings.save(2);void settings.save(3);});
+  assert.equal(settings.state,"saving");
+  assert.deepEqual(writes.map(w=>w.value),[1]);
+  await act(()=>writes[0].reject(Error("old")));
+  assert.deepEqual(writes.map(w=>w.value),[1,3]);
+  assert.equal(settings.state,"saving");
+  await act(()=>writes[1].reject(Error("offline")));
+  assert.equal(settings.state,"failed");
+  await act(()=>settings.retry());
+  assert.equal(writes[2].value,3);
+  await act(()=>writes[2].resolve());
+  assert.equal(settings.state,"idle");
+});
+
+test("查询共享同一在途读取，切换目标忽略旧结果，暂停保留原行",async()=>{
+  let result;
+  const pending=[];
+  const read=()=>new Promise(resolve=>pending.push(resolve));
+  function View({id,enabled=true}) {
+    result=useQueryRead({key:id,read,enabled});
+    return h("div",null,result.data);
+  }
+  await render(h(View,{id:"a"}));
+  await act(()=>result.retry());
+  assert.equal(pending.length,1);
+  await render(h(View,{id:"b"}));
+  await act(()=>pending[1]("乙"));
+  await act(()=>pending[0]("甲"));
+  assert.equal(result.data,"乙");
+  await render(h(View,{id:"b",enabled:false}));
+  assert.equal(result.data,"乙");
+  await render(h(View,{id:"a"}));
+  assert.equal(result.data,undefined);
+  await act(()=>root.render(null));
+  await act(()=>pending[2]("晚到"));
+});
+
+test("通知刷新重置计时，旧定时器不能清掉新提示，告警保留到手动关闭",async()=>{
+  let feedback;
+  const timers=[];
+  window.setTimeout=(fn,ms)=>{timers.push({fn,ms});return timers.length;};
+  window.clearTimeout=()=>{};
+  function View(){feedback=useNotice();return h(NoticeBanner,feedback);}
+  await render(h(View));
+  await act(()=>feedback.notify("保存完成","success"));
+  await act(()=>feedback.notify("再次保存","success"));
+  assert.deepEqual(timers.map(x=>x.ms),[4000,4000]);
+  await act(()=>timers[0].fn());
+  assert.equal(query('[role=status]').textContent,"再次保存");
+  await act(()=>feedback.notify("需要注意","warning"));
+  await act(()=>timers[1].fn());
+  assert.equal(query('[role=alert]').textContent,"需要注意");
+  assert.equal(timers.length,2);
+  await click(query('[aria-label="关闭通知"]'));
+  assert.equal(query(".fh-notice"),null);
+});
+
+test("慢读取完成后才计时，隐藏取消定时，重新显示立即读取", async t=>{
+  const timers=new Map(), reads=[];
+  let sequence=0;
+  t.mock.method(globalThis,"setTimeout",(fn,ms)=>{timers.set(++sequence,{fn,ms});return sequence;});
+  t.mock.method(globalThis,"clearTimeout",id=>timers.delete(id));
+  const stop=pollWhileVisible(5000,()=>new Promise(resolve=>reads.push(resolve)),{afterRead:true});
+  assert.equal(timers.size,0);
+  reads[0]();await Promise.resolve();
+  assert.equal(timers.get(sequence).ms,5000);
+  const hide=value=>{
+    Object.defineProperty(document,"hidden",{value,configurable:true});
+    document.dispatchEvent(new window.Event("visibilitychange"));
+  };
+  hide(true);assert.equal(timers.size,0);
+  hide(false);assert.equal(reads.length,2);
+  stop();reads[1]();await Promise.resolve();
+  assert.equal(timers.size,0);
 });

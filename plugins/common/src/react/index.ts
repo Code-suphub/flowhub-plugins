@@ -88,3 +88,7 @@ export * from "./SettingRow";
 export * from "./RefreshButton";
 export * from "./FilterBar";
 export { isComposingKey, useInputGuard } from "./keyboard";
+export { useNotice, NoticeBanner, useSettingsSave, SettingsFeedback } from "./Feedback";
+export { useQueryRead, NoMatches } from "./QueryRead";
+export { useDraftClose } from "./DraftClose";
+export { scheduleSearch } from "./search-delay";

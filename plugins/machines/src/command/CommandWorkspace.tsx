@@ -1,7 +1,7 @@
 import { JobStatus } from '../history/JobStatus';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  isComposingKey,
+  useNotice, isComposingKey,
   formatTimestamp,
   Button,
   Checkbox,
@@ -181,7 +181,8 @@ export function CommandWorkspace({ api, run, active = true, selectedHostIds, onS
   const [jobs, setJobs] = useState<readonly CommandJob[]>([]);
   const visibleJobs = useMemo(() => selected.size ? jobs.filter(job => selected.has(job.hostId)) : jobs, [jobs, selected]);
   const [running, setRunning] = useState(false);
-  const [notice, setNotice] = useState('');
+  const {notice: feedbackNotice, notify: setNotice} = useNotice();
+  const notice = feedbackNotice?.text;
   const [error, setError] = useState('');
   const [workspaceView, setWorkspaceView] = useState<'execute' | 'templates' | 'sessions'>('execute');
   const [templateBusy, setTemplateBusy] = useState(false);
@@ -220,11 +221,7 @@ export function CommandWorkspace({ api, run, active = true, selectedHostIds, onS
     return () => { loadVersion.current++; };
   }, [active, load, refreshToken]);
   useEffect(() => { if (!active) setWorkspaceView('execute'); }, [active]);
-  useEffect(() => {
-    if (!notice) return;
-    const timeout = setTimeout(() => setNotice(''), 6000);
-    return () => clearTimeout(timeout);
-  }, [notice]);
+
 
   const [configFile, setConfigFile] = useState('');
   const [sharedSessions, setSharedSessions] = useState<{id:string;alias:string;type:string;attached:boolean;busy:boolean;dead:boolean;config_file:string}[]>([]);
@@ -321,7 +318,7 @@ export function CommandWorkspace({ api, run, active = true, selectedHostIds, onS
     if (hostList.length === 1 && hostList[0]?.bastion) await sessionAction('bastionState');
     const rejected = results.filter((result) => result.status === 'rejected').length;
     const unsuccessful = results.filter((result) => result.status === 'fulfilled' && result.value.status && result.value.status !== 'success').length;
-    setNotice(`任务结束：${results.length - rejected - unsuccessful} 成功，${unsuccessful} 未成功，${rejected} 未提交。目标：${hostList.map(host => host.alias).join('、')}`);
+    setNotice(`任务结束：${results.length - rejected - unsuccessful} 成功，${unsuccessful} 未成功，${rejected} 未提交。目标：${hostList.map(host => host.alias).join('、')}`, rejected || unsuccessful ? 'warning' : 'success');
     if (rejected || unsuccessful) {
       const failed = results.find((result) => result.status === 'rejected' || (result.status === 'fulfilled' && result.value.status && result.value.status !== 'success'));
       setError(failed?.status === 'rejected' ? errorText(failed.reason) : failed?.status === 'fulfilled' && failed.value.stderr ? failed.value.stderr : '部分命令未成功，请查看执行记录或控制台输出。');

@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
-import { formatTimestamp, FormSection,Button,SegmentedControl,SettingRow,WidgetCard,WidgetCardBody,DialogShell,DisclosureChevron} from '@flowhub/plugin-common/react';
+import { pollWhileVisible, useSettingsSave, SettingsFeedback, formatTimestamp, FormSection,Button,SegmentedControl,SettingRow,WidgetCard,WidgetCardBody,DialogShell,DisclosureChevron} from '@flowhub/plugin-common/react';
 import {RequestDetails} from './RequestDetails';
 import {SummaryLayoutPicker,SystemSummary} from './SystemSummary';
 import {systemHistoryViews} from './history-model';
@@ -17,8 +17,9 @@ export function Card({api,context}:{api:Api;context:Context}) {
   const [sortingSaving,setSortingSaving]=useState(false);
   const [sortingError,setSortingError]=useState<DisplayError>('');
   const [overrides,setOverrides]=useState<Partial<Config>>({});
-  const [saveState,setSaveState]=useState<'idle'|'saving'|'failed'>('idle');
-  const pending=useRef<Partial<Config>>({}), saveSequence=useRef(0);
+  const persistence=useSettingsSave((value:Partial<Config>)=>api.saveCardConfig(value));
+  const saveState=persistence.state;
+  const pending=useRef<Partial<Config>>({});
   const saved=context.config;
   const canSave=!api.preview&&context.canSaveConfig===true;
   useEffect(()=>{
@@ -32,9 +33,9 @@ export function Card({api,context}:{api:Api;context:Context}) {
     if(seed&&!hasWidgetSnapshot.current)setSnapshot(previous=>newerSnapshot(seed,previous)?seed:previous);
   },[context.snapshot]);
   useEffect(()=>{
-    let disposed=false,timer:ReturnType<typeof setTimeout>;
-    async function tick(){if(!document.hidden){try{const next=await api.status();if(!disposed){hasWidgetSnapshot.current=true;setSnapshot(old=>newerSnapshot(next,old)?next:old);setError('');}}catch(e){if(!disposed)setError(displayError(e));}}if(!disposed)timer=setTimeout(tick,5000);}
-    void tick();return()=>{disposed=true;clearTimeout(timer);};
+    let disposed=false;
+    const stop=pollWhileVisible(5000,async()=>{try{const next=await api.status();if(!disposed){hasWidgetSnapshot.current=true;setSnapshot(old=>newerSnapshot(next,old)?next:old);setError('');}}catch(e){if(!disposed)setError(displayError(e));}},{afterRead:true});
+    return()=>{disposed=true;stop();};
   },[api]);
   const config={...saved,...overrides};
   const preferences=cardPreferences(config);
@@ -49,16 +50,9 @@ export function Card({api,context}:{api:Api;context:Context}) {
   function change(patch:Partial<Config>) {
     if(!canSave)return;
     const next={...pending.current,...patch};
-    const sequence=++saveSequence.current;
     pending.current=next;
     setOverrides(next);
-    setSaveState('saving');
-    void api.saveCardConfig(next).then(()=>{
-      if(sequence!==saveSequence.current)return;
-      setSaveState('idle');
-    }).catch(()=>{
-      if(sequence===saveSequence.current)setSaveState('failed');
-    });
+    void persistence.save(next);
   }
   async function changeSorting(key:Sort) {
     setSortingSaving(true);
@@ -85,7 +79,7 @@ export function Card({api,context}:{api:Api;context:Context}) {
       </Button>
     }>
     {api.preview?<p className="muted text-xs mb-1">模拟数据</p>:null}
-    {saveState==='failed'?<div className="flex items-center gap-2 text-xs warning" role="alert">卡片设置未保存<Button size="sm" disabled={!canSave} onClick={()=>change(pending.current)}>重试</Button></div>:null}
+    {saveState==='failed' && <SettingsFeedback state={saveState} message="卡片设置未保存" disabled={!canSave} retry={persistence.retry}/>}
     {sortingError?<div className="warning text-xs"><p role="alert">{errorText(sortingError)}</p><RequestDetails error={sortingError}/></div>:null}
     {error||snapshot?.error||stale?<div className="warning text-xs"><p role="alert">{errorText(error||snapshot?.error||'数据已过期')}</p><RequestDetails error={error}/></div>:null}
     {!(context.overviewVisible&&preferences.summaryLayout==='auto')&&<SystemSummary system={snapshot?.system} layout={preferences.summaryLayout}

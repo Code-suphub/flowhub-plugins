@@ -1,7 +1,7 @@
 import {memo,useEffect,useId,useMemo,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {Modal,Radio,Segmented} from 'antd';
-import { formatTimestamp, Button,DetailLayout,MetricSummary,TrendToolbar,DisclosureChevron,EmptyState,HistoryChart,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
+import { pollWhileVisible, formatTimestamp, Button,DetailLayout,MetricSummary,TrendToolbar,DisclosureChevron,EmptyState,HistoryChart,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
 import {InfoPopover} from './InfoPopover';
 import type {Api} from './types';
 import {bytes} from './model';
@@ -25,9 +25,8 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
  const live=useRef(true),reading=useRef(false),saving=useRef(false),revision=useRef(0);
  const [reload,setReload]=useState(0);
  useEffect(()=>{
-  live.current=true;let disposed=false,timer:ReturnType<typeof setTimeout>;
+  live.current=true;let disposed=false;
   async function read(){
-   clearTimeout(timer);
    if(!reading.current&&!saving.current&&!document.hidden){
     reading.current=true;const version=revision.current;
     try{const next=await api.invoke<ResourceReport>('resource_history',{groupId});if(!disposed&&live.current&&version===revision.current){
@@ -36,11 +35,9 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
     }}catch(reason){if(!disposed&&live.current&&version===revision.current)setError(reason instanceof Error?reason.message:'无法读取资源历史');}
     finally{reading.current=false;}
    }
-   if(!disposed){clearTimeout(timer);timer=setTimeout(()=>void read(),15_000);}
   }
-  const visible=()=>{if(!document.hidden)void read();};
-  void read();document.addEventListener('visibilitychange',visible);
-  return()=>{disposed=true;live.current=false;clearTimeout(timer);document.removeEventListener('visibilitychange',visible);};
+  const stop=pollWhileVisible(15_000,read,{afterRead:true});
+  return()=>{disposed=true;live.current=false;stop();};
  },[api,groupId,reload]);
  const hasReport=Boolean(report);
  useEffect(()=>{

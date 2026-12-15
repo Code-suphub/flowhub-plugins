@@ -28,6 +28,8 @@
 }
 .gallery p, .sample-body p { color: var(--fh-muted); line-height: 1.6; }
 .sample-body { padding: var(--detail-gutter); display: grid; gap: 14px; grid-template-columns: minmax(0,1fr); }
+.sample-feedback > legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.sample-feedback > .fh-notice { margin-block: 2px 10px; }
 .sample-body .fh-toolbar { justify-content: space-between; }
 .sample-body .fh-search-input { flex: 1 1 150px; max-width: 320px; }
 .sample-body .fh-segments button { padding-inline: 12px; }

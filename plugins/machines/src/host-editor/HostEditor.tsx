@@ -4,7 +4,7 @@ import {
   Button,
   Checkbox,
   Combobox,
-  ConfirmDialog,
+  useDraftClose,
   DialogActions,
   DialogShell,
   Field,
@@ -357,7 +357,6 @@ export function HostEditor({
 
   const [usesJumpHost, setUsesJumpHost] = useState(Boolean(value.sshJump));
   const [jumpError, setJumpError] = useState(false);
-  const [confirmClose, setConfirmClose] = useState(false);
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width:524px)').matches);
   const testable = activeTab === 'connection' && value.connectionType === 'ssh';
   const status = operationState.status !== 'idle' ? operationState :
@@ -372,7 +371,6 @@ export function HostEditor({
   }, []);
   useEffect(() => {
     setUsesJumpHost(Boolean(value.sshJump.trim()));
-    setConfirmClose(false);
     setJumpError(false);
   }, [open, value.id]);
   useEffect(() => {
@@ -388,23 +386,16 @@ export function HostEditor({
     void action();
   }
 
-  function requestClose() {
-    if (saving) return;
-    if (dirty) setConfirmClose(true);
-    else actions.onClose();
-  }
+  const {requestClose, confirmation} = useDraftClose({
+    dirty, busy:saving, close:actions.onClose, identity:open ? value.id ?? 'new' : 'closed',
+    description:"基础信息和连接配置中尚未保存的修改将丢失。", className:"host-editor-confirm"
+  });
 
   return (
     <DialogShell
       open={open}
       closeDisabled={saving}
       onOpenChange={next => { if (!next) requestClose(); }}
-      onCancel={event => {
-        if (dirty || saving) {
-          event.preventDefault();
-          requestClose();
-        }
-      }}
       title={<span className="host-editor__title">
         <span>{title}</span><EditorIcon name="right" />
         <strong>{narrow ? value.name || '未命名机器' : TAB_LABELS[activeTab]}</strong>
@@ -454,10 +445,7 @@ export function HostEditor({
             <MonitoringPanel saved={saved} hostId={value.id ?? ''} hostName={value.name || value.alias} api={monitoringApi} footerTarget={monitoringFooterTarget} />
           </Tabs.Panel>
         </Tabs>
-        {confirmClose && <ConfirmDialog open title="放弃这次修改？" size="xs" danger
-          description="基础信息和连接配置中尚未保存的修改将丢失。" className="host-editor-confirm"
-          cancelLabel="继续编辑" confirmLabel="放弃修改" onDismiss={() => setConfirmClose(false)}
-          onConfirm={() => { setConfirmClose(false); actions.onClose(); }}>{null}</ConfirmDialog>}
+        {confirmation}
       </div>
     </DialogShell>
   );

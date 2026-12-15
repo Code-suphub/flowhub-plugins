@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ListAction, formatTimestamp, Button, DataTable, EmptyState, Pagination, Combobox, SearchInput, Select, Toolbar } from '@flowhub/plugin-common/react';
+import { useQueryRead, NoMatches, ListAction, formatTimestamp, Button, DataTable, EmptyState, Pagination, Combobox, SearchInput, Select, Toolbar } from '@flowhub/plugin-common/react';
 import type { DataTableColumn } from '@flowhub/plugin-common/react';
 import type { HistoryHost, HistoryJob, HistoryResponse, HistoryWorkspaceProps } from './types';
 import { HistoryInspector, historyIdentity } from './HistoryInspector';
@@ -16,45 +16,36 @@ export function HistoryWorkspace({ api, active = true, onOpenMachine, onRefillCo
   const [status, setStatus] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
-  const [result, setResult] = useState<{ key: string; data: HistoryResponse }>();
-  const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<{ key: string; message: string }>();
   const [cancelling, setCancelling] = useState(false);
   const [reload, setReload] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const requestVersion = useRef(0);
   const returnTarget = useRef<HTMLButtonElement | null>(null);
   const listScroll = useRef(0);
   const root = useRef<HTMLElement>(null);
   const keyword = query.trim();
   const key = JSON.stringify([hostId, status, keyword, page]);
-  const history = result?.key === key ? result.data : undefined;
-  const error = failure?.key === key ? failure.message : '';
-  const pending = active && (loading || (!history && !error));
+  const read = useCallback(async () => {
+    const [history, state] = await Promise.all([
+      api!('history', { page, pageSize: PAGE_SIZE, hostId, status, query: keyword }) as Promise<HistoryResponse>,
+      api!('state') as Promise<{ config?: { hosts?: readonly HistoryHost[] } }>,
+    ]);
+    const merged = new Map((state.config?.hosts ?? []).map(host => [host.id, host]));
+    for (const item of history.instances ?? []) if (!merged.has(item.hostId)) merged.set(item.hostId, { id: item.hostId, alias: item.alias, name: `${item.alias}（历史实例）` });
+    return { history, hosts: [...merged.values()] };
+  }, [api, hostId, keyword, page, status]);
+  const records = useQueryRead({read, key, query:keyword, enabled:active && !!api, revision:reload});
+  useEffect(() => { if (records.data) setHosts(records.data.hosts); }, [records.data]);
+  useEffect(() => setFailure(undefined), [key, reload]);
+  const history = records.data?.history;
+  const error = records.error || (failure?.key === key ? failure.message : '');
+  const pending = active && (records.loading || (!history && !error));
   const busy = pending || cancelling;
   const inspected = history?.items.find(job => job.id === selectedId);
-
-  const load = useCallback(async () => {
-    if (!api || !active) return;
-    const version = ++requestVersion.current;
-    setLoading(true); setFailure(undefined);
-    try {
-      const [history, state] = await Promise.all([
-        api('history', { page, pageSize: PAGE_SIZE, hostId, status, query: keyword }) as Promise<HistoryResponse>,
-        api('state') as Promise<{ config?: { hosts?: readonly HistoryHost[] } }>,
-      ]);
-      if (version !== requestVersion.current) return;
-      setResult({ key, data: history });
-      const merged = new Map((state.config?.hosts ?? []).map(host => [host.id, host]));
-      for (const item of history.instances ?? []) if (!merged.has(item.hostId)) merged.set(item.hostId, { id: item.hostId, alias: item.alias, name: `${item.alias}（历史实例）` });
-      setHosts([...merged.values()]);
-    } catch (reason) { if (version === requestVersion.current) setFailure({ key, message: errorText(reason) }); }
-    finally { if (version === requestVersion.current) setLoading(false); }
-  }, [active, api, hostId, key, keyword, page, status]);
-  useEffect(() => {
-    const timer = window.setTimeout(() => void load(), keyword ? 180 : 0);
-    return () => { window.clearTimeout(timer); requestVersion.current++; };
-  }, [load, keyword, reload]);
+  function resetFilters() {
+    setQuery(''); setHostId(''); setStatus(''); setPage(1); setSelectedId(null);
+    root.current?.querySelector<HTMLInputElement>('#history-filter')?.focus();
+  }
   useEffect(() => {
     const media = window.matchMedia?.('(max-width: 1100px)');
     const focus = () => { if (active && inspected && media?.matches) root.current?.querySelector<HTMLButtonElement>('[aria-label="返回执行记录"]')?.focus(); };
@@ -96,10 +87,10 @@ export function HistoryWorkspace({ api, active = true, onOpenMachine, onRefillCo
               if (value.trim() !== keyword) { setPage(1); setSelectedId(null); }
             }} />
           </div>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void load()}>{pending ? '读取中…' : '刷新'}</Button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => {setFailure(undefined); records.retry();}}>{pending ? '读取中…' : '刷新'}</Button>
         </Toolbar>
         {error ? <p className="history-react__error" role="alert">读取执行记录失败：{error}</p> : null}
-        <DataTable columns={columns} rows={[...(history?.items ?? [])]} getRowKey={job => job.id} caption="执行记录列表" emptyState={pending ? '正在读取执行记录…' : error ? '执行记录暂不可用' : keyword ? '没有匹配的执行记录' : '暂无执行记录'} />
+        <DataTable columns={columns} rows={[...(history?.items ?? [])]} getRowKey={job => job.id} caption="执行记录列表" emptyState={pending ? '正在读取执行记录…' : error ? '执行记录暂不可用' : keyword || hostId || status ? <NoMatches title="没有匹配的执行记录" reset={resetFilters}/> : '暂无执行记录'} />
         {history ? <footer className="history-react__footer"><span>共 {history.total} 条 · 本页 {history.items.length} 条</span><Pagination page={history.page} pages={history.pages} onChange={value => { setPage(value); setSelectedId(null); }} ariaLabel="执行记录分页" /></footer> : null}
       </div>
       {inspected ? <HistoryInspector key={historyIdentity(inspected)} api={api} job={inspected} active={active} onClose={close} onOpenMachine={onOpenMachine} onRefillCommand={onRefillCommand} /> : null}

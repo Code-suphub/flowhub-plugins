@@ -4,7 +4,7 @@ import {AuthorizationRecords,useScriptObserver} from './ScriptObservation';
 import {RequestDetails} from './RequestDetails';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
-import { DisclosureButton, formatTimestamp, Toolbar,Button,RefreshButton} from '@flowhub/plugin-common/react';
+import { pollWhileVisible, DisclosureButton, formatTimestamp, Toolbar,Button,RefreshButton} from '@flowhub/plugin-common/react';
 import {AppMark,applicationIdentity,useApplications} from './applications';
 import type {Api,ScriptActivity,ScriptNode} from './types';
 
@@ -32,20 +32,19 @@ export function ScriptDrawer({api,onClose,selectedEventId}:{api:Api;onClose:()=>
   useEffect(()=>{if(selectedEventId)setFilter('authorizations');},[selectedEventId]);
   useEffect(()=>{
     if(!native.legacy)return;
-    let alive=true,running=false,timer:ReturnType<typeof setTimeout>|undefined;
+    let alive=true,running=false;
     async function read(){
       if(running||document.hidden)return;
-      running=true;clearTimeout(timer);setLoading(true);
+      running=true;setLoading(true);
       try {
         const next=await api.invoke<ScriptActivity>('script_activity');
         if(alive){setData(previous=>!previous||(next.revision??next.at)>=(previous.revision??previous.at)?next:previous);setError('');}
       } catch(reason){if(alive)setError(displayError(reason));}
-      finally{running=false;if(alive){setLoading(false);timer=setTimeout(read,5000);}}
+      finally{running=false;if(alive)setLoading(false);}
     }
     refresh.current=read;
-    const visible=()=>{if(!document.hidden)void read();};
-    void read();document.addEventListener('visibilitychange',visible);
-    return()=>{alive=false;clearTimeout(timer);document.removeEventListener('visibilitychange',visible);};
+    const stop=pollWhileVisible(5000,read,{afterRead:true});
+    return()=>{alive=false;stop();refresh.current=()=>{};};
   },[api,native.legacy]);
   const activeTab=!observer&&filter==='authorizations'?'all':filter;
   const runningRecords=records.filter(record=>record.running);

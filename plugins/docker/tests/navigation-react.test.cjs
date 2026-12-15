@@ -198,7 +198,12 @@ test('resource creation validates names, guards IME and repeated Enter, locks pe
   input.dispatchEvent(new s.w.CompositionEvent('compositionstart',{bubbles:true}));submit();assert.equal(s.calls.some(call=>call.method==='volume_create'),false);input.dispatchEvent(new s.w.CompositionEvent('compositionend',{bubbles:true}));await delay(100);
   assert.equal(input.dispatchEvent(new s.w.KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true})),false);
   let reject;s.state.handlers.volume_create=()=>new Promise((_,fail)=>{reject=fail;});submit();submit();await wait(()=>reject);s.click(s.button('取消'));assert.ok(s.doc.querySelector('dialog[open]'));assert.equal(s.calls.filter(call=>call.method==='volume_create').length,1);
-  reject(new s.w.Error('同名卷已存在'));await wait(()=>s.doc.querySelector('dialog [role="alert"]'));assert.equal(input.value,'app-data');assert.equal(s.doc.querySelector('dialog [role="alert"]').textContent,'同名卷已存在');s.click(s.button('取消'));await wait(()=>!s.doc.querySelector('dialog[open]'));
+  reject(new s.w.Error('同名卷已存在'));await wait(()=>s.doc.querySelector('dialog [role="alert"]'));assert.equal(input.value,'app-data');assert.equal(s.doc.querySelector('dialog [role="alert"]').textContent,'同名卷已存在');
+  s.click(s.button('取消')); await wait(()=>s.button('继续编辑'));
+  s.click(s.button('继续编辑')); await wait(()=>!s.button('放弃修改'));
+  assert.equal(input.value,'app-data');
+  s.click(s.button('取消')); await wait(()=>s.button('放弃修改'));
+  s.click(s.button('放弃修改')); await wait(()=>!s.doc.querySelector('dialog[open]'));
 });
 
 test('a successful network creation refreshes its list and changing context closes an unsaved resource form',async t=>{
@@ -220,7 +225,7 @@ test('table pagination and the source row survive detail navigation without exec
 });
 
 test('read-only previews cannot create resources, and changing resource type while a read is pending loads the latest type',async t=>{
-  const s=setup(t,{preview:true});await s.ready();s.click(s.nav('卷'));await wait(()=>s.button('＋ 新建卷'));assert.equal(s.button('＋ 新建卷').disabled,true);s.click(s.select('volume','cache-data'));await wait(()=>s.button('删除卷'));assert.equal(s.button('删除卷').disabled,true);
+  const s=setup(t,{preview:true});await s.ready();s.click(s.nav('卷'));await wait(()=>s.button('＋ 新建卷'));assert.equal(s.button('＋ 新建卷').disabled,true);await wait(()=>s.select('volume','cache-data'));s.click(s.select('volume','cache-data'));await wait(()=>s.button('删除卷'));assert.equal(s.button('删除卷').disabled,true);
   s.click(s.nav('容器'));await wait(()=>!s.heading());let finish;s.state.handlers.images=()=>new Promise(done=>{finish=done;});s.click(s.nav('镜像'));await wait(()=>finish);s.click(s.nav('网络'));finish({images:[]});await wait(()=>s.select('network','f'.repeat(64)));assert.equal(s.doc.querySelector('.docker-header h1').textContent,'网络');assert.equal(s.calls.some(call=>/_create|_remove/.test(call.method)),false);
 });
 
@@ -240,12 +245,12 @@ test('successful settings feedback uses the success tone and expires',async t=>{
   const s=setup(t);await s.ready();s.click(s.nav('通用设置'));await wait(()=>s.button('恢复默认'));
   const timers=[];
   const setTimeout=s.w.setTimeout.bind(s.w);
-  s.w.setTimeout=(fn,ms,...args)=>setTimeout(fn,ms===5000?(timers.push(ms),50):ms,...args);
+  s.w.setTimeout=(fn,ms,...args)=>setTimeout(fn,ms===4000?(timers.push(ms),50):ms,...args);
   s.click(s.button('恢复默认'));
   await wait(()=>s.doc.querySelector('.docker-notice[data-tone="success"]'));
   assert.match(s.doc.querySelector('.docker-notice [role="status"]').textContent,/已恢复默认设置/);
   await wait(()=>!s.doc.querySelector('.docker-notice'));
-  assert.deepEqual(timers,[5000]);
+  assert.deepEqual(timers,[4000]);
 });
 
 test('terminal shell can be selected by keyboard in read-only preview',async t=>{
@@ -274,4 +279,21 @@ test('widget search, count and sort share a toolbar and reflect filtered contain
   await wait(()=>toolbar.textContent.includes('1 项 · 0 个运行中'));
   s.fill('搜索资源','postgres');
   await wait(()=>toolbar.textContent.includes('1 项 · 1 个运行中'));
+});
+
+test('blocked preference storage keeps Docker settings open until retry succeeds',async t=>{
+  const s=setup(t);await s.ready();s.click(s.nav('通用设置'));await wait(()=>s.button('保存设置'));
+  const original=s.w.Storage.prototype.setItem;
+  let blocked=true;
+  s.w.Storage.prototype.setItem=function(key,value){
+    if(blocked && key.includes('management.settings'))throw new s.w.Error('quota');
+    original.call(this,key,value);
+  };
+  s.click(s.button('保存设置'));
+  await wait(()=>s.doc.querySelector('.docker-settings [role=alert]'));
+  assert.ok(!s.doc.querySelector('.docker-notice[data-tone=success]'));
+  blocked=false;
+  s.click(s.doc.querySelector('.docker-settings .fh-notice button'));
+  await wait(()=>s.doc.querySelector('.docker-notice[data-tone=success]'));
+  assert.ok(s.w.localStorage.getItem('flowhub.docker.management.settings.v1'));
 });

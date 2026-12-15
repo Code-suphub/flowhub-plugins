@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent} from 'react';
-import { InlineNotice, Button, Icon, ConfirmDialog, DialogActions, DialogShell, DropdownMenu, EmptyState, Field, HelpPopover, Input, SearchInput, Tabs} from '@flowhub/plugin-common/react';
+import { useDraftClose, NoMatches, NoticeBanner, useNotice, InlineNotice, Button, Icon, ConfirmDialog, DialogActions, DialogShell, DropdownMenu, EmptyState, Field, HelpPopover, Input, SearchInput, Tabs} from '@flowhub/plugin-common/react';
 import type {Account, TwofaApi} from './api';
 import {CodeCache, filterAccounts,formatCode} from './codes';
 import {ImportAccount} from './ImportAccount';
@@ -71,6 +71,8 @@ function Editor({account, accounts, api, onClose, onSaved}: {
   const [issuer, setIssuer] = useState(account?.issuer || '');
   const [secret, setSecret] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const draft = useDraftClose({close:onClose,busy,
+    dirty:name!==(account?.name||'') || issuer!==(account?.issuer||'') || !!secret});
   const nameRef = useRef<HTMLInputElement>(null);
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -85,10 +87,11 @@ function Editor({account, accounts, api, onClose, onSaved}: {
     } catch (error) { setError(message(error)); }
     finally { setBusy(false); }
   }
-  return <DialogShell closeDisabled={busy} open onOpenChange={open => { if (!open && !busy) { setSecret(''); onClose(); } }}
+  return <DialogShell closeDisabled={busy} open onOpenChange={open => { if (!open) draft.requestClose(); }}
 
     title={account ? '编辑账户' : '添加账户'} initialFocusRef={nameRef} className="twofa-dialog" contentClassName="twofa-dialog-content"
-    footer={<DialogActions busy={busy} form="account-form" onCancel={onClose} confirmLabel="保存" busyLabel="保存中…"/>}>
+    footer={<DialogActions busy={busy} form="account-form" onCancel={draft.requestClose} confirmLabel="保存" busyLabel="保存中…"/>}>
+    {draft.confirmation}
     <form id="account-form" onSubmit={save} className="grid gap-4">
       <Field label="名称" htmlFor="account-name"><Input id="account-name" ref={nameRef} required maxLength={80} value={name} onChange={e => setName(e.target.value)} disabled={busy}/></Field>
       <Field label="发行方（可选）" htmlFor="account-issuer"><Input id="account-issuer" maxLength={120} value={issuer} onChange={e => setIssuer(e.target.value)} disabled={busy}/></Field>
@@ -104,7 +107,9 @@ function Editor({account, accounts, api, onClose, onSaved}: {
 
 function Authenticator({api}: {api: TwofaApi}) {
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [query, setQuery] = useState(''), [notice, setNotice] = useState<{text:string}>();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState('');
+  const feedback = useNotice('success');
   const [loading, setLoading] = useState(true), [loadError, setLoadError] = useState('');
   const [editor, setEditor] = useState<{account: Account | null} | null>(null);
   const [importing,setImporting]=useState(false);
@@ -114,11 +119,6 @@ function Authenticator({api}: {api: TwofaApi}) {
   const cache = useMemo(() => new CodeCache(name => api.code(name)), [api, revision]);
   useEffect(() => () => cache.clear(), [cache]);
   useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(undefined), 4000);
-    return () => clearTimeout(timer);
-  }, [notice]);
-  useEffect(() => {
     let active = true;
     setLoading(true); setLoadError('');
     api.list().then(result => { if (active) setAccounts(result); }, error => { if (active) setLoadError(message(error)); })
@@ -126,11 +126,11 @@ function Authenticator({api}: {api: TwofaApi}) {
     return () => { active = false; };
   }, [api, revision]);
   const visible = useMemo(() => filterAccounts(accounts, query), [accounts, query]);
-  async function saved(text='账户已保存') { setNotice({text}); setRevision(v => v + 1); }
+  async function saved(text='账户已保存') { feedback.notify(text); setRevision(v => v + 1); }
   async function remove() {
     if (!removing || deleting) return;
     setDeleting(true); setDeleteError('');
-    try { await api.remove(removing.name); setRemoving(null); setNotice({text:'账户已删除'}); setRevision(v => v + 1); }
+    try { await api.remove(removing.name); setRemoving(null); feedback.notify('账户已删除'); setRevision(v => v + 1); }
     catch (error) { setDeleteError(message(error)); }
     finally { setDeleting(false); }
   }
@@ -141,13 +141,13 @@ function Authenticator({api}: {api: TwofaApi}) {
       <div className="twofa-toolbar-actions"><Button size="xs" onClick={()=>setImporting(true)}>导入账户</Button><Button size="xs" variant="primary" onClick={() => setEditor({account: null})}>＋ 添加账户</Button></div>
     </header>
     {api.preview ? <p className="twofa-preview" role="status">只读预览 · 示例验证码，不连接真实账户</p> : null}
-    <div className="twofa-search"><SearchInput type="search" aria-label="搜索账户" placeholder="搜索名称或发行方" value={query} onChange={event => setQuery(event.target.value)} onClear={() => setQuery('')}/>
+    <div className="twofa-search"><SearchInput ref={searchRef} type="search" aria-label="搜索账户" placeholder="搜索名称或发行方" value={query} onChange={event => setQuery(event.target.value)} onClear={() => setQuery('')}/>
       {query ? <span className="muted shrink-0 text-xs" role="status">{visible.length} 个匹配账户</span> : null}</div>
-    {notice ? <InlineNotice tone="success" className="my-3">{notice.text}</InlineNotice> : null}
+    <NoticeBanner {...feedback} className="my-3"/>
     {loading ? <InlineNotice tone="progress" appearance="plain">加载账户中…</InlineNotice>
       : loadError ? <InlineNotice tone="error" className="my-4" action={<Button onClick={() => setRevision(v => v + 1)}>重试</Button>}>{loadError}</InlineNotice>
       : visible.length ? <AccountList accounts={visible} cache={cache} onEdit={account => setEditor({account})} onRemove={account => {setRemoving(account); setDeleteError('');}}/>
-      : <EmptyState size="compact" className="twofa-empty" title={accounts.length ? '没有匹配的账户' : '暂无账户'}/>}
+      : accounts.length ? <NoMatches title="没有匹配的账户" label="清空搜索" className="twofa-empty" reset={()=>{setQuery('');searchRef.current?.focus();}}/> : <EmptyState size="compact" className="twofa-empty" title="暂无账户"/>}
     {editor ? <Editor account={editor.account} accounts={accounts} api={api} onClose={() => setEditor(null)} onSaved={saved}/> : null}
     {importing?<ImportAccount api={api} accounts={accounts} onClose={()=>setImporting(false)} onSaved={()=>saved('账户已导入')}/>:null}
     <ConfirmDialog open={Boolean(removing)} title="删除账户" className="twofa-dialog" danger busy={deleting}

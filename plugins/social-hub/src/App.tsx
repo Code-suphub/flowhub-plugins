@@ -1,9 +1,9 @@
-import {useEffect, useMemo, useRef, useState, type FormEvent} from "react";
-import { useInputGuard, LoadFeedback, ListAction, InlineNotice, Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
+import {useCallback, useRef, useState, type FormEvent} from "react";
+import { useNotice, NoticeBanner, NoMatches, useQueryRead, useInputGuard, LoadFeedback, ListAction, InlineNotice, Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
 import type {AuthorizeParams, Connector, Conversation, Message, SocialHubApi} from "./api";
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "操作失败，请重试";
-const searchDelay = 250;
+
 
 function ConnectorStatus({connectors, onAuthorize}: {connectors: Connector[]; onAuthorize(): void}) {
   return <section className="social-hub__connector-strip" aria-labelledby="connector-heading">
@@ -113,84 +113,37 @@ function AuthorizeDialog({api, open, onClose, onNotice}: {api: SocialHubApi; ope
 
 export function App({api}: {api: SocialHubApi}) {
   const composer = useInputGuard();
-  const [connectors, setConnectors] = useState<Connector[]>([]);
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [thread, setThread] = useState<{id:string; messages:Message[]}>();
-  const [retryList, setRetryList] = useState(0);
-  const [retryThread, setRetryThread] = useState(0);
+  const [selection, setSelectedId] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const [connectorsLoading, setConnectorsLoading] = useState(true);
-  const [conversationsLoading, setConversationsLoading] = useState(true);
-  const [connectorError, setConnectorError] = useState("");
-  const [messagesLoading, setMessagesLoading] = useState(false);
-  const [loadError, setLoadError] = useState("");
-  const [threadError, setThreadError] = useState("");
-  const [notice, setNotice] = useState<{text: string}>();
+  const feedback = useNotice("success");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [sendErrors, setSendErrors] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [authorizeOpen, setAuthorizeOpen] = useState(false);
   const search = query.trim();
-
-  useEffect(() => {
-    let active = true;
-    setConnectorsLoading(true);
-    setConnectorError("");
-    api.listConnectors()
-      .then(result => {if (active) setConnectors(result.items);})
-      .catch(error => {if (active) setConnectorError(errorMessage(error));})
-      .finally(() => {if (active) setConnectorsLoading(false);});
-    return () => {active = false;};
-  }, [api, refreshKey]);
-
-  useEffect(() => {
-    let active = true;
-    setConversationsLoading(true);
-    setLoadError("");
-    async function loadConversations() {
-      try {
-        const result = await api.listConversations(search);
-        if (!active) return;
-        setConversations(result);
-        setSelectedId(current => current && result.some(item => item.id === current) ? current : result[0]?.id ?? null);
-      } catch (error) {
-        if (active) setLoadError(errorMessage(error));
-      } finally {
-        if (active) setConversationsLoading(false);
-      }
-    }
-    // 首次进入和清空立即读取。输入时保留当前列表，直到最新搜索有结果。
-    const timer = search ? setTimeout(() => void loadConversations(), searchDelay) : undefined;
-    if (!search) void loadConversations();
-    return () => {active = false; clearTimeout(timer);};
-  }, [api, search, refreshKey, retryList]);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(undefined), 4000);
-    return () => clearTimeout(timer);
-  }, [notice]);
-
-  const selected = useMemo(() => conversations.find(item => item.id === selectedId) ?? null, [conversations, selectedId]);
+  const {data: connectors = [], loading: connectorsLoading, error: connectorError} = useQueryRead({
+    read: useCallback(async () => (await api.listConnectors()).items, [api]),
+    key: "connectors", revision: refreshKey,
+  });
+  const list = useQueryRead({
+    read: useCallback(() => api.listConversations(search), [api, search]),
+    query: search, key: search, keepPrevious: true, revision: refreshKey,
+  });
+  const {data: conversations = [], loading: conversationsLoading, error: loadError} = list;
+  const selected = conversations.find(item => item.id === selection) ?? conversations[0];
+  const selectedId = selected?.id;
   const draft = selectedId ? drafts[selectedId] ?? "" : "";
   const sendError = selectedId ? sendErrors[selectedId] ?? "" : "";
-
-  useEffect(() => {
-    setThread(current => current?.id === selectedId ? current : undefined);
-    setThreadError("");
-    setMessagesLoading(Boolean(selectedId));
-    if (!selectedId) {
-      return;
-    }
-    let active = true;
-    api.listMessages(selectedId)
-      .then(result => {if (active) setThread({id:selectedId,messages:result.items});})
-      .catch(error => {if (active) setThreadError(errorMessage(error));})
-      .finally(() => {if (active) setMessagesLoading(false);});
-    return () => {active = false;};
-  }, [api, selectedId, refreshKey, retryThread]);
+  const thread = useQueryRead({
+    read: useCallback(async () => {
+      const response = await api.listMessages(selectedId!);
+      if (response.conversationId !== selectedId) throw Error("消息与当前会话不匹配");
+      return response.items;
+    }, [api, selectedId]),
+    key: selectedId ?? "", enabled: !!selectedId, revision: refreshKey,
+  });
 
   async function send(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -207,7 +160,7 @@ export function App({api}: {api: SocialHubApi}) {
       const result = await api.send(conversationId, text);
       if (result.ok) {
         setDrafts(current => ({...current, [conversationId]: ""}));
-        setNotice({text: "消息已发送"});
+        feedback.notify("消息已发送");
       } else {
         setSendErrors(current => ({...current, [conversationId]: result.reason || "连接器未授权，消息未发送；草稿已保留"}));
       }
@@ -230,7 +183,7 @@ export function App({api}: {api: SocialHubApi}) {
       </div>
     </header>
 
-    {notice ? <InlineNotice className="social-hub__notice" tone="success">{notice.text}</InlineNotice> : null}
+    <NoticeBanner {...feedback} className="social-hub__notice"/>
     {connectorError ? <InlineNotice className="social-hub__error-banner" tone="error" action={<Button size="xs" onClick={() => setRefreshKey(value => value + 1)}>重试</Button>}>{connectorError}</InlineNotice> : null}
     <ConnectorStatus connectors={connectors} onAuthorize={() => setAuthorizeOpen(true)}/>
 
@@ -240,12 +193,13 @@ export function App({api}: {api: SocialHubApi}) {
           <h2 id="conversation-heading">会话 <span className="social-hub__count">{conversations.length}</span></h2>
           <HelpPopover label="会话列表说明">按联系人、平台和消息摘要过滤会话。</HelpPopover>
         </div>
-        <SearchInput type="search" aria-label="搜索会话" placeholder="搜索联系人或内容" value={query}
+        <SearchInput ref={searchRef} type="search" aria-label="搜索会话" placeholder="搜索联系人或内容" value={query}
           onChange={event => setQuery(event.target.value)} onClear={() => setQuery("")}/>
         <LoadFeedback loading={conversationsLoading} hasData={conversations.length>0} error={loadError}
-          initialLabel="正在读取会话…" retryLabel="重试读取会话" retry={()=>setRetryList(v=>v+1)}/>
+          initialLabel="正在读取会话…" retryLabel="重试读取会话" retry={list.retry}/>
         {conversations.length > 0 || (!conversationsLoading && !loadError)
-          ? <ConversationList items={conversations} selectedId={selectedId} onSelect={id => {setSelectedId(id); setSendErrors(current => ({...current, [id]: ""}));}}/>
+          ? !conversations.length && search ? <NoMatches title="暂无匹配会话" label="清空搜索" reset={()=>{setQuery("");searchRef.current?.focus();}}/>
+          : <ConversationList items={conversations} selectedId={selectedId ?? null} onSelect={id => {setSelectedId(id); setSendErrors(current => ({...current, [id]: ""}));}}/>
           : null}
       </section>
 
@@ -255,9 +209,9 @@ export function App({api}: {api: SocialHubApi}) {
             <div className="min-w-0"><h2 id="thread-heading">{selected.title}</h2><p className="social-hub__muted">{selected.platformName} · {selected.contact}</p></div>
           </div>
           <div className="social-hub__thread-body">
-            <LoadFeedback loading={messagesLoading} hasData={thread?.id===selectedId} error={threadError}
-              initialLabel="正在读取消息…" retryLabel="重试读取消息" retry={()=>setRetryThread(v=>v+1)}/>
-            {thread?.id===selectedId && <MessageThread messages={thread.messages}/>}
+            <LoadFeedback loading={thread.loading} hasData={!!thread.data} error={thread.error}
+              initialLabel="正在读取消息…" retryLabel="重试读取消息" retry={thread.retry}/>
+            {thread.data && <MessageThread messages={thread.data}/>}
           </div>
           <form {...composer.bindings} className="social-hub__composer" onSubmit={send}>
             <Field label="回复草稿" htmlFor="social-reply">
@@ -274,6 +228,6 @@ export function App({api}: {api: SocialHubApi}) {
       </section>
     </section>
     <AuthorizeDialog api={api} open={authorizeOpen} onClose={() => setAuthorizeOpen(false)}
-      onNotice={text => setNotice({text})}/>
+      onNotice={feedback.notify}/>
   </main>;
 }

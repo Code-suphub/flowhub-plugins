@@ -1,7 +1,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Modal, Table, Switch} from 'antd';
-import { LoadFeedback, Checkbox, Select, DropdownMenu, HelpPopover, SideNavigation, DisclosureButton, ListAction, DetailActions, formatTimestamp, formatRate, formatUptime, Button, Combobox, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import { useDraftClose, useNotice, NoticeBanner, NoMatches, SettingsFeedback, useSettingsSave, LoadFeedback, Checkbox, Select, DropdownMenu, HelpPopover, SideNavigation, DisclosureButton, ListAction, DetailActions, formatTimestamp, formatRate, formatUptime, Button, Combobox, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
 import {LayoutSample} from './LayoutSample';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
@@ -180,9 +180,23 @@ const sampleError=new RequestError('模拟采样超时','refresh_summary','demo-
 function FeedbackSample() {
   const [state,setState] = useState('error');
   const [sampleAt] = useState(Date.now);
+  const feedback = useNotice("success");
+  const demoFailure = useRef(true);
+  const persistence = useSettingsSave(async (_:boolean)=>{
+    if (demoFailure.current) {
+      demoFailure.current=false;
+      throw Error("模拟失败");
+    }
+    demoFailure.current=true;
+    feedback.notify("设置已保存");
+  });
   const [layout,setLayout] = useState<'rows'|'columns'>('columns');
   return <section className="sample-body">
-    <FormSection appearance="plain" legend="采样反馈">
+    <FormSection appearance="plain" className="sample-feedback" legend="采样反馈"
+      actions={<Button size="xs" onClick={()=>void persistence.save(true)}>模拟保存失败</Button>}>
+      <SettingsFeedback state={persistence.state} retry={persistence.retry}
+        message="设置未保存，请检查存储空间后重试。"/>
+      <NoticeBanner {...feedback}/>
       <SegmentedControl label="模拟采样状态" value={state} onChange={setState}
         options={[{value:'loading',label:'加载中'},{value:'empty',label:'无数据'},
           {value:'error',label:'失败'},{value:'stale',label:'过期'},{value:'success',label:'正常'}]}/>
@@ -216,11 +230,15 @@ function Sample() {
   const [query,setQuery] = useState('');
   const [table,setTable] = useState('antd');
   const [draftTable,setDraftTable] = useState('antd');
+  const [draftHeading,setDraftHeading] = useState('');
   const [heading,setHeading] = useState('应用与进程');
   const [saving,setSaving] = useState(false);
   const titleInput = useRef<HTMLInputElement>(null);
   const close = () => setOverlay('');
   const [scope,setScope] = useState('all');
+  const draft=useDraftClose({identity:overlay,dirty:overlay==='dialog'&&(draftHeading!==heading||draftTable!==table),busy:saving,close});
+  const searchRef=useRef<HTMLInputElement>(null);
+  const reset=<NoMatches title="没有匹配的应用" reset={()=>{setQuery('');setScope('all');searchRef.current?.focus();}}/>;
   const matched = rows.filter(row=>row.name.toLowerCase().includes(query.trim().toLowerCase()));
   const busy = matched.filter(row=>row.cpu >= 2);
   const visible = scope==='all' ? matched : busy;
@@ -231,13 +249,13 @@ function Sample() {
     <PageHeader title={feedback?'反馈与详情':heading} className="sample-header">
       <Toolbar appearance="plain" label="查看弹层">
         <Button size="sm" onClick={()=>setFeedback(!feedback)}>{feedback?'返回表格':'反馈与详情'}</Button>
-        {!feedback&&<><Button size="sm" onClick={()=>{setDraftTable(table);setOverlay('dialog');}}>对话框</Button>
+        {!feedback&&<><Button size="sm" onClick={()=>{setDraftHeading(heading);setDraftTable(table);setOverlay('dialog');}}>对话框</Button>
         <Button size="sm" onClick={()=>setOverlay('modal')}>确认窗</Button>
         <Button size="sm" onClick={()=>setOverlay('drawer')}>显示设置</Button></>}
       </Toolbar>
     </PageHeader>
     {feedback?<FeedbackSample/>:<section className="sample-body">
-      <FilterBar label="筛选与显示" query={query} onQueryChange={setQuery}
+      <FilterBar ref={searchRef} label="筛选与显示" query={query} onQueryChange={setQuery}
         search={{label:'搜索应用',placeholder:'搜索应用'}}
         refresh={{onRefresh:()=>new Promise<void>(resolve=>setTimeout(resolve,650))}}
         actions={options}/>
@@ -249,7 +267,7 @@ function Sample() {
         {showStatus&&<StatusLabel tone="positive">采样正常</StatusLabel>}
       </Toolbar>
       {table==='antd'?<Table size="small" pagination={false} rowKey="name" dataSource={visible}
-        scroll={{x:530}} locale={{emptyText:'没有匹配的应用'}} showSorterTooltip={false}
+        scroll={{x:530}} locale={{emptyText:reset}} showSorterTooltip={false}
         columns={[
           {title:'应用',dataIndex:'name',fixed:'start',width:136},
           ...columns.map(({key,label,unit})=>({
@@ -259,7 +277,7 @@ function Sample() {
             defaultSortOrder:key==='cpu'?'descend' as const:undefined,
           })),
         ]}/>:<DataTable rows={visible} getRowKey={row=>row.name} tableClassName="min-w-[530px]"
-          caption="应用与进程" emptyState="没有匹配的应用" columns={[
+          caption="应用与进程" emptyState={reset} columns={[
             {key:'app',header:'应用',accessor:'name'},
             ...columns.map(({key,label,unit})=>({key,header:label,render:(row:typeof rows[number])=>row[key]+unit})),
           ]}/>}
@@ -270,8 +288,9 @@ function Sample() {
       </Toolbar>
     </section>}
     <DialogShell title="表格显示" open={overlay==='dialog'} closeDisabled={saving} initialFocusRef={titleInput}
-      onOpenChange={open=>{if(!open) close();}}
-      footer={<DialogActions form="preview-heading" busy={saving} onCancel={close} confirmLabel="保存" busyLabel="保存中…"/>}>
+      onOpenChange={open=>{if(!open) draft.requestClose();}}
+      footer={<DialogActions form="preview-heading" busy={saving} onCancel={draft.requestClose} confirmLabel="保存" busyLabel="保存中…"/>}>
+      {draft.confirmation}
       {overlay==='dialog'&&<form id="preview-heading" onSubmit={event=>{
         event.preventDefault();
         if (saving) return;
@@ -281,11 +300,11 @@ function Sample() {
         setTimeout(()=>{setHeading(name);setTable(draftTable);setSaving(false);close();},650);
       }}>
         <Field label="列表标题" htmlFor="list-heading" help="只在当前预览中生效，重新打开预览后恢复默认标题。">
-          <Input ref={titleInput} id="list-heading" required maxLength={18} pattern=".*\S.*" disabled={saving} defaultValue={heading}/>
+          <Input ref={titleInput} id="list-heading" required maxLength={18} pattern=".*\S.*" disabled={saving} value={draftHeading} onChange={e=>setDraftHeading(e.target.value)}/>
         </Field>
         {!saving && <DropdownMenu label="标题预设" ariaLabel="标题预设" showChevron
           items={['应用与进程','资源用量'].map(name=>({id:name,label:name,onSelect:()=>{
-            if (titleInput.current) titleInput.current.value=name;
+            setDraftHeading(name);
           }}))}/>}
         <SegmentedControl className="mt-3" label="表格类型" value={draftTable} onChange={setDraftTable} disabled={saving}
           options={tableTypes}/>

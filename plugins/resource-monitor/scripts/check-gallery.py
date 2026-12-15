@@ -35,6 +35,12 @@ def check_panel(page, width, theme, material, reduced=False):
     search.press("Escape")
     expect(search).to_have_value("")
     expect(search).to_be_focused()
+    search.fill("NoMatch" * 30)
+    expect(sample.get_by_text("没有匹配的应用", exact=True)).to_be_visible()
+    expect(sample.locator("thead").first).to_be_visible()
+    button(sample, "重置筛选").click()
+    expect(search).to_have_value("")
+    expect(search).to_be_focused()
     button(sample, "对话框").click()
     dialog = sample.locator("dialog[open]")
     field = dialog.locator("#list-heading")
@@ -55,10 +61,18 @@ def check_panel(page, width, theme, material, reduced=False):
     expect(field).to_have_value("资源用量")
     expect(preset).to_be_focused()
     page.keyboard.press("Escape")
+    confirm = sample.get_by_role("dialog", name="放弃这次修改？")
+    expect(button(confirm, "继续编辑")).to_be_focused()
+    check_fill(confirm, glass)
+    button(confirm, "继续编辑").click()
+    expect(field).to_have_value("资源用量")
+    button(dialog, "取消").click()
+    button(confirm, "放弃修改").click()
     expect(dialog).to_have_count(0)
     expect(button(sample, "对话框")).to_be_focused()
     button(sample, "对话框").press("Enter")
     expect(field).to_be_focused()
+    expect(field).to_have_value("应用与进程")
     button(dialog, "取消").click()
     expect(dialog).to_have_count(0)
     expect(button(sample, "对话框")).to_be_focused()
@@ -80,6 +94,31 @@ def check_panel(page, width, theme, material, reduced=False):
 
     button(sample, "反馈与详情").click()
     expect(sample.locator('.fh-notice[data-tone="warning"] [role="status"]')).to_contain_text("读取失败（仍显示上次成功读取的结果）")
+    button(sample, "模拟保存失败").click()
+    failure = sample.locator('.fh-notice[data-tone="error"]')
+    expect(failure.get_by_role("alert")).to_contain_text("设置未保存")
+    check_fill(failure, glass)
+    # Stress real text layout with an unbroken path, independently of the locale.
+    assert failure.evaluate("""panel => {
+        const message=panel.querySelector('[role=alert]'), action=panel.querySelector('button');
+        const original=message.textContent;
+        message.textContent=original+' /Volumes/'+'LongPath'.repeat(18);
+        const style=getComputedStyle(message), rect=action.getBoundingClientRect();
+        const ok=panel.scrollWidth<=panel.clientWidth+1 && message.scrollWidth<=message.clientWidth+1 &&
+          rect.width>=24 && rect.height>=24 && rect.right<=innerWidth+1 &&
+          parseFloat(style.fontSize)===12 && parseFloat(style.lineHeight)>=16;
+        message.textContent=original;
+        return ok;
+    }""")
+    if os.getenv("FLOWHUB_GALLERY_SHOTS"):
+        path = Path(os.environ["FLOWHUB_GALLERY_SHOTS"])
+        path.mkdir(exist_ok=True, parents=True)
+        page.locator(".stage iframe").screenshot(path=path/f"{width}-{theme}-{material}-{int(reduced)}.png")
+    button(failure, "重试").click()
+    success = sample.locator('.fh-notice[data-tone="success"]')
+    expect(success).to_contain_text("设置已保存")
+    button(success, "关闭通知").click()
+    expect(success).to_have_count(0)
     button(sample, "重新读取").click()
     expect(sample.locator('.fh-notice [role="status"]')).to_have_text("已获取最新数据")
     expect(sample.get_by_text("1.3 MB/s", exact=True)).to_be_visible()

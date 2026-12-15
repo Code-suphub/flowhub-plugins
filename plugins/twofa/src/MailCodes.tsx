@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import { pollWhileVisible, LoadFeedback, DetailActions, InlineNotice, formatTimestamp, Button, ConfirmDialog, DialogActions, DialogShell,EmptyState,Field,HelpPopover,Input,Select} from '@flowhub/plugin-common/react';
+import { useDraftClose, pollWhileVisible, LoadFeedback, DetailActions, InlineNotice, formatTimestamp, Button, ConfirmDialog, DialogActions, DialogShell,EmptyState,Field,HelpPopover,Input,Select} from '@flowhub/plugin-common/react';
 import type {MailAccount,MailProvider,MailStatus,TwofaApi} from './api';
 import {CodeCopyButton} from './CodeCopyButton';
 
@@ -41,10 +41,13 @@ function MailEditor({api,account,onClose,onSaved}:{api:TwofaApi;account?:MailAcc
     }catch(error){setError(message(error));}
     finally{setBusy(false);}
   }
-  return <DialogShell closeDisabled={busy} open onOpenChange={open=>{if(!open&&!busy)onClose();}}
+  const draft=useDraftClose({busy,close:onClose,dirty:!!authorizationCode ||
+    provider!==(account?.provider??'netease') || address!==(account?.address??'')});
+  return <DialogShell closeDisabled={busy} open onOpenChange={open=>{if(!open)draft.requestClose();}}
     title={account?'更新邮箱授权':'连接邮箱'}
     initialFocusRef={input} className="twofa-dialog" contentClassName="twofa-dialog-content"
-    footer={<DialogActions busy={busy} form="mail-form" onCancel={onClose} confirmLabel="连接" busyLabel="保存中…"/>}>
+    footer={<DialogActions busy={busy} form="mail-form" onCancel={draft.requestClose} confirmLabel="连接" busyLabel="保存中…"/>}>
+    {draft.confirmation}
     <form id="mail-form" onSubmit={save} className="grid gap-4">
       <Field label="邮箱服务" htmlFor="mail-provider"><Select id="mail-provider" options={providers}
         value={provider} onChange={changeProvider} disabled={busy||!!account}/></Field>

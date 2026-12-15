@@ -6,7 +6,7 @@
   min-width: 0;
   gap: 6px 8px;
   font-size: var(--fh-size-caption, 12px);
-  line-height: 1.55;
+  line-height: 1.5;
   color: var(--fh-text);
   overflow-wrap: anywhere;
 }
@@ -16,12 +16,18 @@
 .fh-notice[data-appearance=tinted] {
   padding: 8px 11px;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--notice-ink) 8%, transparent);
+  background: color-mix(in srgb, var(--notice-ink) 8%, var(--fh-surface, transparent));
   border: 1px solid color-mix(in srgb, var(--notice-ink) 22%, transparent);
 }
 .fh-notice__icon { flex: none; color: var(--notice-ink); }
 .fh-notice__message { min-width: 0; flex: 1 1 8em; white-space: pre-wrap; }
 .fh-notice > button { margin-inline-start: auto; max-width: 100%; }
+@media not (prefers-reduced-transparency: reduce) {
+  :root:is([data-fh-glass-detail], [data-fh-glass-editor], [data-fh-glass-card]) .fh-notice[data-appearance=tinted] {
+    background: color-mix(in srgb, var(--notice-ink) 10%, var(--fh-card-rest, transparent));
+    border-color: color-mix(in srgb, var(--notice-ink) 26%, var(--fh-card-line, transparent));
+  }
+}
 @media (forced-colors: active) {
   .fh-notice[data-appearance=tinted] { border-color: CanvasText; }
 }

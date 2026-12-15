@@ -274,3 +274,16 @@ pnpm --filter @flowhub/plugin-common run test
 - `DialogShell` 在捕获阶段保护内部表单。输入法选字期间以及结束后的 80 毫秒内，拦截误提交和原生取消。长按回车不能重复确认，文本域仍可连续换行。独立表单可用 `const guard = useInputGuard()` 和 `<form {...guard.bindings} onSubmit={submit}>`。业务仍负责保存中禁用与校验。
 - 自定义快捷键先判断 `isComposingKey(event.nativeEvent)`，单次操作再排除 `event.repeat`。WebKit 可能只报告键码 229。
 - `SearchInput` 有内容时 Esc 清空并保持焦点，空值向外传递。已展开的弹窗菜单先收起并回焦，下一次 Esc 才关闭弹窗。公共组件预览的「表格与弹层 → 对话框 → 标题预设」可验证。
+
+### 通知、设置、筛选和草稿
+
+以下行为由插件包统一管理，插件自行处理权限、校验、数据接口和业务文案。通知用已有的 InlineNotice，放弃确认用已有的 ConfirmDialog，不引入全局消息层。
+
+- `const feedback = useNotice("success")` 配合 `<NoticeBanner {...feedback}/>`。调用 `feedback.notify(text, tone)` 替换当前通知。成功和普通信息显示 4 秒，告警、进度、错误保留到手动关闭或操作更新。
+- `const settings = useSettingsSave(write)` 配合 `<SettingsFeedback state={settings.state} retry={settings.retry}/>`。保存和恢复默认调用同一个写入函数。自动保存必须传完整的最新偏好快照，等待上一次写入结束后再写最新版本。不要用来提交互相独立的命令。重试不重复已经成功的写入。
+- `useQueryRead({read, key, query, enabled, revision})` 只用于查询。用 useCallback 固定 read，key 包含目标、筛选和分页。搜索停顿 250 毫秒再请求，清空、切换筛选和重试立即生效。相同在途请求复用，变更目标或卸载后忽略过期回复。写入后增加 revision 强制获取新数据。仅在同一个列表搜索时启用 keepPrevious，详情必须按对象隔离。已有自己的采样逻辑时可单用 `scheduleSearch(query, run)`。
+- `<NoMatches title="没有匹配的记录" reset={resetFilters}/>` 保留表头与滚动容器。重置只清理当前筛选并回焦搜索框，不改排序。无数据、加载中和读取失败继续使用各自状态。
+- `const draft = useDraftClose({dirty, busy, close, identity})`。取消和 DialogShell 关闭请求都调用 draft.requestClose，在原弹窗内渲染 draft.confirmation。保存成功直接关闭。此钩子只保存确认状态，不保存表单值或凭据。
+- 请求结束后需间隔一段时间再采样时使用 `pollWhileVisible(ms, read, {afterRead:true})`。倒计时、执行操作、特定连接重试保留原有业务节奏。
+
+资源监控组件预览的「表格与弹层」提供无结果重置、对话框修改与放弃、保存失败重试示例。构建后运行 `python3 scripts/check-gallery.py` 验证普通、玻璃、减少透明度、明暗和窄窗布局。设置 `FLOWHUB_GALLERY_SHOTS` 为本地目录可同时导出模拟数据截图。

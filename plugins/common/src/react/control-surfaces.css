@@ -17,6 +17,11 @@
       background-color: var(--fh-card-pressed);
     }
 
+    .fh-empty-state[data-appearance="surface"] {
+      background: var(--fh-card-rest);
+      border-color: var(--fh-card-line);
+    }
+
     .fh-floating-surface {
       background: var(--fh-panel-fill, var(--fh-canvas));
       border-color: var(--fh-panel-edge, var(--fh-border));
@@ -34,4 +39,40 @@
       box-shadow: inset 0 0 0 1px var(--fh-card-line, var(--fh-border));
     }
   }
+}
+
+/* Fit feedback to the panel, including narrow hosts in a wide viewport. */
+.fh-empty-state,
+.fh-dialog-shell__content > header > div,
+.fh-notice__message {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.fh-empty-state[data-size="compact"] > h2 {
+  font-size: var(--fh-size-label, 14px);
+  line-height: 1.4;
+}
+.fh-empty-state[data-size="compact"] > p {
+  font-size: var(--fh-size-caption, 12px);
+  line-height: 1.5;
+}
+.fh-empty-state[data-size="compact"] .fh-empty-state__actions { margin-top: 12px; }
+.fh-dialog-shell__content > div { min-width: 0; overscroll-behavior: contain; }
+.fh-dialog-shell__content > header > div > h2 {
+  font-size: var(--fh-size-section, 15px);
+  line-height: 1.4;
+}
+.fh-dialog-shell__content > footer > button,
+.fh-empty-state__actions > button,
+.fh-notice > button:not(.fh-icon-button) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+@media (max-width: 420px) {
+  .fh-dialog-shell__content > :is(header, footer, div) { padding-inline: 14px; }
+  .fh-dialog-shell__content > :is(header, footer) { gap: 8px; padding-block: 10px; }
+  .fh-empty-state[data-size="compact"] { padding: 16px 12px; }
 }

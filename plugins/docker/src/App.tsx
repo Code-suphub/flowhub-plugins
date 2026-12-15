@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent} from 'react';
 import {
-  pollWhileVisible,
-  Button, Icon, RefreshButton, Checkbox, ConfirmDialog, IconButton, EmptyState, Field, FormSection, HelpPopover, Input,
+  useSettingsSave, SettingsFeedback, NoticeBanner, useNotice, pollWhileVisible,
+  Button, Icon, RefreshButton, Checkbox, ConfirmDialog, EmptyState, Field, FormSection, HelpPopover, Input,
   DetailList, MetricSummary, InlineNotice, SideNavigation, DisclosureButton, ListAction, DetailActions, StatusDot, StatusLabel, PageHeader, SearchInput, Select, Tabs,
 } from '@flowhub/plugin-common/react';
 import type {
@@ -34,7 +34,6 @@ const scopeOptions = [
   {value: 'standalone', label: '独立容器'}, {value: 'images', label: '镜像'},
   {value:'volumes',label:'卷'}, {value:'networks',label:'网络'},
 ];
-type NoticeTone = 'info' | 'success' | 'warning' | 'progress';
 const noticeText = (error: unknown) => error instanceof Error ? error.message : '操作失败，请重试';
 function loadSettings(): Settings {
   try {
@@ -166,19 +165,24 @@ function DetailOverview({selection, container, detail, imageDetail, imageSize, p
 function SettingsPanel({settings, theme, context, onSave, onReset}: {settings: Settings; theme: string; context: string; onSave(settings: Settings, theme: string): void; onReset(): void}) {
   const [draft, setDraft] = useState(settings);
   const [draftTheme, setDraftTheme] = useState(theme);
-  const [saved, setSaved] = useState('');
+  const persistence = useSettingsSave((reset: boolean) => {
+    if (reset) onReset();
+    else onSave(draft, draftTheme);
+  });
+  const busy = persistence.state === 'saving';
   useEffect(() => {setDraft(settings); setDraftTheme(theme);}, [settings, theme]);
   function submit(event: FormEvent) {
-    event.preventDefault(); onSave(draft, draftTheme); setSaved('已保存'); window.setTimeout(() => setSaved(''), 1800);
+    event.preventDefault(); void persistence.save(false);
   }
-  return <section className="docker-settings" aria-label="通用设置"><header className="docker-settings-heading"><div className="docker-settings-label">设置偏好 <HelpPopover label="通用设置说明">控制管理页的默认行为；悬浮窗仍单独保存显示范围。</HelpPopover></div><span className="docker-success" role="status">{saved}</span></header>
+  return <section className="docker-settings" aria-label="通用设置"><header className="docker-settings-heading"><div className="docker-settings-label">设置偏好 <HelpPopover label="通用设置说明">控制管理页的默认行为；悬浮窗仍单独保存显示范围。</HelpPopover></div></header>
     <form onSubmit={submit} className="docker-settings-form"><FormSection legend="刷新与范围" actions={<HelpPopover label="刷新与范围说明">后台采集由插件统一维护；这里仅控制管理页面的刷新频率与打开时的筛选范围。</HelpPopover>}>
       <Field label="刷新频率" htmlFor="docker-refresh"><Select id="docker-refresh" value={String(draft.refreshSeconds)} onChange={(value) => setDraft({...draft, refreshSeconds: Number(value)})} options={[15, 30, 60, 120].map((value) => ({value: String(value), label: value < 60 ? '每 ' + value + ' 秒' : '每 ' + value / 60 + ' 分钟'}))}/></Field>
       <Field label="打开时的默认范围" htmlFor="docker-scope"><Select id="docker-scope" value={draft.defaultScope} onChange={(value) => setDraft({...draft, defaultScope: value as Settings['defaultScope']})} options={scopeOptions}/></Field>
       <Checkbox checked={draft.onlyIssues} onChange={(checked) => setDraft({...draft, onlyIssues: checked})} label="默认只显示异常容器"/>
       <Checkbox checked={draft.expandCompose} onChange={(checked) => setDraft({...draft, expandCompose: checked})} label="默认展开 Compose 项目"/>
     </FormSection><FormSection legend="外观"><Field label="主题" htmlFor="docker-theme"><Select id="docker-theme" value={draftTheme} disabled={Boolean(window.FlowHubTheme?.hosted)} onChange={setDraftTheme} options={[{value: 'system', label: '跟随系统'}, {value: 'light', label: '浅色'}, {value: 'dark', label: '深色'}]}/></Field></FormSection>
-      <div className="docker-settings-actions"><Button type="submit" variant="primary">保存设置</Button><Button type="button" onClick={onReset}>恢复默认</Button></div>
+      <SettingsFeedback state={persistence.state} retry={persistence.retry} message="设置未保存，请检查本地存储。"/>
+      <div className="docker-settings-actions"><Button type="submit" disabled={busy} variant="primary">保存设置</Button><Button type="button" disabled={busy} onClick={()=>void persistence.save(true)}>恢复默认</Button></div>
     </form><div className="docker-settings-note"><strong>当前 Docker 环境 <HelpPopover label="Docker 环境说明">Docker context 由本机 Docker CLI 管理；环境变化时会清除当前选择。</HelpPopover></strong><span>{context || '尚未连接'}</span></div>
   </section>;
 }
@@ -204,13 +208,8 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
   const [detailReload, setDetailReload] = useState(0);
   const [operationBusy, setOperationBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState<{text:string;tone:NoticeTone}|null>(null);
-  const notify = useCallback((text:string,tone:NoticeTone='info') => setNotice(text?{text,tone}:null), []);
-  useEffect(() => {
-    if (!notice || notice.tone === 'progress' || notice.tone === 'warning') return;
-    const timer = window.setTimeout(() => setNotice(current=>current===notice?null:current), 5000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
+  const feedback = useNotice();
+  const { notify } = feedback;
   const [confirm, setConfirm] = useState<{method: string; params: Record<string, unknown>; title: string; description: string; prune?: ImagePrunePlan;requireName?:string} | null>(null);
   const [confirmError, setConfirmError] = useState('');
   const appliedInitial = useRef(false);
@@ -287,8 +286,11 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
   const setResourceBusy=useCallback((busy:boolean)=>{operationBusyRef.current=busy;setOperationBusy(busy);},[]);
   function reorderProject(source: string, target: string) {setGroupOrders((previous) => ({...previous, [data.context]: reorderGroups(groupContainers(data.containers), Array.isArray(previous[data.context]) ? previous[data.context] : [], source, target)}));}
   function changeScope(next: Scope) {navigation.change({scope:next,selection:null,query,tab:'overview'});}
-  function saveSettings(next: Settings, nextTheme: string) {navigation.clear();setSettings(next); localStorage.setItem(settingsKey, JSON.stringify(next)); setTheme(nextTheme); if (!window.FlowHubTheme?.hosted) window.FlowHubTheme?.set(nextTheme); setScope(next.defaultScope); generation.current += 1; setSelection(null); setCollapsed(next.expandCompose ? new Set() : new Set(data.containers.filter((row) => row.project).map((row) => row.project))); notify('设置已保存', 'success');}
-  function resetSettings() {saveSettings(defaultSettings, 'system'); notify('已恢复默认设置', 'success');}
+  function saveSettings(next: Settings, nextTheme: string, message = '设置已保存') {
+    localStorage.setItem(settingsKey, JSON.stringify(next));
+    navigation.clear();setSettings(next); setTheme(nextTheme); if (!window.FlowHubTheme?.hosted) window.FlowHubTheme?.set(nextTheme); setScope(next.defaultScope); generation.current += 1; setSelection(null); setCollapsed(next.expandCompose ? new Set() : new Set(data.containers.filter((row) => row.project).map((row) => row.project))); notify(message, 'success');
+  }
+  function resetSettings() {saveSettings(defaultSettings, 'system', '已恢复默认设置');}
   async function prepareImagePrune() {
     if (readOnly || operationBusyRef.current || inFlight.current || error || !data.context) return;
     operationBusyRef.current = true; setOperationBusy(true); setConfirmError(''); setError(''); notify('正在检查未使用镜像…', 'progress');
@@ -371,10 +373,7 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
       </div></PageHeader>
       {readOnly?<InlineNotice className="docker-preview" appearance="plain">只读模拟预览 · 不连接 Docker，不执行操作</InlineNotice>:null}
       {error?<InlineNotice className="docker-alert" tone="error">{error}</InlineNotice>:null}
-      {notice?<InlineNotice className="docker-notice" tone={notice.tone} role={notice.tone==='warning'?'alert':'status'}
-        action={<IconButton label="关闭通知" onClick={()=>setNotice(null)}><Icon name="close"/></IconButton>}>
-        {notice.text}
-      </InlineNotice>:null}
+      <NoticeBanner {...feedback} className="docker-notice"/>
       {scope==='settings'?<SettingsPanel settings={settings} theme={theme} context={data.context} onSave={saveSettings} onReset={resetSettings}/>:null}
       <section className="docker-workspace" hidden={scope==='settings'}>
         <section ref={sidebar} className="docker-sidebar docker-browser" hidden={Boolean(selection)}>

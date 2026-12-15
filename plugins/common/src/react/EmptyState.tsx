@@ -29,10 +29,12 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <section
+      data-appearance={appearance}
+      data-size={size}
       role={loading ? "status" : undefined}
       {...props}
       className={cx(
-        "fh-empty-state flex flex-col items-center justify-center px-6 text-center",
+        "fh-empty-state flex min-w-0 flex-col items-center justify-center px-6 text-center",
         appearance === "surface" && "rounded-[12px] border border-dashed border-[var(--fh-border,#355442)] bg-[var(--fh-canvas,#0b1711)]",
         size === "compact" ? "min-h-40 py-8" : "min-h-64 py-12",
         className,
@@ -58,7 +60,7 @@ export function EmptyState({
       {description ? (
         <p className="mt-2 max-w-[34rem] text-sm leading-6 text-[var(--fh-muted,#789082)]">{description}</p>
       ) : null}
-      {action ? <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div> : null}
+      {action ? <div className="fh-empty-state__actions mt-5 flex max-w-full flex-wrap justify-center gap-2">{action}</div> : null}
     </section>
   );
 }
