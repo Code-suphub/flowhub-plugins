@@ -29,6 +29,7 @@ jobs:
           package-manager-cache: false
       - run: node --test scripts/*.test.mjs
       - run: node scripts/check-plugins.mjs
+      - run: node scripts/check-shared-ui.mjs
       - id: plan
         run: node scripts/release.mjs plan
   build:

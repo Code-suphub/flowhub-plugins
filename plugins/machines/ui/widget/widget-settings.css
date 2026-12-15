@@ -4,9 +4,6 @@ body.widget-settings{padding:24px;background:var(--fh-surface,#201e21);color:var
 .widget-settings main{display:block!important;padding:0;max-width:none}
 .widget-settings #fleetPanel{display:block!important}
 .widget-settings #fleetReactRoot{display:none}
-.settings-navigation{display:flex;gap:8px;margin-bottom:20px}
-.settings-navigation button[aria-current]{color:var(--fh-danger,#f7a454);border-color:var(--fh-danger,#b27a40);background:color-mix(in srgb, var(--fh-danger) 9.41%, transparent)}
-.widget-settings input,.widget-settings select,.widget-settings button{font-size:13px}
 .widget-settings .notice:empty{display:none}
 .widget-settings dialog.host-editor[open]{width:min(760px,calc(100vw - 32px));max-height:calc(100dvh - 32px)}
 @media(max-width:600px){body.widget-settings{padding:16px}}

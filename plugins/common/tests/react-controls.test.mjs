@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { useSettingsSave, useQueryRead, useNotice, NoticeBanner, pollWhileVisible, LoadFeedback, DialogShell, formatBytes, formatPercent, DetailActions, DisclosureButton, ListAction, SideNavigation, formatGiB, formatTimestamp, formatUptime, formatRate, Combobox, HistoryChart, historyAxis, Icon, DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { useSettingsSave, useQueryRead, useNotice, NoticeBanner, pollWhileVisible, LoadFeedback, DialogShell, formatBytes, formatPercent, DetailActions, DisclosureButton, ListAction, SideNavigation, formatGiB, formatTimestamp, formatUptime, formatRate, Combobox, HistoryChart, historyAxis, Icon, DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Switch, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -775,6 +775,25 @@ test("ConfirmDialog 保留业务文案，初始焦点在安全操作", async () 
   assert.equal(query("footer button:last-child").textContent,"处理中…");
 });
 
+test("Switch 受控切换，忙碌和禁用时阻止重复操作", async () => {
+  const changes = [];
+  const sample = props => h(Switch, {"aria-label":"同步", onChange:value=>changes.push(value), ...props});
+  await render(sample({checked:false}));
+  const button = query('[role="switch"]');
+  await click(button);
+  assert.equal(button.getAttribute("aria-checked"), "false");
+  await render(sample({checked:true,loading:true}));
+  assert.equal(button.getAttribute("aria-checked"), "true");
+  assert.equal(button.getAttribute("aria-busy"), "true");
+  assert.ok(button.disabled);
+  await click(button);
+  await render(sample({checked:true,disabled:true}));
+  await click(button);
+  await render(sample({checked:true}));
+  await click(button);
+  assert.deepEqual(changes,[true,false]);
+});
+
 test("ConfirmDialog 默认聚焦取消，忙时拦截 Esc、遮罩和重复确认", async () => {
   const actions = [];
   window.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
@@ -786,6 +805,8 @@ test("ConfirmDialog 默认聚焦取消，忙时拦截 Esc、遮罩和重复确�
   const confirm = query("footer button:last-child");
   assert.ok(confirm.disabled);
   await render(sample(false,false));
+  await click(query("dialog"));
+  assert.deepEqual(actions, []);
   await click(confirm);
   await render(sample(true,false));
   const dialog = query("dialog");

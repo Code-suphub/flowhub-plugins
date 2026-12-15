@@ -126,7 +126,7 @@ export function BackgroundServices({api,data,error,scope,onClose,onRefresh,onCha
       {plan?<Descriptions column={1} size="small" items={[{key:'label',label:'服务',children:plan.service.label},{key:'domain',label:'范围',children:plan.service.domain},{key:'pid',label:'当前 PID',children:plan.service.identity?.pid??'未运行'},{key:'program',label:'程序',children:<span className="path">{plan.service.program}</span>},{key:'path',label:'配置文件',children:<span className="path">{plan.service.plistPath}</span>}]}/>:null}
       {failure?<Alert type="error" title={errorText(failure)} description={failure instanceof RequestError?<RequestDetails error={failure}/>:undefined}/>:null}
     </Modal>
-    <Modal {...confirmationProps(busy,false)} title={`暂停 ${batch?.length??0} 项后台服务？`} open={!!batch} zIndex={1600}
+    <Modal {...confirmationProps(busy)} title={`暂停 ${batch?.length??0} 项后台服务？`} open={!!batch} zIndex={1600}
       afterClose={()=>{if(batchResult&&document.activeElement===document.body)refreshButton.current?.focus({preventScroll:true});}}
       onCancel={()=>{if(!busy)setBatch(undefined);}} onOk={()=>void executeBatch()}
       okText={busy?'正在暂停…':'确认暂停'} okButtonProps={{danger:true,disabled:api.preview}}>

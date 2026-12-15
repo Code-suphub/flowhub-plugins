@@ -15,7 +15,7 @@
     "install:social-hub": "pnpm --dir plugins/social-hub install --frozen-lockfile",
     "install:twofa": "pnpm --dir plugins/twofa install --frozen-lockfile",
     "install:resource-monitor": "pnpm --dir plugins/resource-monitor install --frozen-lockfile",
-    "build": "node scripts/run-all.mjs build",
+    "build": "pnpm run check && node scripts/run-all.mjs build",
     "check": "node scripts/check-plugins.mjs && node scripts/check-shared-ui.mjs",
     "test": "pnpm run check && pnpm run test:common && node scripts/run-all.mjs test",
     "test:common": "pnpm --dir plugins/common run check && node --test scripts/check-shared-ui.test.mjs scripts/common-assets.test.mjs scripts/check-built-ui.test.mjs",

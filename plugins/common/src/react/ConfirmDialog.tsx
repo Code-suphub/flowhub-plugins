@@ -17,7 +17,7 @@ export interface ConfirmDialogProps extends Pick<DialogShellProps,
 export function ConfirmDialog({ onDismiss, onConfirm, confirmLabel, cancelLabel, busyLabel, size, cancelVariant,
   busy, disabled, danger, ...props }: ConfirmDialogProps) {
   const cancel = useRef<HTMLButtonElement>(null);
-  return <DialogShell {...props} initialFocusRef={cancel} closeDisabled={busy} aria-busy={busy}
+  return <DialogShell {...props} dismissOnBackdrop={false} initialFocusRef={cancel} closeDisabled={busy} aria-busy={busy}
     onOpenChange={open => { if (!open && !busy) onDismiss(); }}
     footer={<DialogActions cancelRef={cancel} busy={busy} disabled={disabled} danger={danger}
       cancelLabel={cancelLabel} busyLabel={busyLabel} size={size} cancelVariant={cancelVariant}

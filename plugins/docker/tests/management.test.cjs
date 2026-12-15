@@ -61,7 +61,9 @@ test('settings typography is scoped and appearance card keeps its natural height
   assert.match(styles, /\.docker-settings-form \{[^}]*align-items:start/);
   assert.match(styles, /\.docker-settings-form fieldset \{height:auto/);
   assert.match(styles, /\.docker-settings \.fh-field__label \{font-size:13px/);
-  assert.match(styles, /\.docker-settings \.fh-select__trigger, \.docker-settings \.fh-select__menu \{font-size:13px/);
+  assert.doesNotMatch(styles, /\.docker-settings\s+\.fh-select__(?:trigger|menu)\b/);
+  const controls = fs.readFileSync(path.join(__dirname, '../../common/src/react/control-surfaces.css'), 'utf8');
+  assert.match(controls, /fh-select__trigger[^{}]*\{[^}]*--fh-size-body,\s*13px/);
   assert.match(styles, /\.docker-settings \.fh-checkbox \{font-size:13px/);
 });
 

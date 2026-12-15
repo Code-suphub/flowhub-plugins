@@ -17,9 +17,6 @@
 .error {color:var(--fh-danger)}
 .twofa-toolbar {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:24px}
 .verification-tabs {margin-bottom:16px}
-.verification-tabs .fh-tabs__trigger {background:transparent;border:0;border-bottom:2px solid transparent}
-.verification-tabs .fh-tabs__trigger[aria-selected="true"] {border-color:var(--fh-accent);color:var(--fh-text)}
-.verification-tabs .fh-tabs__trigger:hover {background:var(--fh-card-hover,var(--fh-surface-soft))}
 .mail-list {margin:0;padding:0;list-style:none;border:1px solid var(--fh-border);border-radius:12px;background:var(--fh-canvas)}
 .mail-list+.mail-list {margin-top:12px}
 .mail-row {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px}

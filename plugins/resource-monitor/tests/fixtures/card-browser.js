@@ -1462,6 +1462,8 @@
       doc(main).documentElement.dataset.theme=theme;
       mainWindow.dispatchEvent(new Event('flowhub-theme-change'));
       await wait(()=>doc(main).defaultView.innerWidth===width,'instance action viewport did not resize');
+      // Complete the modal transition before testing keyboard ownership in the resized table.
+      finishMotion(managementModal());
       // Wait for the responsive table to lay out its action column before focusing it.
       await new Promise(resolve=>mainWindow.requestAnimationFrame(()=>mainWindow.requestAnimationFrame(resolve)));
       const table=activeTableBody();
@@ -1677,8 +1679,11 @@
       }else{
         assertToolbarRow(toolbar,[scope(),draft,submit],label+' search row');
         assertToolbarRow(toolbar,[refresh,help],label+' actions row');
+        // Two shared 32px control rows separated by a 4px gap.
+        const gap=refresh.getBoundingClientRect().top-scope().getBoundingClientRect().bottom;
         assert(refresh.getBoundingClientRect().top>=draft.getBoundingClientRect().bottom
-          &&toolbar.getBoundingClientRect().height<=64,`${label}: narrow toolbar did not wrap compactly`);
+          &&gap>=3.5&&gap<=4.5&&toolbar.getBoundingClientRect().height<=68,
+          `${label}: narrow toolbar did not wrap compactly (gap ${gap})`);
       }
       for(const element of [conversationPane,toolbar,table,codexSummary,shared,...sharedMetrics,...shared.querySelectorAll('.codex-shared-value')]){
         assert(element.scrollWidth<=element.clientWidth+1,`${label}: ${element.className} overflows horizontally`);

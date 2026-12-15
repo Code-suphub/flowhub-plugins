@@ -154,10 +154,11 @@ def check_panel(page, width, theme, material, reduced=False):
     assert root.evaluate("e => e.scrollWidth <= innerWidth + 1")
 
     button(page, "控件与浮层").click()
-    native = sample.get_by_role("switch", name="显示图标")
-    managed = sample.get_by_role("switch", name="显示读数")
+    icons_switch = sample.get_by_role("switch", name="显示图标")
+    values_switch = sample.get_by_role("switch", name="显示读数")
     expect(sample.locator(".sample-reading svg")).to_have_count(7)
-    for control in (native, managed):
+    for control in (icons_switch, values_switch):
+        expect(control).to_have_class(re.compile(r"\bfh-switch\b"))
         expect(control).to_be_checked()
         control.press("Space")
         expect(control).not_to_be_checked()
@@ -168,10 +169,9 @@ def check_panel(page, width, theme, material, reduced=False):
             const {width, height, backgroundColor} = getComputedStyle(e);
             return [width, height, backgroundColor];
         }""")
-    expect(managed).to_have_class(re.compile(r"\bfh-switch\b"))
-    assert track(native)[:2] == ["32px","18px"], track(native)
-    expect(managed).to_have_css("background-color", track(native)[2])
-    assert track(native) == track(managed), (track(native), track(managed))
+    assert track(icons_switch)[:2] == ["32px","18px"], track(icons_switch)
+    expect(values_switch).to_have_css("background-color", track(icons_switch)[2])
+    assert track(icons_switch) == track(values_switch), (track(icons_switch), track(values_switch))
     for trigger in [button(sample, "更多设置"), button(sample, "指标说明"),
                     sample.locator(".fh-select__trigger"), sample.get_by_role("combobox", name="查找指标")]:
         trigger.press("ArrowDown" if trigger.get_attribute("role") == "combobox" else "Enter")

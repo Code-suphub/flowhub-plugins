@@ -67,15 +67,14 @@
 .docker-table-status.is-active {color:var(--fh-success,var(--docker-accent));background:color-mix(in srgb,var(--fh-success,var(--docker-accent)) 9%,transparent)}
 .docker-table-status.is-warning {color:var(--fh-warning);background:color-mix(in srgb,var(--fh-warning) 9%,transparent)}
 .docker-table-project {font-size:11px;padding:6px}
-.docker-resource-group {margin-bottom:12px;border-bottom:1px solid var(--docker-line);padding-bottom:12px}
-.docker-resource-group.is-drop-target {outline:2px dashed var(--docker-accent);outline-offset:-2px;border-radius:8px}
+.docker-resource-group {margin-bottom:0;padding-top:12px;border-bottom:1px solid var(--docker-line);padding-bottom:12px}
 .docker-group-heading {display:flex;align-items:center;gap:10px;color:var(--docker-muted);font-size:12px}
 .docker-group-heading small {margin-left:auto}
 .docker-fold,.docker-group-drag {width:30px;height:32px;flex-shrink:0;border:0;border-radius:6px;background:var(--docker-panel-raised);color:var(--docker-muted)}
 .docker-fold {justify-content:center}
 .docker-project-link {font-size:14px;padding:8px 0}
 .docker-resource-group>.docker-resource-row {margin-left:40px;max-width:calc(100% - 40px);padding:12px 8px}
-.docker-group-drag {cursor:grab;touch-action:none;font-size:17px}
+.docker-group-heading.widget-drag-ghost {padding-inline:8px}
 .docker-detail {min-width:0;max-height:calc(100dvh - 150px);overflow:auto;padding:0 2px 12px}
 .docker-navigation {display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-bottom:20px;color:var(--docker-muted)}
 .docker-navigation>button {max-width:100%;padding:8px;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
@@ -89,9 +88,6 @@
 .docker-selection-note {margin:12px 0!important;padding-left:10px;border-left:2px solid var(--docker-accent);color:var(--docker-muted);font-size:12px;line-height:1.7}
 .docker-actions {margin:14px 0 20px}
 .docker-actions--overview {margin-top:16px}
-.docker-detail .fh-tabs__trigger {appearance:none;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--docker-muted)}
-.docker-detail .fh-tabs__trigger[aria-selected="true"] {border-bottom-color:var(--docker-accent);color:var(--docker-accent)}
-.docker-detail .fh-tabs__trigger:hover {background:var(--docker-panel-raised);color:var(--docker-ink)}
 .docker-overview-content {padding-top:8px}
 .docker-overview-content h3 {margin:25px 0 12px;font-size:13px;font-weight:600}
 .docker-project-note {padding:8px 0;font-size:12px;color:var(--docker-muted)}
@@ -118,7 +114,6 @@
 .docker-terminal-toolbar {display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px}
 .docker-terminal-toolbar label {color:var(--docker-muted); font-size:11px; font-weight:650}
 .docker-terminal-toolbar .fh-select {flex:0 1 130px}
-.docker-terminal-toolbar .fh-select__trigger {min-height:36px}
 .docker-terminal-status {margin-left:auto; color:var(--docker-muted); font-size:11px}
 .docker-terminal-hint {margin-bottom:10px!important; font-size:11px}
 .docker-terminal-screen {position:relative; min-width:0; overflow:hidden; border:1px solid var(--docker-line); border-radius:9px; background:var(--docker-panel-raised); padding:10px}
@@ -135,7 +130,6 @@
 .docker-settings-form fieldset > div {gap:12px; margin-top:12px}
 .docker-settings .fh-field {gap:6px}
 .docker-settings .fh-field__label {font-size:13px; font-weight:600}
-.docker-settings .fh-select__trigger, .docker-settings .fh-select__menu {font-size:13px}
 .docker-settings .fh-checkbox {font-size:13px; gap:10px}
 .docker-settings .fh-checkbox input[type="checkbox"]:not(:checked) {border:2px solid var(--docker-muted); background:var(--docker-panel-raised)}
 .docker-settings .fh-checkbox input[type="checkbox"]:checked {border-color:var(--docker-accent); background-color:var(--docker-accent); background-image:linear-gradient(135deg, transparent 44%, var(--fh-on-accent, #fff) 44%, var(--fh-on-accent, #fff) 56%, transparent 56%), linear-gradient(45deg, transparent 48%, var(--fh-on-accent, #fff) 48%, var(--fh-on-accent, #fff) 58%, transparent 58%)}

@@ -7,6 +7,7 @@ export { formatElapsed, formatNumber, formatBytes, formatPercent, formatGiB, for
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { DialogActions, type DialogActionsProps } from "./DialogActions";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
+export { Switch, type SwitchProps } from "./Switch";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { CopyButton, useCopyAction, writeClipboard, type CopyButtonProps } from "./CopyButton";
 export {

@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import { TableFrame, ListAction, formatTimestamp, Button,Pagination,Select,StatusDot} from '@flowhub/plugin-common/react';
+import { Toolbar, TableFrame, ListAction, formatTimestamp, Button,Pagination,Select,StatusDot} from '@flowhub/plugin-common/react';
 import {resourceHelp} from './helpProps';
 import {HelpPopover,SearchInput,CopyButton} from '@flowhub/plugin-common/react';
 import {codexOwnerFootprintLabel,codexOwnerThreadCounts,splitCodexUnassignedProcesses} from './codex-context-model';
@@ -97,7 +97,7 @@ export function CodexContexts({contexts,rows,unassigned,busy,canOpen,read,inspec
         </Button>
       </div>
     </div>:null}
-    <div className="codex-context-toolbar">
+    <Toolbar appearance="plain" label="Codex 对话筛选" className="codex-context-toolbar">
       <div className="codex-context-range">
         <span className="muted">显示</span>
         <Select className="codex-context-scope" ariaLabel="显示对话范围" options={scopes} value={query.scope}
@@ -121,7 +121,7 @@ export function CodexContexts({contexts,rows,unassigned,busy,canOpen,read,inspec
           </div>
         </HelpPopover>
       </div>
-    </div>
+    </Toolbar>
     {contexts?<div>
       <TableFrame className="codex-conversations" role="table" aria-label="Codex 对话">
         <colgroup>

@@ -89,12 +89,13 @@ function TabsRoot({
 }
 
 export interface TabsListProps extends HTMLAttributes<HTMLDivElement> {
+  appearance?: "navigation" | "segmented" | "sidebar";
   "aria-label"?: string;
   "aria-labelledby"?: string;
 }
 
 export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(function TabsList(
-  { className, onKeyDown, children, ...props },
+  { className, appearance = "navigation", onKeyDown, children, ...props },
   ref,
 ) {
   const { orientation, activationMode, setValue } = useTabsContext("TabsList");
@@ -155,9 +156,11 @@ export const TabsList = forwardRef<HTMLDivElement, TabsListProps>(function TabsL
         else if (ref) ref.current = node;
       }}
       role="tablist"
+      data-fh-tabs={orientation === "horizontal" && appearance === "navigation" ? "" : undefined}
       aria-orientation={orientation}
       className={cx(
         "fh-tabs__list flex min-w-0 gap-1 border-b border-[var(--fh-border,#294336)]",
+        appearance === "segmented" && "fh-segments fh-segments--tabs",
         orientation === "vertical" &&
           "flex-col border-b-0 border-r pr-1",
         className,

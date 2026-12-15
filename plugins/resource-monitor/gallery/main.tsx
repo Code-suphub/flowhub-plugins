@@ -1,7 +1,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Modal, Table, Switch} from 'antd';
-import { useDraftClose, useNotice, NoticeBanner, NoMatches, SettingsFeedback, useSettingsSave, LoadFeedback, Checkbox, Select, DropdownMenu, HelpPopover, SideNavigation, DisclosureButton, ListAction, DetailActions, formatTimestamp, formatRate, formatUptime, Button, Combobox, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import {Modal, Table} from 'antd';
+import { useDraftClose, useNotice, NoticeBanner, NoMatches, SettingsFeedback, useSettingsSave, LoadFeedback, Switch, Select, DropdownMenu, HelpPopover, SideNavigation, DisclosureButton, ListAction, DetailActions, formatTimestamp, formatRate, formatUptime, Button, Combobox, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
 import {LayoutSample} from './LayoutSample';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
@@ -98,7 +98,7 @@ function ControlsSample() {
     </PageHeader>
     <section className="sample-body">
       <Toolbar label="指标显示" appearance="plain">
-        <Checkbox role="switch" label="显示图标" checked={showIcons} onChange={setShowIcons}/>
+        <label className="sample-reading"><Switch aria-label="显示图标" checked={showIcons} onChange={setShowIcons}/>显示图标</label>
         <label className="sample-reading"><Switch aria-label="显示读数" checked={showValues} onChange={setShowValues}/>显示读数</label>
       </Toolbar>
       <div className="sample-metrics">

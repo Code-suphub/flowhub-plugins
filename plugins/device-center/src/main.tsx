@@ -2,7 +2,6 @@ import {createRoot} from 'react-dom/client';
 import {App} from './App';
 import {createApi} from './api';
 import './styles.css';
-import './selection.css';
 import './phone-detail.css';
 import {mountEditor} from './WidgetEditor';
 

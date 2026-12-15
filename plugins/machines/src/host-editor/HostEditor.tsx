@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import {
   SideNavigation,
   Button,
-  Checkbox,
+  Switch,
   Combobox,
   useDraftClose,
   DialogActions,
@@ -169,15 +169,15 @@ function BasicPanel({
           />
         </Field>
       </div>
-      <Checkbox
-        role="switch"
-        id="host-editor-read-only"
-        label="仅允许查询"
-        checked={value.readOnly}
-        onChange={(checked) => change('readOnly', checked)}
-        containerClassName="host-editor__check-row"
-        aria-describedby="host-editor-read-only-hint"
-      />
+      <label className="host-editor__check-row">
+        <Switch
+          id="host-editor-read-only"
+          checked={value.readOnly}
+          onChange={(checked) => change('readOnly', checked)}
+          aria-describedby="host-editor-read-only-hint"
+        />
+        <span>仅允许查询</span>
+      </label>
       <p id="host-editor-read-only-hint" className="host-editor__hint">启用后不会执行远程写入命令。</p>
     </div>
   );

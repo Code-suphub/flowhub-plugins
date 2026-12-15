@@ -21,3 +21,7 @@ for (const id of ids) {
     if (errors.length) throw new Error(errors.join('\n'));
   }
 }
+
+if (task === 'build' && process.env.FLOWHUB_HOST_ROOT) {
+  execFileSync(process.env.FLOWHUB_PYTHON || 'python3', ['scripts/check-rendered-ui.py'], {cwd: root, stdio: 'inherit'});
+}

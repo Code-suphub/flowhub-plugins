@@ -16,7 +16,6 @@
 .version { color: var(--fh-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .machine-shell .machine-main { width: min(100%, 1600px); margin: 0 auto; padding: 20px 24px 28px; }
 .masthead .machine-tabs { justify-self: center; max-width: 100%; align-self: stretch; margin: 0; padding: 4px; border-bottom: 0; }
-.masthead .machine-tabs [role="tab"] { white-space: nowrap; }
 .masthead .actions { gap: 6px; }
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 4px clamp(12px, 3vw, 32px); border-bottom: 1px solid var(--line); background: var(--fh-surface,#1b2b21); color: var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; }
 .notice.error { background: var(--fh-danger-soft,#2b201d); color: var(--bad); }

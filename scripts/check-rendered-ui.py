@@ -149,6 +149,9 @@ def check_surfaces(page):
                         "([mode,on])=>document.documentElement.hasAttribute('data-fh-glass-'+mode)===on",
                         arg=[mode, glass],
                     )
+                    assert frame.evaluate(
+                        "document.documentElement.style.getPropertyValue('--fh-card-transparency')"
+                    ) == ("30%" if glass else ""), (name, mode, theme, glass)
                     report = frame.evaluate(MEASURE)
                     state = (name, mode, theme, glass)
                     assert report["overflow"] <= 1, (state, report)
@@ -179,6 +182,52 @@ def check_surfaces(page):
     }.items():
         assert counts.get(key, 0) >= minimum, (key, counts)
     print("Hosted control samples", counts)
+
+
+def check_navigation(page):
+    for width in [390, 820]:
+        baselines = {}
+        for name in ["device-center", "machines", "twofa", "resource-monitor"]:
+            frame = open_frame(page, name, "panel", width)
+            for theme in ["light", "dark"]:
+                frame.evaluate(
+                    "theme=>{document.documentElement.dataset.theme=theme;window.dispatchEvent(new Event('flowhub-theme-change'))}",
+                    theme,
+                )
+                for glass in [True, False]:
+                    post(page, "panel-glass", enabled=glass, transparency=65)
+                    frame.wait_for_function(
+                        "v=>document.documentElement.style.getPropertyValue('--fh-card-transparency')===v",
+                        arg="65%" if glass else "",
+                    )
+                    state = (name, width, theme, glass)
+                    assert frame.evaluate(
+                        "document.documentElement.scrollWidth<=innerWidth+1"
+                    ), state
+                    if name == "resource-monitor":
+                        switch = frame.locator("[role=switch]:visible").first
+                        assert switch.evaluate("e=>[e.offsetWidth,e.offsetHeight]") == [
+                            32,
+                            18,
+                        ], state
+                        continue
+                    tab = frame.locator(
+                        "[data-fh-tabs] > [role=tab][aria-selected=true]:visible"
+                    ).first
+                    metrics = tab.evaluate("""e=>{
+                      const s=getComputedStyle(e);
+                      return [e.offsetHeight,s.fontSize,s.borderRadius,s.borderBottomWidth,s.backgroundColor,s.color,s.borderBottomColor];
+                    }""")
+                    assert (
+                        metrics[:5] == [34, "13px", "0px", "2px", "rgba(0, 0, 0, 0)"]
+                        and metrics[5] == metrics[6]
+                    ), (state, metrics)
+                    assert metrics == baselines.setdefault((theme, glass), metrics), (
+                        state,
+                        metrics,
+                        baselines,
+                    )
+    print("Navigation, switch geometry and live material updates passed")
 
 
 def check_editor(page):
@@ -273,6 +322,9 @@ def check_dialog(page):
     assert trigger.evaluate("e=>parseFloat(getComputedStyle(e).outlineOffset)<=0")
     trigger.click()
     frame.locator("dialog.docker-card-confirm").wait_for(state="visible")
+    box = page.locator("iframe").bounding_box()
+    page.mouse.click(box["x"] + 2, box["y"] + 2)
+    assert frame.locator("dialog.docker-card-confirm").is_visible()
     post(
         page,
         "widget-init",
@@ -298,6 +350,80 @@ def check_card_title(page):
     assert frame.locator(".fh-widget-card-head strong").inner_text() == title
 
 
+def check_machine_return(page):
+    # A removed machine should still offer a way back to the previous chart range.
+    page.set_viewport_size({"width": 390, "height": 700})
+    page.goto(
+        "http://machines/machines.html?widgetSettings=1&row=missing&returnRange=7d"
+    )
+    back = page.get_by_role("button", name="返回监控曲线")
+    back.wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    back.press("Enter")
+    page.wait_for_url("**/widget-detail.html?range=7d")
+
+
+def check_order(page):
+    rows = [
+        dict(
+            id=chr(97 + i) * 64,
+            name=f"Service {i}",
+            image="test",
+            state="running",
+            status="running",
+            project=project,
+            ports="",
+            service="task",
+        )
+        for i, project in enumerate(["a", "a", "b", "c", ""])
+    ]
+    page.evaluate(
+        """rows=>{
+      window.mockList = e=>{
+        if(e.data?.type!=='flowhub:widget-rpc')return;
+        const {params,id,token}=e.data;
+        if(params.action!=='management'||!['list','images','image_pull_status'].includes(params.method))throw Error('unexpected Docker request');
+        const result=params.method==='list'?{context:'fixture',containers:rows}:params.method==='images'?{images:[]}:{job:null};
+        e.source.postMessage({type:'flowhub:widget-result',id,token,result},'*');
+      };window.addEventListener('message',window.mockList);
+    }""",
+        rows,
+    )
+    frame = open_frame(page, "docker", "detail", 800, dict(config=dict(type="compose")))
+    handle = frame.locator('[data-order-handle="a"]')
+    handle.wait_for()
+
+    def order(expected):
+        frame.wait_for_function(
+            "s=>[...document.querySelectorAll('[data-docker-project]')].map(e=>e.dataset.dockerProject).join()===s",
+            arg=expected,
+        )
+
+    order("a,b,c")
+    for key, expected in [
+        ("End", "b,c,a"),
+        ("Home", "a,b,c"),
+        ("ArrowDown", "b,a,c"),
+        ("ArrowUp", "a,b,c"),
+    ]:
+        handle.press(key)
+        order(expected)
+        frame.wait_for_function("document.activeElement?.dataset.orderHandle==='a'")
+    for cancel in (True, False):
+        src = handle.bounding_box()
+        dst = frame.locator('[data-order-item="b"]').bounding_box()
+        page.mouse.move(src["x"] + 10, src["y"] + 10)
+        page.mouse.down()
+        page.mouse.move(dst["x"] + 30, dst["y"] + dst["height"] - 7, steps=5)
+        frame.locator(".widget-drag-ghost").wait_for()
+        if cancel:
+            page.keyboard.press("Escape")
+        page.mouse.up()
+        frame.locator(".widget-drag-ghost").wait_for(state="detached")
+        order("a,b,c" if cancel else "b,a,c")
+    page.evaluate("window.removeEventListener('message',window.mockList)")
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROME_PATH"))
     page = browser.new_page(
@@ -314,7 +440,10 @@ with sync_playwright() as pw:
     check_editor(page)
     check_surfaces(page)
     check_card_title(page)
+    check_navigation(page)
+    check_order(page)
     check_dialog(page)
+    check_machine_return(page)
     assert not errors, errors
     browser.close()
     print("Hosted surfaces, glass round trip, keyboard sorting and dialog focus passed")

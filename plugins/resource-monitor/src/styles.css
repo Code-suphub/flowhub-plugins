@@ -41,12 +41,11 @@
   :is(.codex-context-toolbar,.codex-context-summary,.codex-conversations) .compact-button {
     min-height:28px;padding:4px 8px;letter-spacing:0;white-space:nowrap
   }
-  .codex-context-toolbar {display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-bottom:8px}
+  .codex-context-toolbar {gap:4px 8px;margin-bottom:8px}
   .codex-context-range,.codex-context-actions {display:flex;align-items:center;gap:6px;white-space:nowrap}
   .codex-context-range {min-width:0}
   .codex-context-actions {margin-inline-start:auto}
   .codex-context-scope {width:116px}
-  .codex-context-scope .fh-select__trigger {min-height:28px;font-size:12px;letter-spacing:0}
   .codex-context-search {display:flex;align-items:center;flex:1 1 200px;min-width:0;max-width:400px;gap:6px}
   .codex-context-search .codex-search-input {flex:1;min-height:28px}
   .codex-search-input>.fh-input {padding-inline-start:8px}
@@ -159,7 +158,6 @@
   .resource-history-plot .fh-history-chart output:not(:has(time)) {visibility:hidden}
   .resource-history-plot .fh-history-chart__empty {min-height:86px}
   .resource-history .fh-select {width:86px}
-  .resource-history .fh-select__trigger {min-height:26px;font-size:11px;letter-spacing:0}
   .application-history {border:1px solid var(--fh-border);border-radius:8px;padding:5px 8px}
   .application-history .resource-history-toolbar {gap:4px 8px;margin-bottom:3px}
   .application-history .resource-history-toolbar>strong {font-size:12px}
@@ -184,7 +182,6 @@
   .system-history-stats {margin-bottom:11px}
   .system-history-toolbar {margin-bottom:6px}
   .system-history-toolbar h2 {font-size:12px;font-weight:600}
-  .system-history-toolbar .resource-history-segments {gap:2px;padding:2px;border:0;border-radius:7px;background:var(--fh-canvas)}
   .system-history-body,.system-history-panel {display:flex;flex:1;flex-direction:column}
   .system-history-panel {border:1px solid var(--fh-border);border-radius:9px;padding:5px 7px}
   .system-history-plot {display:grid;grid-template-rows:minmax(0,1fr);align-items:center;flex:1;min-height:114px;contain:size}
@@ -214,7 +211,6 @@
   .process-filters {display:flex;flex-wrap:wrap;align-items:center;gap:5px}
   .process-filters .search-input {flex:1 1 170px;width:clamp(160px,22vw,230px);min-width:0;max-width:300px;min-height:28px}
   .process-filter-select {width:116px}
-  .process-filter-select .fh-select__trigger {min-height:28px}
   .lock-process-order[aria-pressed=true] {border-color:var(--fh-accent);background:var(--fh-surface-soft)}
   .detail-tabs .codex-contexts {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
   .detail-list-table,.detail-list-table .ant-spin,.detail-list-table .ant-spin-nested-loading,.detail-list-table .ant-spin-container,
@@ -470,15 +466,6 @@
     :is(.search-field>.fh-search-clear,button.copy-button):focus-visible {outline-offset:-2px}
   }
   .trend-toggle {font-weight:500;color:var(--fh-muted);white-space:nowrap}
-  .resource-history-toolbar .resource-history-segments {gap:2px;padding:2px;border:0;border-radius:7px;background:var(--fh-canvas)}
-  .resource-history-segments .resource-history-tab {
-    min-height:22px;padding:2px 7px;border:1px solid transparent;border-radius:5px;
-    background:transparent;color:var(--fh-muted);font-size:11px;letter-spacing:0;white-space:nowrap
-  }
-  .resource-history-segments .resource-history-tab:hover {color:var(--fh-text)}
-  .resource-history-segments .resource-history-tab[aria-selected=true] {
-    background:var(--fh-surface);border-color:var(--fh-border);color:var(--fh-text)
-  }
   .instance-selection-tools .instance-selection-stop:disabled {pointer-events:auto}
   .instance-row-actions .compact-button {flex:none;min-height:28px;padding-inline:6px;letter-spacing:0}
   .instance-row-actions .compact-button:disabled {pointer-events:auto}
@@ -500,7 +487,7 @@
   .detail-stop {color:var(--fh-danger)}
   .resource-help-panel {max-width:min(340px,calc(100vw - 24px));padding:10px 12px;font-size:12px;line-height:1.5;color:var(--fh-muted)}
   .resource-help-popover {border-radius:10px;border:1px solid var(--fh-border);background:var(--fh-surface);box-shadow:0 6px 20px rgba(0,0,0,.16)}
-  .resource-drawer-toolbar .drawer-search,.drawer-filter .fh-select__trigger {min-height:32px}
+  .resource-drawer-toolbar .drawer-search {min-height:var(--fh-toolbar-height,32px)}
   .resource-drawer-toolbar .compact-button,.monitor-toolbar .compact-button {
     min-height:32px;padding-inline:8px;letter-spacing:0;white-space:nowrap
   }

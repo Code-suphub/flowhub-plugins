@@ -8,7 +8,6 @@
 .machine-inspector__identity h2 { width: 100%; font-size: 16px; letter-spacing: normal; }
 .machine-inspector__identity code { color: var(--fh-muted); font-size: 12px; }
 .machine-inspector [role="tablist"] { gap: 10px; margin: 0 0 14px; }
-.machine-inspector [role="tab"] { padding: 8px 2px; font-size: 12px; }
 .machine-inspector__facts { display: grid; gap: 10px; margin: 15px 0; }
 .machine-inspector__facts > div { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
 .machine-inspector__facts dt { color: var(--fh-muted); flex-shrink: 0; }

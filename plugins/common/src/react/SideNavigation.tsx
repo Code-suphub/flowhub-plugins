@@ -44,6 +44,6 @@ export function SideNavigation<T extends string>(props: SideNavigationProps<T>) 
     </button>;
   });
   return props.mode === "tabs"
-    ? <Tabs.List className={className} aria-label={props.label}>{items}</Tabs.List>
+    ? <Tabs.List appearance="sidebar" className={className} aria-label={props.label}>{items}</Tabs.List>
     : <nav className={className} aria-label={props.label}>{items}</nav>;
 }

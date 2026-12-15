@@ -76,7 +76,7 @@ test('Codex shares four semantic columns across the heading and every conversati
 
 test('Codex keeps range, search and refresh controls in one toolbar with labelled shortcuts',()=>{
   const markup=render('owners');
-  const toolbar=markup.slice(markup.indexOf('class="codex-context-toolbar"'),markup.indexOf('<table'));
+  const toolbar=markup.slice(markup.indexOf('aria-label="Codex 对话筛选"'),markup.indexOf('<table'));
   const controls=['显示对话范围','搜索 Codex 对话','>搜索</button>','>刷新关联</button>','Codex 关联与内存口径'];
   const positions=controls.map(label=>toolbar.indexOf(label));
   assert.ok(positions.every((position,index)=>position>=0&&position>(positions[index-1]??-1)));

@@ -49,3 +49,18 @@ test('旧入口和 React 页面都应使用公共卡片、分段、弹窗和编�
     ['common/src/react/DialogShell.tsx','dialog.showModal()'],
   ]),[]);
 });
+
+test('插件不能重绘公共控件或从消息桥重建设置导航',()=>{
+  const issues=audit([
+    ['a/src/panel.css','.a .fh-tabs__trigger:hover { background:var(--bg) } [role="tab"] {border-radius:6px}'],
+    ['a/src/form.css','.fh-select__trigger {min-height:28px} .fh-combobox__control {font-size:14px} .fh-switch:focus-visible {outline:0}'],
+    ['a/src/form.tsx','<Checkbox role="switch" />'],
+    ['a/gallery/main.tsx',"import {Switch as Toggle} from 'antd'"],
+    ['a/ui/widget/widget-settings-bridge.js',"document.createElement('nav')"],
+  ]);
+  assert.equal(issues.length,8);
+  assert.deepEqual(audit([
+    ['a/src/layout.css','.fh-tabs__trigger svg {height:14px} .fh-combobox__control > svg {color:var(--fg)} [role=tab]{flex:1} .fh-select__trigger {width:100%}'],
+    ['common/src/react/Switch.tsx','<button role="switch" />'],
+  ]),[]);
+});

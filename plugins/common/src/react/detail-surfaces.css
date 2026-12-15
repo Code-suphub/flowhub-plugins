@@ -44,19 +44,18 @@
 }
 :root .fh-page-header :is(button[data-fh-variant="secondary"], .fh-icon-button):enabled:hover,
 :root .fh-page-header .fh-detail-actions > a:hover { background: var(--fh-card-hover); }
-:root[data-fh-detail] :is(.fh-page-header .fh-tabs__list, .fh-trend-toolbar .fh-tabs__list, .fh-segments) {
+:root[data-fh-detail] .fh-segments:not(.fh-segments--tabs) {
   padding: 3px;
   border-radius: 10px;
   background: var(--detail-control);
   height: auto;
 }
-:root[data-fh-detail] :is(.fh-page-header, .fh-trend-toolbar, .fh-segments) :is(.fh-tabs__trigger, label span, button[aria-pressed]) {
+:root[data-fh-detail] .fh-segments :is(label span, button[aria-pressed]) {
   border-radius: 7px;
   font-size: var(--fh-size-caption);
   min-height: 26px;
 }
-:root[data-fh-detail] :is(.fh-page-header, .fh-trend-toolbar, .fh-segments)
-  :is(.fh-tabs__trigger[aria-selected=true], input:checked + span, button[aria-pressed=true]) {
+:root[data-fh-detail] .fh-segments :is(input:checked + span, button[aria-pressed=true]) {
   background: var(--fh-card-pressed);
   box-shadow: inset 0 0 0 1px var(--fh-card-line);
   color: var(--fh-text);

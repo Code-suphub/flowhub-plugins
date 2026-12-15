@@ -1,5 +1,5 @@
 import {useCallback,useDeferredValue,useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,ConfigProvider,Descriptions,Drawer,Modal,Switch,Table,Tabs,Tag,theme} from 'antd';
+import {Alert,ConfigProvider,Descriptions,Drawer,Modal,Table,Tabs,Tag,theme} from 'antd';
 import type {TableColumnsType,TableProps,TabsProps} from 'antd';
 import {StyleProvider} from '@ant-design/cssinjs';
 import {createCommonAntdTheme} from '@local/common-components/react/antd';
@@ -10,7 +10,7 @@ import {AppMark,applicationIdentity,useApplications} from './applications';
 import {readGroupDetail} from './api';
 import {ScriptDrawer} from './ScriptDrawer';
 import {resourceHelp} from './helpProps';
-import {HelpPopover,SearchInput} from '@flowhub/plugin-common/react';
+import {Switch,HelpPopover,SearchInput} from '@flowhub/plugin-common/react';
 import {PathValue} from './PathValue';
 import {StartupSettings} from './StartupSettings';
 import {FinderExtensions} from './FinderExtensions';
@@ -41,12 +41,13 @@ export function Theme({children}:{children:React.ReactNode}) {
   useEffect(()=>{const update=()=>setDark(document.documentElement.dataset.theme!=='light');window.addEventListener('flowhub-theme-change',update);return()=>window.removeEventListener('flowhub-theme-change',update);},[]);
   const color=(name:string)=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const shared=createCommonAntdTheme({token:{colorPrimary:color('--fh-accent'),colorText:color('--fh-text'),colorTextSecondary:color('--fh-muted'),colorBorder:color('--fh-border'),colorBgContainer:color('--fh-surface'),colorBgLayout:color('--fh-canvas'),colorError:color('--fh-danger'),colorSuccess:color('--fh-positive'),colorWarning:color('--fh-warning'),fontFamily:'-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif',controlHeight:28}});
-  return <StyleProvider layer><ConfigProvider componentSize="small" switch={{className:"fh-switch"}}
+  return <StyleProvider layer><ConfigProvider componentSize="small"
     drawer={{classNames:{section:'resource-panel fh-panel fh-panel--drawer',close:'resource-panel-close fh-panel-close',mask:'resource-panel-mask fh-panel-mask'}}}
     modal={{classNames:{container:'resource-panel fh-panel',close:'resource-panel-close fh-panel-close',mask:'resource-panel-mask fh-panel-mask'}}}
     theme={{...shared,token:{...shared.token,fontSize:12},algorithm:dark?theme.darkAlgorithm:theme.defaultAlgorithm,
       components:{
-        Switch:{trackHeightSM:18,trackMinWidthSM:32,handleSizeSM:14,trackPadding:2},
+        Tabs:{titleFontSizeSM:13,horizontalItemPaddingSM:'6px 0',horizontalItemGutter:18,
+          itemSelectedColor:color('--fh-accent'),inkBarColor:color('--fh-accent')},
         Table:{fontSize:12,cellPaddingBlockSM:7,cellPaddingInlineSM:10,headerBg:color('--fh-surface-soft'),
           headerSortActiveBg:color('--fh-surface-soft'),bodySortBg:'transparent'},
         Modal:{titleFontSize:14,contentBg:color('--fh-surface'),headerBg:'transparent'},
@@ -1033,7 +1034,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     <Toolbar appearance="plain" label="应用筛选" className="mb-3">
       <SearchInput searchShortcut ref={rankingSearch} containerClassName="search-field search-input" aria-label="搜索应用、进程、PID 或路径" maxLength={4096} placeholder="搜索应用、进程、PID 或路径"
         value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>
-      <label className="flex items-center gap-2 muted text-xs" title="同步应用到桌面卡片"><Switch size="small" aria-label="包含系统进程" checked={system} loading={viewSaving} disabled={!data} onChange={includeSystem=>void changeView({includeSystem})}/>包含系统进程</label>
+      <label className="flex items-center gap-2 muted text-xs" title="同步应用到桌面卡片"><Switch aria-label="包含系统进程" checked={system} loading={viewSaving} disabled={!data} onChange={includeSystem=>void changeView({includeSystem})}/>包含系统进程</label>
       <div className="flex items-center gap-1.5 muted text-xs ml-auto">
         <span>{groups.length} 个应用与工具</span>
         <HelpPopover {...resourceHelp} label="统计口径与监控范围">

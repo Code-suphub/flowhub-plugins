@@ -1,5 +1,5 @@
 import {useEffect,useId,useRef,useState} from 'react';
-import {Alert,Descriptions,Empty,Switch,Tabs,Tag} from 'antd';
+import {Alert,Descriptions,Empty,Tabs,Tag} from 'antd';
 import {AuthorizationRecords,useScriptObserver} from './ScriptObservation';
 import {RequestDetails} from './RequestDetails';
 import {displayError,errorText,RequestError} from './errors';
@@ -9,7 +9,7 @@ import {AppMark,applicationIdentity,useApplications} from './applications';
 import type {Api,ScriptActivity,ScriptNode} from './types';
 
 import {resourceHelp} from './helpProps';
-import {HelpPopover} from '@flowhub/plugin-common/react';
+import {Switch,HelpPopover} from '@flowhub/plugin-common/react';
 import {ResourceDrawer} from './ResourceDrawer';
 
 const keychainHelp='需授予 FlowHub 辅助功能权限。只从系统钥匙串弹窗的静态提示提取应用名，跳过密码框和其他输入控件。';
@@ -91,8 +91,8 @@ export function ScriptDrawer({api,onClose,selectedEventId}:{api:Api;onClose:()=>
       </div>
     </Toolbar>
     {observer?<div className="script-settings-bar">
-      <label><Switch size="small" aria-label="自动观察与右上角提示" checked={observer.enabled} disabled={api.preview||!observer.supported||!observer.available||native.changing} loading={native.changing} onChange={value=>void native.configure({enabled:value})}/>自动观察与右上角提示</label>
-      {observer.keychainNames!==undefined?<label><Switch size="small" aria-label="识别钥匙串请求应用" aria-describedby={keychainHelpId} checked={observer.keychainNames} disabled={api.preview||!observer.supported||!observer.available||native.changing} onChange={value=>void native.configure({keychainNames:value})}/>识别钥匙串请求应用<span id={keychainHelpId} className="sr-only">{keychainHelp}</span></label>:null}
+      <label><Switch aria-label="自动观察与右上角提示" checked={observer.enabled} disabled={api.preview||!observer.supported||!observer.available||native.changing} loading={native.changing} onChange={value=>void native.configure({enabled:value})}/>自动观察与右上角提示</label>
+      {observer.keychainNames!==undefined?<label><Switch aria-label="识别钥匙串请求应用" aria-describedby={keychainHelpId} checked={observer.keychainNames} disabled={api.preview||!observer.supported||!observer.available||native.changing} onChange={value=>void native.configure({keychainNames:value})}/>识别钥匙串请求应用<span id={keychainHelpId} className="sr-only">{keychainHelp}</span></label>:null}
       {!observer.supported||!observer.available?<span className="warning text-xs">{!observer.supported?'当前系统不支持':'监控插件未启用'}</span>:null}
     </div>:native.legacy?<Alert type="info" title="自动观察暂不可用，显示原有的每 5 秒采样记录；请使用新版 FlowHub。" className="mb-2"/>:null}
     {error||data?.error?<Alert type="warning" showIcon title={errorText(error||data?.error)} description={error instanceof RequestError?<RequestDetails error={error}/>:undefined} className="mb-2"/>:null}

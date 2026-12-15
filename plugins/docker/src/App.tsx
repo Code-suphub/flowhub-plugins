@@ -1,5 +1,5 @@
-import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent} from 'react';
-import { IconButton,
+import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent} from 'react';
+import { IconButton, useOrderList, OrderHandle,
   useSettingsSave, SettingsFeedback, NoticeBanner, useNotice, pollWhileVisible,
   Button, Icon, RefreshButton, Checkbox, ConfirmDialog, EmptyState, Field, FormSection, HelpPopover, Input,
   DetailList, MetricSummary, InlineNotice, SideNavigation, DisclosureButton, ListAction, DetailActions, StatusDot, StatusLabel, PageHeader, SearchInput, Select, Tabs,
@@ -84,43 +84,15 @@ function ResourceList({containers, images, scope, query, onlyIssues, selected, c
   containers: Container[]; images: ImageSummary[]; scope: Scope; query: string; onlyIssues: boolean; selected: Selection | null;
   collapsed: Set<string>; groupOrder: string[]; onToggleProject(project: string): void; onReorderProject(source: string, target: string): void; onSelect(selection: Selection,origin?:HTMLElement): void;
 }) {
-  const dragging = useRef<{project: string; x: number; y: number; moved: boolean} | null>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const [dropTarget, setDropTarget] = useState<string | null>(null);
-  function targetAt(x: number, y: number): string | null {
-    const element = document.elementFromPoint(x, y);
-    if (!element || !listRef.current?.contains(element)) return null;
-    return element.closest('[data-docker-project]')?.getAttribute('data-docker-project') ?? null;
-  }
-  function startDrag(event: PointerEvent<HTMLButtonElement>, project: string) {
-    dragging.current = {project, x: event.clientX, y: event.clientY, moved: false};
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-  function moveDrag(event: PointerEvent<HTMLButtonElement>) {
-    const active = dragging.current;
-    if (!active) return;
-    if (!active.moved && Math.hypot(event.clientX - active.x, event.clientY - active.y) < 6) return;
-    active.moved = true;
-    const target = targetAt(event.clientX, event.clientY);
-    setDropTarget(target === active.project ? null : target);
-  }
-  function endDrag(event: PointerEvent<HTMLButtonElement>) {
-    const active = dragging.current;
-    dragging.current = null;
-    setDropTarget(null);
-    if (!active?.moved) return;
-    const target = targetAt(event.clientX, event.clientY);
-    if (target !== null && target !== active.project) onReorderProject(active.project, target);
-  }
   const visible = filterContainers(containers, scope === 'settings' ? 'all' : scope, query, onlyIssues);
   const groups = sortGroups(groupContainers(visible), groupOrder);
+  const listRef = useOrderList(groups.map(([name]) => name), onReorderProject);
   return groups.length ? <div ref={listRef} className="docker-resource-list" aria-label="资源列表">{groups.map(([project, rows]) => {
     const isCollapsed = collapsed.has(project);
-    const index = groups.findIndex(([name]) => name === project);
-    return <div key={project ? 'project:' + project : 'standalone'} data-docker-project={project} className={'docker-resource-group' + (dropTarget === project ? ' is-drop-target' : '')}>
-      <div className="docker-group-heading">
+    return <div key={project ? 'project:' + project : 'standalone'} data-docker-project={project} data-order-item={project} className="docker-resource-group">
+      <div data-order-preview="" className="docker-group-heading">
         {project ? <><DisclosureButton className="docker-fold" aria-label={(isCollapsed ? '展开 ' : '收起 ') + project} expanded={!isCollapsed} onClick={() => onToggleProject(project)}/><ListAction className="docker-project-link" data-docker-select={resourceKey({kind:'project',project})} onClick={event => onSelect({kind: 'project', project},event.currentTarget)}>{project}</ListAction></> : <span>独立容器</span>}
-        {groups.length > 1 ? <IconButton className="docker-group-drag" label={'拖动排序 ' + (project || '独立容器')} title="拖动排序；方向键也可调整，仅改变页面显示顺序" onPointerDown={(event) => startDrag(event, project)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => {dragging.current = null; setDropTarget(null);}} onKeyDown={(event) => {if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {const target = groups[index + (event.key === 'ArrowUp' ? -1 : 1)]; if (target) {event.preventDefault(); onReorderProject(project, target[0]);}}}}>⠿</IconButton> : null}
+        {groups.length > 1 && <OrderHandle id={project} label={project || '独立容器'} className="docker-group-drag"/>}
         <small>{rows.filter((row) => row.state === 'running').length}/{rows.length} 运行</small>
       </div>
       {!isCollapsed && rows.map((row) => <ListAction appearance="row" key={row.id} data-docker-select={resourceKey({kind:'container',id:row.id})} className="docker-resource-row" aria-current={selected?.kind === 'container' && selected.id === row.id} onClick={event => onSelect({kind: 'container', id: row.id},event.currentTarget)}>

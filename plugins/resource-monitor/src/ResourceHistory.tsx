@@ -113,7 +113,7 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
    {retentionEditor}
    <Tabs className="system-history-body" value={metric} onValueChange={value=>setMetric(value as ResourceMetric)}>
     <TrendToolbar className="system-history-toolbar" label="历史趋势范围"
-     heading={startupDisk?<TabsList aria-label="资源历史指标" className="resource-history-segments">{metrics.map(([key,label])=><TabsTrigger key={key} value={key} className="resource-history-tab">{label}</TabsTrigger>)}</TabsList>:metric==='cpu'?'使用率趋势':'用量趋势'}>
+     heading={startupDisk?<TabsList appearance="segmented" aria-label="资源历史指标" className="resource-history-segments">{metrics.map(([key,label])=><TabsTrigger key={key} value={key} className="resource-history-tab">{label}</TabsTrigger>)}</TabsList>:metric==='cpu'?'使用率趋势':'用量趋势'}>
      {rangeControl}
     </TrendToolbar>
     {errorNotice}
@@ -140,7 +140,7 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
   {retentionEditor}
   <Tabs value={metric} onValueChange={value=>setMetric(value as ResourceMetric)}>
   <TrendToolbar className="resource-history-toolbar" label="应用历史趋势范围" heading={<strong>历史趋势</strong>}>
-   {report&&metrics.length>1?<TabsList aria-label="资源历史指标" className="resource-history-segments">{metrics.map(([key,label])=><TabsTrigger key={key} value={key} className="resource-history-tab">{label}</TabsTrigger>)}</TabsList>:null}
+   {report&&metrics.length>1?<TabsList appearance="segmented" aria-label="资源历史指标" className="resource-history-segments">{metrics.map(([key,label])=><TabsTrigger key={key} value={key} className="resource-history-tab">{label}</TabsTrigger>)}</TabsList>:null}
    <div className="resource-history-retention flex items-center gap-1.5">
     {rangeControl}
     {retentionButton}

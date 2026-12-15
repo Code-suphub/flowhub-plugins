@@ -123,12 +123,6 @@ input {
   position: sticky; top: -16px; z-index: 2; background: var(--fh-surface);
   gap: 20px; border-bottom: 1px solid var(--fh-border);
 }
-.option-layout .fh-tabs__trigger {
-  min-height: 38px; padding: 0 3px; gap: 6px; border-radius: 0;
-  color: var(--fh-muted); font-size: 13px; font-weight: 550;
-}
-.option-layout .fh-tabs__trigger[aria-selected=true] { color: var(--fh-accent); font-weight: 650; border-color: currentColor; }
-.option-layout .fh-tabs__trigger:hover { background: var(--fh-surface-soft); }
 .option-layout .fh-tabs__trigger svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .order-group, .option-group { min-width: 0; margin-top: 9px; width: 100%; }
 .option-group legend { margin-bottom: 3px; }

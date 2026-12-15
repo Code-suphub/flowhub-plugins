@@ -49,7 +49,7 @@ export function AdbPerformanceHistory({api,id,sampledAt,online}:{api:Api;id:stri
   </div>
   {error||report?.error?<InlineNotice className="dc-warning" tone="error">{error||report?.error}</InlineNotice>:null}
   {report&&readings.length?<><Tabs value={metric} onValueChange={value=>setMetric(value as Metric)}>
-   <TabsList aria-label="性能曲线指标" className="mb-2 inline-flex gap-1">{metrics.map(([key,label])=><TabsTrigger className="dc-button" key={key} value={key}>{label}</TabsTrigger>)}</TabsList>
+   <TabsList appearance="segmented" aria-label="性能曲线指标" className="mb-2 inline-flex gap-1">{metrics.map(([key,label])=><TabsTrigger key={key} value={key}>{label}</TabsTrigger>)}</TabsList>
    {metrics.map(([key,label])=><TabsPanel key={key} value={key}>
     <HistoryChart label={label+'占用历史曲线'} from={report.from} to={report.to} gapMs={150_000}
      points={report.points.map(point=>({at:point.at,value:key==='cpu'?point.cpu:point[key]&&point[key]![1]>0?point[key]![0]/point[key]![1]*100:null}))}

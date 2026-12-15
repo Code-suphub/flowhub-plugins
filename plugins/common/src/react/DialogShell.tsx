@@ -25,6 +25,8 @@ export interface DialogShellProps
   children: ReactNode;
   closeLabel?: string;
   closeDisabled?: boolean;
+  /** Explicit decisions must not disappear on a stray pointer click. */
+  dismissOnBackdrop?: boolean;
   initialFocusRef?: { current: HTMLElement | null };
   initialFocusSelection?: "end";
   contentClassName?: string;
@@ -58,6 +60,7 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
       children,
       closeLabel = "关闭",
       closeDisabled = false,
+      dismissOnBackdrop = true,
       initialFocusRef,
       initialFocusSelection,
       className,
@@ -210,7 +213,7 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
         aria-modal="true"
         onClick={(event) => {
           onClick?.(event);
-          if (!closeDisabled && !event.defaultPrevented && event.target === event.currentTarget) onOpenChange(false);
+          if (dismissOnBackdrop && !closeDisabled && !event.defaultPrevented && event.target === event.currentTarget) onOpenChange(false);
         }}
         onCancel={handleCancel}
         onClose={handleClose}

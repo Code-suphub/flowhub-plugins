@@ -46,19 +46,21 @@ pnpm run check                 # 校验插件目录约定
 pnpm test                      # 先校验约定，再依次测试全部插件
 ```
 
-`build`、`test` 由 `scripts/run-all.mjs` 遍历 `plugins/*/flowhub-plugin.json` 执行，并跳过没有对应脚本的插件；也可以进入单个插件目录直接运行 `pnpm run build`、`pnpm test`。每个插件独立维护依赖锁文件。CI 在 `plan` 阶段就会跑 `check-plugins`，缺文件或版本不一致不会拖到打标签发布时才暴露。
+`build`、`test` 由 `scripts/run-all.mjs` 遍历 `plugins/*/flowhub-plugin.json` 执行，并跳过没有对应脚本的插件；也可以进入单个插件目录直接运行 `pnpm run build`、`pnpm test`。每个插件独立维护依赖锁文件。CI 在 `plan` 阶段就会跑 `check-plugins` 和 `check-shared-ui`，缺文件或版本不一致不会拖到打标签发布时才暴露。
 
 FlowHub 从本地目录安装时，先在插件目录运行 `pnpm run build`，再选择 **`plugins/<插件 ID>/build`**，不是仓库根目录或源码目录。构建目录包含自包含的 `flowhub-plugin.json`、`ui/` 和 `bin/`；公共 UI 会在构建阶段内联，不依赖仓库外路径。
 
 ### 宿主与插件联合验收
 
-先构建全部插件，在装有 Playwright 的 Python 环境中运行下列命令。未指定 `CHROME_PATH` 时使用 Playwright 自带的 Chromium。
+设置 `FLOWHUB_HOST_ROOT` 后，根目录的 `pnpm run build` 会在全部插件构建完成后自动执行联合验收。可用 `FLOWHUB_PYTHON` 指定装有 Playwright 的解释器。单插件独立发布不依赖宿主仓库，CI 仍检查共享控件规范。
+
+也可先构建全部插件，在装有 Playwright 的 Python 环境中运行下列命令。未指定 `CHROME_PATH` 时使用 Playwright 自带的 Chromium。
 
 ```sh
 FLOWHUB_HOST_ROOT=/path/to/flowhub python3 scripts/check-rendered-ui.py
 ```
 
-脚本在隔离的 iframe 里加载构建产物与宿主的实际样式，拦截网络并模拟消息。它检查浅色、深色、普通和玻璃状态的控件尺寸及背景，比较外设中心切换材质前后的截图，验证键盘排序、保存重置和 Docker 确认框的焦点。原生窗口毛玻璃仍需在 macOS 上验收。
+脚本在隔离的 iframe 里加载构建产物与宿主的实际样式，拦截网络并模拟消息。它检查浅色、深色、普通和玻璃状态的控件尺寸及背景，比较外设中心切换材质前后的截图，比较 390px 与 820px 下的主导航和开关，验证 Compose 拖动与键盘排序、保存重置和 Docker 确认框的焦点。原生窗口毛玻璃仍需在 macOS 上验收。
 
 组件通过清单的 `widget.presentation` 声明编辑方式。由宿主提供只读预览时使用 `preview: "host"`，内部已包含预览时使用 `preview: "embedded"`。`standardSize` 可提供标准宽高，`foldViews` 可指定允许折叠的视图。声明展示方式不会开放额外接口。
 

@@ -41,6 +41,25 @@ export function audit(files) {
       for(const m of source.matchAll(/\.showModal\s*\(|\.createElement\s*\(\s*["']dialog["']|<dialog\b(?=[\s>])/g))
         report(m.index,'弹窗请使用 DialogShell、ConfirmDialog 或 antd');
     }
+    if (/\.(?:[jt]sx?|html)$/.test(file)) {
+      for (const m of source.matchAll(/\brole\s*=\s*["']switch["']/g))
+        report(m.index,'开关请复用 Switch');
+      for (const m of source.matchAll(/import\s*\{[^}]*\bSwitch\b[^}]*\}\s*from\s*['"]antd['"]/g))
+        report(m.index,'开关请复用 plugin-common 的 Switch');
+      if (file.endsWith('/ui/widget/widget-settings-bridge.js'))
+        for (const m of source.matchAll(/\.createElement\s*\(\s*['"]nav['"]|<nav\b/g))
+          report(m.index,'设置导航请在 React 页面使用 PageHeader');
+    }
+    if (file.endsWith('.css')) {
+      // Only inspect declarations on the control itself. Child icons and layout remain local.
+      const control=/(?:\.fh-(?:tabs__trigger|select__trigger|combobox__control|switch)|\[role=["']?tab["']?\])(?=[):.#\s\[,]|$)[^\s>+~,]*$/;
+      const visual=/(?:^|;)\s*(?:background(?:-color)?|color|(?:min-|max-)?height|font(?:-size|-weight)?|border(?:-[\w-]+)?|box-shadow|outline(?:-offset)?)\s*:/i;
+      const css=source.replace(/\/\*[\s\S]*?\*\//g,comment=>' '.repeat(comment.length));
+      for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (visual.test(m[2]) && m[1].split(',').some(selector=>control.test(selector.trim())))
+          report(m.index+m[1].search(/\S/),'公共控件外观应由共享样式定义 · '+m[1].trim());
+      }
+    }
     // Legacy controllers still render device-specific rows. Only audit shared shell contracts here.
     if(file.includes('/ui/')) continue;
     if (/\.[jt]sx$/.test(file)) {
@@ -65,6 +84,8 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
     const root=resolve(plugins,dir.name);
     const add=path=>files.push([relative(plugins,path),readFileSync(path,'utf8')]);
     for(const path of sources(resolve(root,'src'))) add(path);
+    const gallery=resolve(root,'gallery');
+    if(existsSync(gallery)) for(const path of sources(gallery)) add(path);
     for(const name of ['ui/widget-card.html','ui/app.js']) {
       const path=resolve(root,name);
       if(existsSync(path)) add(path);

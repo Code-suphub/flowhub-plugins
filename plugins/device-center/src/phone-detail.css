@@ -97,7 +97,6 @@
 .dc-telemetry-readings dd small { font-size: 11px; font-weight: 500; }
 .dc-telemetry-readings dd.dc-telemetry-reading-note { color: var(--fh-muted); font-size: 10px; font-weight: 450; line-height: 1.5; }
 .dc-telemetry-history { padding-top: 4px; border-top: 1px solid var(--fh-border); }
-.dc-telemetry-history .fh-tabs__trigger { padding-inline: 8px; }
 .dc-telemetry-status, .dc-telemetry .dc-history-empty {
   margin: 4px 0 11px;
   padding: 0;
@@ -119,8 +118,7 @@
 }
 @media (pointer: coarse) {
   .dc-telemetry .dc-phone-disclosure > summary,
-  .dc-telemetry-bar > .dc-button,
-  .dc-telemetry .fh-select__trigger { min-height: 44px; }
+  .dc-telemetry-bar > .dc-button { min-height: 44px; }
 }
 
 .dc-phone-facts .dc-phone-identity-status:last-child { grid-column: 1 / -1; }
@@ -189,28 +187,7 @@
   padding: 0 16px;
   border-bottom: 1px solid var(--fh-border);
 }
-.dc-phone-tablist > .fh-tabs__trigger {
-  appearance: none;
-  min-height: 34px;
-  padding: 3px 0;
-  border-radius: 5px 5px 0 0;
-  background: transparent;
-  font-size: 12px;
-  letter-spacing: 0;
-  color: var(--fh-muted);
-  white-space: nowrap;
-}
-.dc-phone-tablist > .fh-tabs__trigger:hover { background: var(--fh-surface-soft); }
-.dc-phone-tablist > .fh-tabs__trigger[aria-selected=true] {
-  background: color-mix(in srgb, var(--fh-accent) 7%, var(--fh-surface));
-  color: var(--fh-accent);
-  border-bottom-color: var(--fh-accent);
-}
-.dc-phone-tablist > .fh-tabs__trigger:focus-visible {
-  outline: 2px solid var(--fh-accent);
-  outline-offset: -3px;
-  box-shadow: none;
-}
+.dc-phone-tablist > [role=tab] { min-width:0; }
 .dc-phone-tabpanel {
   min-width: 0;
   min-height: 0;
@@ -224,5 +201,4 @@
   .dc-phone-summary, .dc-phone-tablist, .dc-phone-tabpanel { padding-inline: 12px; }
 }
 @media (pointer: coarse) {
-  .dc-phone-tablist > .fh-tabs__trigger { min-height: 44px; }
 }

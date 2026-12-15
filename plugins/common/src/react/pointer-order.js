@@ -25,12 +25,17 @@ export function bindPointerOrder(list,move,disabled=()=>false,onCancel=()=>{}){
     active.rows=[...list.querySelectorAll('[data-order-item]')].map(row=>{
       const rect=row.getBoundingClientRect();
       const midpoint=horizontal?rect.left-bounds.left+list.scrollLeft+rect.width/2:rect.top-bounds.top+list.scrollTop+rect.height/2;
-      return {row,midpoint};
+      return {row,midpoint,start:horizontal?rect.left:rect.top,size:horizontal?rect.width:rect.height};
     });
     active.sourceIndex=active.rows.findIndex(item=>item.row===sourceRow);
     active.extent=horizontal?origin.width:origin.height;
     active.pointerOffset=horizontal?active.startX-origin.left:active.startY-origin.top;
-    const ghost=sourceRow.cloneNode(true);
+    // Tall groups use the heading as the floating preview. Preserve the full
+    // group height for insertion and moving its neighbors.
+    const preview=sourceRow.querySelector('[data-order-preview]')||sourceRow;
+    const rect=preview.getBoundingClientRect();
+    const ghost=preview.cloneNode(true);
+    active.previewExtent=horizontal?rect.width:rect.height;
     ghost.classList.add('widget-drag-ghost');
     ghost.removeAttribute('data-order-item');
     ghost.setAttribute('aria-hidden','true');
@@ -46,8 +51,8 @@ export function bindPointerOrder(list,move,disabled=()=>false,onCancel=()=>{}){
       ghost.style.left='0';
       ghost.style.top=origin.top+'px';
     }else ghost.style.left=origin.left+'px';
-    ghost.style.width=origin.width+'px';
-    ghost.style.height=origin.height+'px';
+    ghost.style.width=rect.width+'px';
+    ghost.style.height=rect.height+'px';
     ghost.querySelectorAll('[id]').forEach(child=>child.removeAttribute('id'));
     (list.closest('dialog[open]')||document.body).append(ghost);
     active.ghost=ghost;
@@ -66,7 +71,12 @@ export function bindPointerOrder(list,move,disabled=()=>false,onCancel=()=>{}){
     if(active.target)active.target.dataset.drop=active.after?'after':'before';
     rows.forEach(({row},index)=>{
       let shift=0;
-      if(index===sourceIndex)shift=destination-sourceIndex;
+      if(index===sourceIndex) {
+        const dest=rows[destination];
+        const distance=dest.start-rows[sourceIndex].start+(destination>sourceIndex?dest.size-extent:0);
+        row.style.setProperty('--drag-shift',distance+'px');
+        return;
+      }
       else if(destination<sourceIndex&&index>=destination&&index<sourceIndex)shift=1;
       else if(destination>sourceIndex&&index>sourceIndex&&index<=destination)shift=-1;
       row.style.setProperty('--drag-shift',shift*extent+'px');
@@ -84,7 +94,7 @@ export function bindPointerOrder(list,move,disabled=()=>false,onCancel=()=>{}){
     const offset=pointer-start+list[drag.scrollKey];
     const next=inside?drag.rows.findIndex(({midpoint})=>offset<midpoint):-1;
     showDropGap(drag,inside?(next===-1?drag.rows.length:next):null);
-    const along=Math.max(start,Math.min(end-drag.extent,pointer-drag.pointerOffset));
+    const along=Math.max(start,Math.min(end-drag.previewExtent,pointer-drag.pointerOffset));
     const left=drag.horizontal?along:Math.max(-5,Math.min(5,x-drag.startX));
     const top=drag.horizontal?Math.max(-5,Math.min(5,y-drag.startY)):along;
     drag.ghost.style.transform=`translate3d(${left}px,${top}px,0)`;
@@ -135,7 +145,7 @@ export function bindPointerOrder(list,move,disabled=()=>false,onCancel=()=>{}){
       if(event.repeat)return;
       const keys=[...list.querySelectorAll('[data-order-item]')].map(el=>el.dataset.orderItem),id=handle.dataset.orderHandle,index=keys.indexOf(id);
       const target=event.key==='Home'?0:event.key==='End'?keys.length-1:event.key===back?index-1:index+1;
-      if(keys[target])move(id,keys[target],event.key===forward||event.key==='End',true);
+      if(keys[target]!==undefined)move(id,keys[target],event.key===forward||event.key==='End',true);
     });
     listen(handle,'pointerdown',event=>{
       if(disabled()||drag||event.button!==0||!event.isPrimary)return;

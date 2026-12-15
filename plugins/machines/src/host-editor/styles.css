@@ -186,31 +186,10 @@ dialog.host-editor .host-editor__tab-trigger { min-height: 39px; padding: 0 13px
   font-weight: 500;
   white-space: nowrap;
 }
-.host-editor :is(.fh-input, .fh-select__trigger, .fh-combobox__control) {
-  width: 100%;
-  min-width: 0;
-  min-height: 37px;
-  height: 37px;
-  padding: 0 10px;
-  background: var(--fh-canvas);
-  border: 1px solid var(--editor-input-line);
-  border-radius: 8px;
-  color: var(--fh-text);
-  box-shadow: none;
-  font-size: 13px;
-  font-weight: 400;
-}
+.host-editor :is(.fh-input, .fh-select__trigger, .fh-combobox__control) { width:100%; min-width:0; }
 .host-editor .fh-combobox__control > svg { margin: 0 7px 0 0; }
 .host-editor .ct-provider > .fh-field { max-width: 420px; }
 .host-editor .ct-provider > .fh-help { top: -7px; left: 40px; transform: none; }
-.host-editor .fh-combobox__input { min-height: 0; height: 35px; padding: 0; font-size: 13px; }
-.host-editor .fh-combobox__toggle { min-height: 0; height: 35px; width: 26px; }
-.host-editor .fh-select__trigger { gap: 4px; }
-.host-editor .fh-select__trigger svg { color: var(--fh-muted); width: 15px; height: 15px; }
-.host-editor :is(.fh-input, .fh-select__trigger, .fh-combobox__control):focus-within {
-  border-color: var(--fh-accent);
-  box-shadow: inset 0 0 0 2px var(--editor-selection);
-}
 .host-editor [aria-invalid=true], .host-editor .fh-input[aria-invalid=true] { border-color: var(--fh-danger); }
 .host-editor__connection-error { color: var(--fh-danger); }
 .host-editor__input-action { position: relative; display: flex; align-items: center; gap: 9px; }
@@ -236,6 +215,8 @@ dialog.host-editor .host-editor__tab-trigger { min-height: 39px; padding: 0 13px
 }
 .host-editor__input-action button { min-height: 37px; }
 .host-editor__check-row {
+  align-items:center;
+  cursor:pointer;
   width: 100%;
   display: flex;
   flex-direction: row-reverse;
@@ -423,8 +404,7 @@ dialog.host-editor .host-editor__tab-trigger { min-height: 39px; padding: 0 13px
   .host-editor__tab-trigger .fh-side-nav__icon { display: none; }
   .host-editor__grid { column-gap: 8px; }
   .host-editor__endpoint { grid-template-columns: minmax(0,1fr) 75px; }
-  .host-editor__input-action .fh-input { font-size: 12px; }
-  .host-editor .fh-select__trigger { font-size: 12px; padding-inline: 7px; }
+
   .host-editor .monitor-workspace__sources > button { padding: 0 6px; }
 }
 @media(max-height:480px) {

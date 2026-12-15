@@ -37,11 +37,14 @@ export function MachineShell({ available, version, notice, onDismissNotice, flee
   const embedded = window.parent !== window && new URLSearchParams(location.search).has('embedded');
   return <div className={embedded ? 'machine-shell embedded fh-workspace' : 'machine-shell fh-workspace'}>
     <Tabs value={activeTab} onValueChange={value => onTabChange(value as MachineTab)}>
-    <PageHeader className="masthead">
+    {window.FlowHubMachineSettings ? <PageHeader>
+      <Button variant="ghost" size="xs" onClick={window.FlowHubMachineSettings.close}>返回监控曲线</Button>
+      <strong className="fh-page-title">机器设置</strong>
+    </PageHeader> : <PageHeader className="masthead">
       <h1>机器管理<span className="version" id="version">{version}</span></h1>
       <MachineNavigation activeTab={activeTab} focusTab={focusTab} />
       <div className="actions"><ThemeSwitch /><div id="monitorSettingsReactRoot"><MonitorSettings api={api} onSaved={onMonitorSaved} /></div><div id="backupReactRoot"><BackupWorkspace api={backupApi} /></div></div>
-    </PageHeader>
+    </PageHeader>}
     <div id="notice" className={`notice${notice.error ? ' error' : ''}`} hidden={!notice.text}>
       <span role={notice.error ? 'alert' : 'status'}>{notice.text}</span>
       <Button size="xs" variant="ghost" aria-label="关闭通知" onClick={onDismissNotice}>关闭</Button>

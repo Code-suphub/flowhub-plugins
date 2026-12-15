@@ -45,9 +45,7 @@
 .command-react__control-group > span:first-child { color: var(--fh-muted,#8da497); font-size: 11px; font-weight: 600; }
 .command-react__target-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .command-react__targets .fh-combobox { flex: 1 1 100%; width: 100%; max-width: 100%; }
-.command-react__targets .fh-combobox__control { min-height: 34px; border-radius: 6px; }
-.command-react__targets .fh-combobox__input,
-.command-react__targets .fh-combobox__toggle { min-height: 32px; height: 32px; }
+.command-react__session-command textarea.fh-combobox__input { resize:vertical; padding-block:6px; }
 .command-react__selection-count, .command-react__terminal > header > span { font-variant-numeric: tabular-nums; }
 .command-react__selection-count { color: var(--fh-muted,#8fa698); font-size: 12px; white-space: nowrap; }
 
@@ -68,11 +66,6 @@
 .command-react__connection-select { width: 180px; min-width: 0 !important; }
 .command-react__idle-select { width: 112px; min-width: 0 !important; }
 .command-react__template-select { width: 180px; min-width: 0 !important; }
-.command-react__control-group .fh-select__trigger,
-.command-react__query .fh-select__trigger { min-height: 38px; border-radius: 6px; }
-.command-react__control-group .fh-combobox__control { min-height: 38px; border-radius: 6px; }
-.command-react__control-group .fh-combobox__input,
-.command-react__control-group .fh-combobox__toggle { min-height: 36px; }
 
 .command-react__terminal { overflow: hidden; border: 1px solid var(--fh-border,#314b3c); border-radius: 7px; background: var(--fh-canvas,#07100b); }
 .command-react__terminal > header { display: flex; flex-wrap: wrap; min-height: 32px; align-items: center; gap: 8px; padding: 4px 10px 4px 12px; border-bottom: 1px solid var(--fh-border,#263d30); background: var(--fh-canvas,#101c15); color: var(--fh-muted,#789082); font-size: 12px; }
@@ -106,12 +99,8 @@
 .command-react__disconnect-confirmation button { min-height: 32px; padding-inline: 10px; }
 .command-react__query { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .command-react__query button { min-height: 32px; padding-inline: 10px; border-radius: 6px; }
-.command-react__query .fh-select__trigger { min-height: 32px; }
 .command-react__confirm { color: var(--fh-danger,#e5b36f); font-size: 13px; }
 .command-react__session-command { flex: 0 1 360px; width: 360px; max-width: 100%; }
-.command-react__session-command .fh-combobox__control { min-height: 34px; border-radius: 6px; }
-.command-react__session-command .fh-combobox__input { min-height: 32px; padding-block: 6px; font-size: 13px; resize: vertical; }
-.command-react__session-command .fh-combobox__toggle { min-height: 32px; height: 32px; padding: 0; }
 .command-react__query .fh-help__trigger { min-height: 24px; width: 24px; height: 24px; padding: 0; }
 .command-react__query .fh-checkbox { margin-left: auto; }
 .command-react__bastion-output { height: clamp(160px, 26vh, 320px); min-height: 160px; max-height: 320px; margin: 0; overflow: auto; padding: 12px; color: var(--fh-text,#b7cabc); font-size: 12px; outline: none; }
