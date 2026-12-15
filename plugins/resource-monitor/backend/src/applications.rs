@@ -266,6 +266,10 @@ pub fn registered_main_processes(groups:&[Group])->HashMap<String,Vec<Identity>>
         roots
     })
 }
+fn supports_quit(policy: NSApplicationActivationPolicy) -> bool {
+    policy == NSApplicationActivationPolicy::Regular || policy == NSApplicationActivationPolicy::Accessory
+}
+
 fn find_targets(group: &Group) -> Result<Vec<Target>, String> {
     if group.origin.is_some() {
         return Err("这是独立任务，来源关联不能用于退出应用".into());
@@ -342,7 +346,7 @@ fn find_targets(group: &Group) -> Result<Vec<Target>, String> {
         if !direct && !clone {
             continue;
         }
-        if app.activationPolicy() != NSApplicationActivationPolicy::Regular {
+        if !supports_quit(app.activationPolicy()) {
             background_main = true;
             continue;
         }
@@ -375,6 +379,17 @@ struct Plan {
     identities: Vec<Identity>,
     instance: String,
     restart: bool,
+    force: bool,
+}
+
+// A force request must still identify a single, unprotected app main at confirmation.
+fn check_force_target(group: &Group, targets: &[Target]) -> Result<(), String> {
+    if targets.len() != 1 || !group.processes.iter().any(|p| {
+        p.identity == targets[0].identity && !p.protected
+    }) {
+        return Err("无法确认唯一且未受保护的应用主进程，请刷新后重试".into());
+    }
+    Ok(())
 }
 
 fn bundle_processes(path: &Path) -> Vec<Identity> {
@@ -457,7 +472,8 @@ impl Quitter {
             }
         }
     }
-    pub fn preview(&mut self, group: &Group, requested: Option<&str>, restart: bool) -> Result<Value, String> {
+    pub fn preview(&mut self, group: &Group, requested: Option<&str>, restart: bool, force: bool) -> Result<Value, String> {
+        if restart && force { return Err("重启不能使用强制退出".into()); }
         let instance = if let Some(id) = requested {
             id.to_string()
         } else {
@@ -475,6 +491,7 @@ impl Quitter {
         };
         let scoped = scoped_group(group, &instance)?;
         let targets = targets(&scoped)?;
+        if force { check_force_target(&scoped, &targets)?; }
         self.plans
             .retain(|_, plan| plan.created.elapsed() < Duration::from_secs(30));
         if self.plans.len() >= 16 {
@@ -484,7 +501,7 @@ impl Quitter {
         let path = group.app_path.clone().ok_or("没有所属应用")?;
         let identities: Vec<_> = targets.into_iter().map(|target| target.identity).collect();
         let response = json!({"token":token,"expiresIn":30,"name":group.name,"appPath":path,
-            "targets":identities,"instanceId":instance,"root":scoped.instances[0].root});
+            "targets":identities,"instanceId":instance,"root":scoped.instances[0].root,"force":force});
         self.plans.insert(
             token,
             Plan {
@@ -494,6 +511,7 @@ impl Quitter {
                 identities,
                 instance,
                 restart,
+                force,
             },
         );
         Ok(response)
@@ -506,7 +524,7 @@ impl Quitter {
         let plan = params["token"]
             .as_str()
             .and_then(|token| self.plans.get(token))
-            .filter(|plan| plan.restart == restart)
+            .filter(|plan| plan.restart == restart && plan.force == (params["force"] == true))
             .ok_or_else(|| format!("{action}确认已失效，请重新选择"))?;
         if plan.created.elapsed() >= Duration::from_secs(30) {
             return Err(format!("{action}确认已过期，请重新选择"));
@@ -523,7 +541,9 @@ impl Quitter {
             .iter()
             .find(|g| g.id == plan.group && g.app_path.as_ref() == Some(&plan.path))
             .ok_or("应用已退出或归属改变，请刷新")?;
-        let current = targets(&scoped_group(group, &plan.instance)?)?;
+        let scoped = scoped_group(group, &plan.instance)?;
+        let current = targets(&scoped)?;
+        if plan.force { check_force_target(&scoped, &current)?; }
         if !model::same_targets(
             &plan.identities,
             &current
@@ -548,7 +568,7 @@ impl Quitter {
             .map(|target| {
                 let requested = native::identity(target.identity.pid).as_ref()
                     == Some(&target.identity)
-                    && autoreleasepool(|_| target.app.terminate());
+                    && autoreleasepool(|_| if plan.force { target.app.forceTerminate() } else { target.app.terminate() });
                 json!({"pid":target.identity.pid,"requested":requested})
             })
             .collect();
@@ -572,6 +592,13 @@ impl Quitter {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn permits_menu_bar_apps_but_not_daemons() {
+        use super::{supports_quit, NSApplicationActivationPolicy as Policy};
+        assert!(supports_quit(Policy::Regular));
+        assert!(supports_quit(Policy::Accessory));
+        assert!(!supports_quit(Policy::Prohibited));
+    }
     use super::*;
     #[test]
     fn magpie_runtime_counts_with_its_app_and_other_bun_processes_stay_separate() {
@@ -699,6 +726,7 @@ mod tests {
                 identities: vec![identity.clone()],
                 instance: "instance".into(),
                 restart: false,
+                force: false,
             },
         );
         assert!(quitter
@@ -714,9 +742,16 @@ mod tests {
                 identities: vec![identity],
                 instance: "instance".into(),
                 restart: false,
+                force: false,
             },
         );
         let confirmed = json!({"confirmed":true,"token":"valid"});
+        let forced = json!({"confirmed":true,"token":"valid","force":true});
+        assert!(quitter.validate(&forced, false).is_err());
+        quitter.plans.get_mut("valid").unwrap().force = true;
+        assert!(quitter.validate(&confirmed, false).is_err());
+        assert!(quitter.validate(&forced, false).is_ok());
+        quitter.plans.get_mut("valid").unwrap().force = false;
         assert!(quitter.execute(&confirmed, &[], true).unwrap_err().contains("失效"));
         assert!(quitter
             .execute(&confirmed, &[], false)

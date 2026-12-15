@@ -1441,10 +1441,10 @@
     checks.push('visible detail tracks app exit; opening the stopped app refreshes its process counts');
     const restartStart=main.messages.length;
     main.quitInstances=['instance-101','instance-102'];
-    const chooseRestart=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='选择重启');
+    const chooseQuit=()=>[...doc(main).querySelectorAll('.detail-lifecycle button')].find(button=>button.textContent==='选择退出实例');
     doc(main).dispatchEvent(new main.element.contentWindow.Event('visibilitychange'));
-    await wait(chooseRestart,'restart was missing for running GUI instances');
-    chooseRestart().click();
+    await wait(chooseQuit,'quit was missing for running GUI instances');
+    chooseQuit().click();
     const restartTrigger=()=>instanceAction(101,'更多');
     await wait(restartTrigger,'restart did not take the user to the eligible instances');
     assert(!instanceAction(103,'更多')&&instanceAction(103,'结束')?.disabled,'protected instance exposed an enabled action');
@@ -1493,7 +1493,7 @@
       await wait(()=>instanceMenu(101)?.contains(doc(main).activeElement),
         `instance menu did not take keyboard focus at ${width}×${mainWindow.innerHeight} ${theme}, trigger y=${trigger.getBoundingClientRect().top}`);
       const items=[...instanceMenu(101).querySelectorAll('[role=menuitem]')];
-      assert(items.map(item=>item.textContent).join('|')==='退出|重启|结束实例'&&doc(main).activeElement===items[0],'instance menu labels or first focus changed');
+      assert(items.map(item=>item.textContent).join('|')==='退出|重启|强制退出|结束实例'&&doc(main).activeElement===items[0],'instance menu labels or first focus changed');
       const popup=instanceMenu(101).getBoundingClientRect();
       assert(popup.left>=0&&popup.right<=width&&popup.top>=0&&popup.bottom<=mainWindow.innerHeight,`instance menu clipped at ${width}px ${theme}`);
       const option=items[0].getBoundingClientRect();

@@ -332,20 +332,29 @@ async function prepareAppLifecycle(view,kind){
  view.calls.findLast(call=>call.method==='group_detail').resolve(model.detailFrom(full,group.id));await view.settle();
  view.calls.findLast(call=>call.method==='application_state').resolve({canQuit:true,quitInstances:['original']});await view.settle();
  const menu=view.nodes('DropdownMenu').find(node=>node.props.ariaLabel==='更多应用操作').props.items;
- if(kind==='restart')view.nodes('Button').find(node=>node.props.children==='重启应用').props.onClick();
+ assert.ok(!menu.some(item=>item.id==='quit'));
+ if(kind==='quit')view.nodes('Button').find(node=>node.props.children==='退出应用').props.onClick();
  else menu.find(item=>item.id===kind).onSelect();
  view.render();
- const method=kind==='stop'?'terminate':kind;
+ const method=kind==='stop'?'terminate':kind==='forceQuit'?'quit':kind;
  const preview=view.calls.findLast(call=>call.method===method+'_preview');
  assert.ok(preview);
+ assert.equal(preview.params.force===true,kind==='forceQuit');
  preview.resolve({token:'lifecycle',expiresIn:30,targets:[root],appPath:group.appPath,name:group.name,root,instanceId:'original'});
  await view.settle();
- const okText={quit:'确认退出此实例',restart:'确认重启此实例',stop:'确认结束'}[kind];
+ const okText={quit:'确认退出此实例',forceQuit:'确认强制退出此实例',restart:'确认重启此实例',stop:'确认结束'}[kind];
  view.nodes('Modal').find(node=>node.props.open&&node.props.okText===okText).props.onOk();view.render();
  const confirm=view.calls.findLast(call=>call.method===method+'_confirm');
- assert.deepEqual(confirm.params,{token:'lifecycle',confirmed:true,...(kind==='stop'?{force:false}:{})});
+ assert.deepEqual(confirm.params,{token:'lifecycle',confirmed:true,...(kind==='stop'?{force:false}:kind==='forceQuit'?{force:true}:{})});
  return {full,group,root,confirm};
 }
+
+test('force quit confirms only the app main without requesting a process tree',async t=>{
+ const view=fixture(t);
+ const {confirm,full}=await prepareAppLifecycle(view,'forceQuit');
+ assert.ok(!view.calls.some(call=>call.method==='terminate_preview'));
+ confirm.resolve({requested:false,results:[],snapshot:full});await view.settle();
+});
 
 test('normal quit keeps detail while the main process remains and closes even if helpers linger',async t=>{
  const view=fixture(t);let closed=0;view.api.closeDetail=()=>closed++;
