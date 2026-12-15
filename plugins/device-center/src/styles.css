@@ -104,11 +104,6 @@ html:root[data-theme=dark]{--fh-canvas:#151922;--fh-surface:#1d2330;--fh-surface
 .dc-performance-empty h2{font-size:12px;margin:0}
 .dc-performance-empty p{font-size:11px;line-height:1.6;margin-top:5px}
 .dc-history-tools>.dc-button{margin-inline-start:auto}
-.dc-history-chart{display:block;width:100%;max-height:150px;overflow:visible}
-.dc-history-chart line{stroke:var(--fh-border)}
-.dc-history-chart text{fill:var(--fh-muted);font-size:8px}
-.dc-history-chart path{fill:none;stroke:var(--fh-accent);stroke-width:1.6}
-.dc-history-chart circle{fill:var(--fh-accent)}
 .dc-history-readings{margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
 .dc-history-readings li{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);gap:6px;padding:4px 0;border-top:1px solid var(--fh-border)}
 .dc-history-readings small,.dc-history-empty{color:var(--fh-muted)}

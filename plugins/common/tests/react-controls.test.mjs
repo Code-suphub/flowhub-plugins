@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { HistoryChart, historyAxis, Icon, DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -537,6 +537,71 @@ test("SortableSettingsList 跳过固定项、拒绝越界及跨组拖放，播�
   await drag("c","drop");
   assert.deepEqual(moves[1], ["a","c"]);
   assert.equal(query('[data-target=true]'), null);
+});
+
+test("Icon 使用相同的坐标系、线宽和装饰语义", async () => {
+  for (const name of ["refresh","edit","close","trash","expand","info","chevronDown","external","search","copy"]) {
+    await render(h(Icon, {name, size:14}));
+    const svg=query("svg");
+    assert.equal(svg.getAttribute("width"), "14");
+    assert.equal(svg.getAttribute("viewBox"), "0 0 24 24");
+    assert.equal(svg.getAttribute("stroke-width"), "1.8");
+    assert.equal(svg.getAttribute("aria-hidden"), "true");
+    assert(svg.querySelector("path").getAttribute("d"));
+  }
+});
+
+test("HistoryChart 阶梯读数保留零值、单点、缺测与超时断点", async () => {
+  const points = [10,0,null,40,50].map((value,i)=>({at:i===4?100:i,value}));
+  const props = {label:"电量",from:0,to:100,interpolation:"step",fixedRange:true,gapMs:5,showPoints:true};
+  await render(h(HistoryChart, {...props, points}));
+  const svg=query("svg");
+  assert.match(svg.querySelector("path").getAttribute("d"), /^M[^M]+H[^M]+V[^M]+M[^M]+M/);
+  assert.equal(svg.querySelectorAll("circle").length,4);
+  await press(svg,"Home");
+  await press(svg,"ArrowRight");
+  assert.equal(query("output strong").textContent,"0.0%");
+  await press(svg,"ArrowRight");
+  assert.equal(query("output strong").textContent,"未提供");
+  await press(svg,"End");
+  assert.equal(query("output strong").textContent,"50.0%");
+  await render(h(HistoryChart, {...props,points:[points[2]],emptyText:"暂无电量"}));
+  assert.equal(query('[role="status"]').textContent,"暂无电量");
+  assert(!query("svg"));
+});
+
+test("HistoryChart 多条曲线分别断线，读数按同一时刻展示，负值和窄幅数据保留在轴内", async () => {
+  const axis=historyAxis([-4,0,3,NaN]);
+  assert(axis.min<=-4 && axis.max>=3 && axis.ticks.every(Number.isFinite));
+  assert(historyAxis([92,93],true).min>80);
+  const points=[{at:0,values:[1,-4]},{at:1,values:[null,0]},{at:2,values:[3,1]}];
+  await render(h(HistoryChart,{points,from:0,to:2,axis,label:"流量",unit:"MB",detail:true,fixedRange:true,
+    series:[{label:"上行",color:"red"},{label:"下行",color:"blue"}]}));
+  const svg=query("svg");
+  const paths=svg.querySelectorAll("path");
+  assert.equal(paths.length,2);
+  assert.equal(paths[0].getAttribute("d").split("M").length,3);
+  assert.equal(paths[1].getAttribute("d").split("L").length,3);
+  assert.doesNotMatch(svg.outerHTML,/NaN|Infinity/);
+  await press(svg,"Home");
+  assert.match(query("output").textContent,/下行-4 MB/);
+  await press(svg,"ArrowRight");
+  assert.match(query("output").textContent,/上行—下行0 MB/);
+  assert.equal(query(".fh-history-chart__cursor").querySelectorAll("circle").length,1);
+  await press(svg,"End");
+  assert.match(query("output").textContent,/上行3 MB/);
+});
+
+test("ConfirmDialog 保留业务文案，初始焦点在安全操作", async () => {
+  window.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
+  const dialog = busy=>h(ConfirmDialog,{open:true,title:"放弃修改？",cancelLabel:"继续编辑",confirmLabel:"放弃修改",
+    busy,busyLabel:"处理中…",danger:true,onDismiss:()=>{},onConfirm:()=>{}}, "说明");
+  await render(dialog(false));
+  await frame();
+  assert.equal(document.activeElement.textContent,"继续编辑");
+  assert.equal(query("footer button:last-child").getAttribute("data-fh-variant"),"danger");
+  await render(dialog(true));
+  assert.equal(query("footer button:last-child").textContent,"处理中…");
 });
 
 test("ConfirmDialog 默认聚焦取消，忙时拦截 Esc、遮罩和重复确认", async () => {

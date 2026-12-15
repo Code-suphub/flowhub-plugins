@@ -253,7 +253,8 @@ test('host actions use common menu and React confirmation without legacy DOM', (
   assert(!html.includes('id="hostMenu"'));
   assert(!/confirmAction|openHostMenu|closeHostMenu|createElement\("dialog"\)/.test(script));
   assert.match(fleet, /<DropdownMenu/);
-  assert.match(fleet, /initialFocusRef=\{cancelRef\}/);
+  assert.match(fleet, /<ConfirmDialog open=\{confirming\} title="移除机器"/);
+  assert.match(fleet, /danger disabled=\{disabled\} cancelVariant="ghost" confirmLabel="确认移除"/);
   assert.match(fleet, /onSelect: \(\) => setConfirming\(true\)/);
   assert.match(fleet, /onAction\('delete', host\)/);
   assert.match(script, /if \(!enabled\) return/);

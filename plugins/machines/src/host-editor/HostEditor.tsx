@@ -3,6 +3,7 @@ import {
   Button,
   Checkbox,
   Combobox,
+  ConfirmDialog,
   DialogActions,
   DialogShell,
   Field,
@@ -468,12 +469,10 @@ export function HostEditor({
             <MonitoringPanel saved={saved} hostId={value.id ?? ''} hostName={value.name || value.alias} api={monitoringApi} footerTarget={monitoringFooterTarget} />
           </Tabs.Panel>
         </Tabs>
-        {confirmClose && <DialogShell open onOpenChange={setConfirmClose} title="放弃这次修改？"
+        {confirmClose && <ConfirmDialog open title="放弃这次修改？" size="xs" danger
           description="基础信息和连接配置中尚未保存的修改将丢失。" className="host-editor-confirm"
-          footer={<>
-            <Button size="xs" onClick={() => setConfirmClose(false)}>继续编辑</Button>
-            <Button size="xs" variant="danger" onClick={() => { setConfirmClose(false); actions.onClose(); }}>放弃修改</Button>
-          </>}>{null}</DialogShell>}
+          cancelLabel="继续编辑" confirmLabel="放弃修改" onDismiss={() => setConfirmClose(false)}
+          onConfirm={() => { setConfirmClose(false); actions.onClose(); }}>{null}</ConfirmDialog>}
       </div>
     </DialogShell>
   );

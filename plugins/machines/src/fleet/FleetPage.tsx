@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { Button, Checkbox, DataTable, DialogShell, DropdownMenu, Combobox, SearchInput, cx } from '@flowhub/plugin-common/react';
+import { Button, Checkbox, DataTable, ConfirmDialog, DropdownMenu, Combobox, SearchInput, cx } from '@flowhub/plugin-common/react';
 import { MachineInspector } from './MachineInspector';
 import './inspector.css';
 
@@ -143,7 +143,6 @@ interface HostActionsProps {
 
 function HostActions({ host, disabled, onCollect, onAction }: HostActionsProps) {
   const [confirming, setConfirming] = useState(false);
-  const cancelRef = useRef<HTMLButtonElement>(null);
   return (
     <div className="fleet__row-actions">
       <DropdownMenu className="fleet__row-menu" label="更多" ariaLabel={`打开 ${host.name} 的更多操作`} items={[
@@ -155,10 +154,12 @@ function HostActions({ host, disabled, onCollect, onAction }: HostActionsProps) 
         { id: 'copy', label: '复制', disabled, onSelect: () => onAction('copy', host) },
         { id: 'delete', label: '移除机器', danger: true, disabled, onSelect: () => setConfirming(true) },
       ]} />
-      <DialogShell open={confirming} onOpenChange={setConfirming} title="移除机器" initialFocusRef={cancelRef} className="fleet__remove-dialog"
-        footer={<><Button ref={cancelRef} variant="ghost" onClick={() => setConfirming(false)}>取消</Button><Button variant="danger" disabled={disabled} onClick={() => { if (disabled) return; setConfirming(false); onAction('delete', host); }}>确认移除</Button></>}>
+      <ConfirmDialog open={confirming} title="移除机器" className="fleet__remove-dialog"
+        danger disabled={disabled} cancelVariant="ghost" confirmLabel="确认移除"
+        onDismiss={() => setConfirming(false)}
+        onConfirm={() => { if (disabled) return; setConfirming(false); onAction('delete', host); }}>
         <p>确定从清单移除“{host.name}”？不会删除远端数据。</p>
-      </DialogShell>
+      </ConfirmDialog>
     </div>
   );
 }

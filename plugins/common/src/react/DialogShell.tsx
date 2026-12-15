@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import {
   forwardRef,
   useEffect,
@@ -211,7 +212,7 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
             </div>
             <IconButton ref={closeButtonRef} label={closeLabel} disabled={closeDisabled}
               className="text-lg [--fh-icon-button-size:36px]" onClick={() => onOpenChange(false)}>
-              <span aria-hidden="true">×</span>
+              <Icon name="close" />
             </IconButton>
           </header>
           <div ref={bodyRef} className="min-h-0 overflow-y-auto px-5 py-5">{children}</div>

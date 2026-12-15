@@ -1,3 +1,4 @@
+export { Icon, type IconName, type IconProps } from "./Icon";
 export { DialogActions, type DialogActionsProps } from "./DialogActions";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
@@ -60,7 +61,7 @@ export { cx, type ClassValue } from "./cx";
 export { DropdownMenu, type DropdownMenuProps, type DropdownMenuItem } from './DropdownMenu';
 export { Disclosure, type DisclosureProps } from "./Disclosure";
 export { DisclosureChevron } from './DisclosureChevron';
-export { HistoryChart, type HistoryChartPoint, type HistoryChartProps } from './HistoryChart';
+export { HistoryChart, historyAxis, type HistoryChartPoint, type HistorySeriesPoint, type HistoryChartProps } from './HistoryChart';
 
 export * from "./PageHeader";
 export * from "./SegmentedControl";

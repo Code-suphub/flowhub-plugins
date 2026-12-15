@@ -4,7 +4,7 @@ import { flag } from './metadata.cjs';
 import { usageLevel } from './level';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Disclosure, IconButton, RefreshButton, DialogShell, HistoryChart, InlineNotice, DetailLayout, SegmentedControl, StatusLabel, TrendToolbar } from '@flowhub/plugin-common/react';
+import { Disclosure, Icon, IconButton, RefreshButton, DialogShell, historyAxis, HistoryChart, InlineNotice, DetailLayout, SegmentedControl, StatusLabel, TrendToolbar } from '@flowhub/plugin-common/react';
 import type { FlowHubWidgetApi, WidgetContext, WidgetDetail } from './types';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from '../monitoring/history-metrics';
 
@@ -24,19 +24,6 @@ const shortTime = new Intl.DateTimeFormat('zh-CN', {
   month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 });
 
-function chartAxis(values: number[], metric: HistoryMetric) {
-  const low = Math.min(...values), high = Math.max(...values);
-  const zoomed = metric === 'memory' || metric === 'disk';
-  const padding = zoomed ? Math.max(1, (high - low) * 0.1) : Math.max(0.1, high * 0.08);
-  const floor = zoomed ? Math.max(0, low - padding) : Math.min(0, low);
-  const ceiling = Math.max(high + padding, floor + padding);
-  const ideal = (ceiling - floor) / 4;
-  const magnitude = 10 ** Math.floor(Math.log10(ideal));
-  const step = ([1, 2, 2.5, 5, 10].find(value => value * magnitude >= ideal) ?? 10) * magnitude;
-  const first = Math.floor(floor / step), last = Math.ceil(ceiling / step);
-  const ticks = Array.from({ length: last - first + 1 }, (_, i) => Number(((first + i) * step).toPrecision(10)));
-  return { min: ticks[0], max: ticks.at(-1)!, ticks };
-}
 
 const chartOrder: HistoryMetric[] = ['cpu', 'memory', 'disk', 'load', 'rx', 'tx'];
 const icons = {
@@ -46,12 +33,9 @@ const icons = {
   load: 'M2 12h5l3-8 4 16 3-8h5',
   rx: 'M12 3v13M6 10l6 6 6-6M4 20h16',
   tx: 'M12 16V3M6 9l6-6 6 6M4 20h16',
-  expand: 'M4 10V4h6m4 0h6v6m0 4v6h-6M4 14v6h6',
-  edit: 'M14 5l5 5m-3-7 5 5L9 20l-6 1 1-6z',
-  refresh: 'M20 5v6h-6M20 11a8 8 0 1 0-1.5 6',
 };
 
-function Icon({ name }: { name: keyof typeof icons }) {
+function MetricIcon({ name }: { name: keyof typeof icons }) {
   return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]}/></svg>;
 }
@@ -79,7 +63,7 @@ function Chart({ metric, result, from, to, onZoom }: {
   const reading = (value: number) => <>{value.toFixed(2)}{unit && <span className="chart-unit">{unit}</span>}</>;
   return <section className="chart-card" data-metric={metric} data-level={level}>
     <div className="chart-head">
-      {onZoom && <h2><Icon name={metric}/>{label}</h2>}
+      {onZoom && <h2><MetricIcon name={metric}/>{label}</h2>}
       {latest !== undefined && <>
         <div className="chart-latest">{onZoom ? <span className="sr-only">区间最近读数 </span> : <small>最近读数</small>}{reading(latest)}</div>
         {onZoom ? <IconButton label={`放大${label}历史曲线`} aria-haspopup="dialog" title="放大查看" onClick={onZoom}>
@@ -97,7 +81,7 @@ function Chart({ metric, result, from, to, onZoom }: {
             <InlineNotice tone={!result ? 'progress' : result.error ? 'error' : 'info'} appearance="plain">{result?.error || empty}</InlineNotice>
           </div>
         : <HistoryChart points={points} from={from} to={to} fixedRange detail
-            axis={chartAxis(values, metric)} height={height}
+            axis={historyAxis(values, metric==='memory'||metric==='disk')} height={height}
             gapMs={Infinity} unit={unit} label={`${label}历史曲线`}
             formatValue={point => `${point.value!.toFixed(2)}${unit ? ' ' + unit : ''}`} />}
     </div>

@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import {
   useEffect,
   useId,
@@ -170,11 +171,7 @@ export function HelpPopover({
         aria-describedby={open ? panelId : undefined}
         onClick={() => setMode((current) => current === "pinned" ? "closed" : "pinned")}
       >
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
-          <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.4" />
-          <circle cx="8" cy="5" r=".8" fill="currentColor" />
-          <path d="M8 7.5v3.7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        </svg>
+        <Icon name="info" />
       </button>
       {open ? (
         <span

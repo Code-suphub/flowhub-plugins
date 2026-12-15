@@ -14,7 +14,7 @@ function HistoryChart({ metric, history, onZoom }: { metric: HistoryMetric; hist
   const valid = history?.data?.filter(row => Number.isFinite(row[1])) ?? [];
   return <section className="monitor-settings__chart">
     <div className="monitor-settings__chart-head"><h3>{HISTORY_METRICS[metric]}</h3><span>{valid.length ? `最近采样 ${(valid.at(-1)![1] as number).toFixed(2)} ${history?.unit ?? ''}` : '暂无数据'}</span>{onZoom ? <Button size="sm" variant="ghost" onClick={onZoom}>放大</Button> : null}</div>
-    {valid.length ? <TimeSeriesChart rows={history!.data!} series={[HISTORY_METRICS[metric]]} unit={history?.unit} colors={['#f7a454']} label={`${HISTORY_METRICS[metric]}历史曲线`} /> : <div className="monitor-settings__chart-empty" role={history?.error ? 'alert' : 'status'}>{history?.error || (!history ? '正在读取历史…' : '这个时间范围没有已保存的采样。')}</div>}
+    {valid.length ? <TimeSeriesChart compact={!!onZoom} zoomed={metric==='memory'||metric==='disk'} rows={history!.data!} series={[HISTORY_METRICS[metric]]} unit={history?.unit} colors={['#f7a454']} label={`${HISTORY_METRICS[metric]}历史曲线`} /> : <div className="monitor-settings__chart-empty" role={history?.error ? 'alert' : 'status'}>{history?.error || (!history ? '正在读取历史…' : '这个时间范围没有已保存的采样。')}</div>}
   </section>;
 }
 

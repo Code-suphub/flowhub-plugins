@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent} from 'react';
 import {
-  Button, RefreshButton, Checkbox, ConfirmDialog, IconButton, EmptyState, Field, FormSection, HelpPopover, Input,
+  Button, Icon, RefreshButton, Checkbox, ConfirmDialog, IconButton, EmptyState, Field, FormSection, HelpPopover, Input,
   DetailList, MetricSummary, InlineNotice, ItemCount, StatusDot, StatusLabel, PageHeader, SearchInput, Select, Tabs,
 } from '@flowhub/plugin-common/react';
 import type {
@@ -363,13 +363,13 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
         {!selection && (scope==='volumes'||scope==='networks')?<Button variant="primary" disabled={actionsDisabled || !data.context} onClick={()=>setCreating(scope==='volumes'?'volume':'network')}>＋ 新建{scope==='volumes'?'卷':'网络'}</Button>:null}
         {!selection && scope==='images'?<Button disabled={actionsDisabled || !data.context} onClick={()=>void prepareImagePrune()}>清理未使用镜像</Button>:null}
         <ImagePull api={activeApi} context={data.context} visible={!selection && scope==='images'} disabled={actionsDisabled || !data.context} onComplete={async()=>{await refresh();}}/>
-        <RefreshButton label="↻ 刷新" loading={loading} disabled={operationBusy}
+        <RefreshButton icon={<Icon name="refresh"/>} loading={loading} disabled={operationBusy}
           onRefresh={()=>{notify('');setDetailReload(value=>value+1);return refresh();}}/>
       </div></PageHeader>
       {readOnly?<InlineNotice className="docker-preview" appearance="plain">只读模拟预览 · 不连接 Docker，不执行操作</InlineNotice>:null}
       {error?<InlineNotice className="docker-alert" tone="error">{error}</InlineNotice>:null}
       {notice?<InlineNotice className="docker-notice" tone={notice.tone} role={notice.tone==='warning'?'alert':'status'}
-        action={<IconButton label="关闭通知" onClick={()=>setNotice(null)}>×</IconButton>}>
+        action={<IconButton label="关闭通知" onClick={()=>setNotice(null)}><Icon name="close"/></IconButton>}>
         {notice.text}
       </InlineNotice>:null}
       {scope==='settings'?<SettingsPanel settings={settings} theme={theme} context={data.context} onSave={saveSettings} onReset={resetSettings}/>:null}

@@ -1,7 +1,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Modal, Table} from 'antd';
-import {Button, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import {Button, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
 import {LayoutSample} from './LayoutSample';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
@@ -48,15 +48,53 @@ function Gallery() {
       </Toolbar>
     </PageHeader>
     <SegmentedControl label="预览页面" value={page} onChange={setPage} options={[
-      {value:'table',label:'表格与弹层'},{value:'history',label:'整机趋势'},{value:'editor',label:'组件设置'},
+      {value:'table',label:'表格与弹层'},{value:'history',label:'整机趋势'},{value:'series',label:'采样曲线'},{value:'editor',label:'组件设置'},
     ]}/>
     <div className="stage" data-mode={mode}>
       <iframe ref={frame} onLoad={syncMaterial} title="正式组件交互示例" src={src.href} style={{width}}/>
     </div>
     <p>模拟数据 · {page==='history'?'切换整机指标和时间范围，聚焦曲线后可用方向键查看采样。':
+      page==='series'?'用方向键或悬停查看读数。清空与恢复只影响本页的模拟记录。':
       page==='editor'?'调整显示指标和顺序，卡片随草稿更新。切换页面将重置草稿。':
       '点击列名排序，窄窗内可横向滚动，按 Esc 关闭弹层。'}</p>
   </main>;
+}
+
+function SeriesSample() {
+  const [confirming,setConfirming]=useState(false);
+  const [cleared,setCleared]=useState(false);
+  const [to]=useState(()=>Math.floor(Date.now()/60000)*60000);
+  const [minutes,setMinutes]=useState(60);
+  const from=to-minutes*60000;
+  const samples=cleared?[]:Array.from({length:61},(_,i)=>({
+    at:to-60000*(60-i),
+    values:[i>24&&i<30?null:Math.round(18+9*Math.sin(i/4)+6*Math.cos(i)),Math.round(9+5*Math.cos(i/5))]
+  }));
+  const battery=samples.filter((_,i)=>i%5===0).map(({at},i)=>({at,value:i===5?null:92-i*2}));
+  return <Theme>
+    <PageHeader title="采样曲线" className="sample-header">
+      <Button size="xs" variant="ghost" onClick={()=>cleared?setCleared(false):setConfirming(true)}>
+        <Icon name={cleared?'refresh':'trash'}/>{cleared?'恢复示例':'清空示例'}
+      </Button>
+    </PageHeader>
+    <section className="sample-body">
+      <Toolbar label="趋势时间范围" appearance="plain">
+        <strong>网络速率</strong>
+        <SegmentedControl label="时间范围" radioName="sample-range" value={minutes} onChange={setMinutes}
+          options={[{value:15,label:'15 分钟'},{value:30,label:'30 分钟'},{value:60,label:'1 小时'}]}/>
+      </Toolbar>
+      <HistoryChart label="网络速率" points={samples} fixedRange detail height={156}
+        from={from} to={to} unit=" MB/s" axis={historyAxis(samples.filter(p=>p.at>=from).flatMap(p=>p.values.filter((v):v is number=>v!==null)))}
+        series={[{label:'下载',color:'var(--fh-info,#548fbf)'},{label:'上传',color:'var(--fh-warning,#c77d26)'}]}/>
+      <strong>外设电量</strong>
+      <HistoryChart label="外设电量" points={battery} fixedRange detail height={142} showPoints interpolation="step"
+        from={from} to={to} gapMs={10*60000} formatValue={p=>p.value+'%'}/>
+    </section>
+    <ConfirmDialog title="清空示例记录？" open={confirming} danger cancelLabel="保留记录" confirmLabel="清空"
+      onDismiss={()=>setConfirming(false)} onConfirm={()=>{setCleared(true);setConfirming(false);}}>
+      此操作仅清空当前预览中的模拟记录，随时可以恢复。
+    </ConfirmDialog>
+  </Theme>;
 }
 
 const sampleError=new RequestError('模拟采样超时','refresh_summary','demo-001-sample-request','组件预览',Date.now()-1500,1500,'timeout');
@@ -212,4 +250,4 @@ if (sample) {
 }
 const page=params.get('page');
 createRoot(document.getElementById('root')!).render(!sample?<Gallery/>:
-  page==='history'||page==='editor'?<Theme><LayoutSample editor={page==='editor'}/></Theme>:<Sample/>);
+  page==='series'?<SeriesSample/>:page==='history'||page==='editor'?<Theme><LayoutSample editor={page==='editor'}/></Theme>:<Sample/>);

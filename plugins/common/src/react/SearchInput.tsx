@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 import { Button } from "./Button";
@@ -85,7 +86,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
           disabled={readOnly}
           onClick={clear}
         >
-          <span aria-hidden="true">×</span>
+          <Icon name="close" />
         </Button>
       ) : null}
     </span>

@@ -40,7 +40,7 @@ function setup(t,{narrow=false,preview=false,widget=false}={}){
   const heading=()=>doc.querySelector('[data-docker-detail-title]')?.textContent;
   const nav=label=>[...doc.querySelectorAll('.docker-scope-nav button')].find(node=>node.children[1]?.textContent===label);
   const type=(selector,value)=>{const node=doc.querySelector(selector);Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value').set.call(node,value);node.dispatchEvent(new w.Event('input',{bubbles:true}));};
-  const ready=()=>wait(()=>select('project','web-app') && !button('↻ 刷新')?.disabled);
+  const ready=()=>wait(()=>select('project','web-app') && !button('刷新')?.disabled);
   const logs=async(id='a'.repeat(64))=>{await ready();click(select('container',id));await wait(()=>heading()?.includes(id[0]==='a'?'api':'postgres'));click(button('运行日志'));await wait(()=>doc.querySelector('textarea')?.value.includes('info ready'));};
   return {w,doc,state,calls,copies,intervals,sample,button,click,fill,type,nav,select,heading,ready,logs};
 }
@@ -59,7 +59,7 @@ test('image pull keeps draft on failure, guards IME and duplicate start, and can
 test('pull cancellation targets the captured job; context change discards late start and clears the form',async t=>{
   const s=setup(t);s.state.handlers.image_pull_status=async()=>({job:null});await s.ready();s.click(s.nav('镜像'));await wait(()=>s.button('＋ 拉取镜像') && !s.button('＋ 拉取镜像').disabled);s.click(s.button('＋ 拉取镜像'));await wait(()=>s.doc.querySelector('#docker-pull-reference'));s.type('#docker-pull-reference','nginx:stable');
   let resolve;s.state.handlers.image_pull_start=()=>new Promise(done=>{resolve=done;});s.doc.querySelector('#docker-pull-form').dispatchEvent(new s.w.Event('submit',{bubbles:true,cancelable:true}));await wait(()=>resolve);
-  s.state.context='other';s.click(s.button('↻ 刷新'));await wait(()=>!s.doc.querySelector('#docker-pull-form'));resolve({job:{...pullJob}});await delay(30);s.click(s.button('＋ 拉取镜像'));await wait(()=>s.doc.querySelector('#docker-pull-reference'));assert.equal(s.doc.querySelector('#docker-pull-reference').value,'');assert.equal(s.doc.querySelector('[aria-label="镜像拉取任务"]'),null);
+  s.state.context='other';s.click(s.button('刷新'));await wait(()=>!s.doc.querySelector('#docker-pull-form'));resolve({job:{...pullJob}});await delay(30);s.click(s.button('＋ 拉取镜像'));await wait(()=>s.doc.querySelector('#docker-pull-reference'));assert.equal(s.doc.querySelector('#docker-pull-reference').value,'');assert.equal(s.doc.querySelector('[aria-label="镜像拉取任务"]'),null);
   s.state.handlers.image_pull_start=async()=>({job:{...pullJob,context:'other'}});s.state.handlers.image_pull_cancel=async params=>({job:{...pullJob,context:params.context,state:'cancelled',error:'已停止请求'}});s.type('#docker-pull-reference','nginx:stable');s.doc.querySelector('#docker-pull-form').dispatchEvent(new s.w.Event('submit',{bubbles:true,cancelable:true}));await wait(()=>s.button('停止请求'));s.click(s.button('停止请求'));await wait(()=>s.doc.querySelector('[aria-label="镜像拉取任务"]').textContent.includes('请求已停止'));const cancel=s.calls.find(c=>c.method==='image_pull_cancel');assert.equal(cancel.params.id,pullJob.id);assert.equal(cancel.params.context,'other');assert.equal(cancel.params.confirmed,true);
 });
 test('readonly preview disables image pull without creating tasks',async t=>{
@@ -114,7 +114,7 @@ test('logs remember per-container view state and ignore late results after navig
   finish({text:'stale a data'});await delay(30);assert.equal(s.doc.querySelector('textarea').value,'b info ready');assert.equal(s.doc.querySelector('[aria-label="过滤日志"]').value,'');
   s.click(s.button('web-app-api-1'));await wait(()=>s.heading()==='web-app-api-1' && s.doc.querySelector('textarea'));
   assert.equal(s.doc.querySelector('[aria-label="过滤日志"]').value,'error');assert.equal(s.doc.querySelector('textarea').value,'a error retry');
-  s.state.context='other';s.click(s.button('↻ 刷新'));await wait(()=>!s.heading() && s.doc.querySelector('.docker-environment').textContent.includes('other'));
+  s.state.context='other';s.click(s.button('刷新'));await wait(()=>!s.heading() && s.doc.querySelector('.docker-environment').textContent.includes('other'));
   s.state.logs=async()=>({text:'new context info ready'});s.click(s.select('container','a'.repeat(64)));await wait(()=>s.heading()==='web-app-api-1');s.click(s.button('运行日志'));await wait(()=>s.doc.querySelector('textarea')?.value==='new context info ready');assert.equal(s.doc.querySelector('[aria-label="过滤日志"]').value,'');
   assert.equal(s.button('← 返回上一步'),undefined);assert.equal(s.doc.querySelector('.docker-source-link[title="web-app-api-1"]'),null);s.click(s.button('资源列表'));await wait(()=>!s.heading());assert.equal(s.doc.querySelector('.docker-detail').hidden,true);
 });
@@ -122,8 +122,8 @@ test('logs remember per-container view state and ignore late results after navig
 test('failed list refresh disables cached-resource mutations and a changed context closes pending confirmation',async t=>{
   const s=setup(t);await s.ready();s.click(s.select('project','web-app'));await wait(()=>s.heading()==='web-app');
   s.click(s.button('停止整个项目'));await wait(()=>s.doc.querySelector('dialog[open]'));s.state.context='other';
-  s.click(s.button('↻ 刷新'));await wait(()=>!s.doc.querySelector('dialog[open]') && !s.heading());
-  s.click(s.select('container','b'.repeat(64)));await wait(()=>s.heading()==='web-app-postgres-1');s.state.listFailure=true;s.click(s.button('↻ 刷新'));await wait(()=>s.doc.querySelector('.docker-alert'));
+  s.click(s.button('刷新'));await wait(()=>!s.doc.querySelector('dialog[open]') && !s.heading());
+  s.click(s.select('container','b'.repeat(64)));await wait(()=>s.heading()==='web-app-postgres-1');s.state.listFailure=true;s.click(s.button('刷新'));await wait(()=>s.doc.querySelector('.docker-alert'));
   assert.equal(s.button('停止').disabled,true);assert.equal(s.button('重启').disabled,true);
   s.click(s.button('终端'));await wait(()=>s.button('连接终端'));assert.equal(s.button('连接终端').disabled,true);
   assert.equal(s.calls.some(call=>/operate|stop_confirm|terminal_open/.test(call.method)),false);
@@ -201,11 +201,11 @@ test('a successful network creation refreshes its list and changing context clos
 
 test('resource list failures show unavailable instead of a false unused state, retain cached rows, and disable mutations until recovery',async t=>{
   const s=setup(t);await s.ready();s.state.handlers.volumes=async()=>{throw new s.w.Error('卷引用读取失败');};s.click(s.nav('卷'));await wait(()=>s.doc.querySelector('.docker-alert'));assert.match(s.doc.querySelector('.docker-sidebar').textContent,/资源暂不可用/);assert.equal(s.button('＋ 新建卷').disabled,true);
-  delete s.state.handlers.volumes;s.click(s.button('↻ 刷新'));await wait(()=>s.select('volume','cache-data') && !s.button('↻ 刷新').disabled);s.state.handlers.volumes=async()=>{throw new s.w.Error('卷引用读取失败');};s.click(s.button('↻ 刷新'));await wait(()=>s.doc.querySelector('.docker-alert'));assert.ok(s.select('volume','cache-data'));assert.equal(s.button('＋ 新建卷').disabled,true);
+  delete s.state.handlers.volumes;s.click(s.button('刷新'));await wait(()=>s.select('volume','cache-data') && !s.button('刷新').disabled);s.state.handlers.volumes=async()=>{throw new s.w.Error('卷引用读取失败');};s.click(s.button('刷新'));await wait(()=>s.doc.querySelector('.docker-alert'));assert.ok(s.select('volume','cache-data'));assert.equal(s.button('＋ 新建卷').disabled,true);
 });
 
 test('table pagination and the source row survive detail navigation without executing any operation',async t=>{
-  const s=setup(t);await s.ready();const original=(await s.sample.invoke('list')).containers[1];s.state.handlers.list=async()=>({context:'local',containers:Array.from({length:60},(_,i)=>({...original,id:i.toString(16).padStart(64,'0'),name:'resource-'+String(i).padStart(2,'0')}))});await wait(()=>s.button('↻ 刷新') && !s.button('↻ 刷新').disabled);s.click(s.button('↻ 刷新'));await wait(()=>s.button('下一页'));
+  const s=setup(t);await s.ready();const original=(await s.sample.invoke('list')).containers[1];s.state.handlers.list=async()=>({context:'local',containers:Array.from({length:60},(_,i)=>({...original,id:i.toString(16).padStart(64,'0'),name:'resource-'+String(i).padStart(2,'0')}))});await wait(()=>s.button('刷新') && !s.button('刷新').disabled);s.click(s.button('刷新'));await wait(()=>s.button('下一页'));
   s.click(s.button('下一页'));await wait(()=>s.select('container',(25).toString(16).padStart(64,'0')));const source=s.select('container',(25).toString(16).padStart(64,'0'));s.click(source);await wait(()=>s.heading()==='resource-25');s.click(s.button('资源列表'));await wait(()=>!s.heading());assert.equal(s.doc.activeElement,source);assert.match(s.doc.querySelector('.fh-pagination').textContent,/2 \/ 3/);assert.equal(s.calls.some(call=>/operate|_remove|_create|terminal_open/.test(call.method)),false);
 });
 

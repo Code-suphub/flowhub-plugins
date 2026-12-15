@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent} from 'react';
-import {Button, DialogActions, DialogShell, DropdownMenu, EmptyState, Field, HelpPopover, Input, SearchInput, Tabs} from '@flowhub/plugin-common/react';
+import {Button, Icon, ConfirmDialog, DialogActions, DialogShell, DropdownMenu, EmptyState, Field, HelpPopover, Input, SearchInput, Tabs} from '@flowhub/plugin-common/react';
 import type {Account, TwofaApi} from './api';
 import {CodeCache, filterAccounts,formatCode} from './codes';
 import {ImportAccount} from './ImportAccount';
@@ -152,11 +152,11 @@ function Authenticator({api}: {api: TwofaApi}) {
       : <EmptyState size="compact" className="twofa-empty" title={accounts.length ? '没有匹配的账户' : '暂无账户'}/>}
     {editor ? <Editor account={editor.account} accounts={accounts} api={api} onClose={() => setEditor(null)} onSaved={saved}/> : null}
     {importing?<ImportAccount api={api} accounts={accounts} onClose={()=>setImporting(false)} onSaved={()=>saved('账户已导入')}/>:null}
-    <DialogShell open={Boolean(removing)} onOpenChange={open => { if (!open && !deleting) setRemoving(null); }} onCancel={event => {if (deleting) event.preventDefault();}}
-      title="删除账户" className="twofa-dialog" footer={<><Button disabled={deleting} onClick={() => setRemoving(null)}>取消</Button><Button variant="danger" disabled={deleting} onClick={() => void remove()}>{deleting ? '删除中…' : '删除'}</Button></>}>
+    <ConfirmDialog open={Boolean(removing)} title="删除账户" className="twofa-dialog" danger busy={deleting}
+      confirmLabel={<><Icon name="trash"/>删除</>} busyLabel="删除中…" onDismiss={()=>setRemoving(null)} onConfirm={()=>void remove()}>
       <p className="m-0 break-words text-sm leading-6">删除「{removing?.name}」后，需要重新添加密钥才能生成验证码。此操作无法撤销。</p>
       {deleteError ? <p role="alert" className="error text-sm">{deleteError}</p> : null}
-    </DialogShell>
+    </ConfirmDialog>
   </>;
 }
 

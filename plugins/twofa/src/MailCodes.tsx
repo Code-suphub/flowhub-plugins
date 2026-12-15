@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {Button, DialogActions, DialogShell,EmptyState,Field,HelpPopover,Input,Select} from '@flowhub/plugin-common/react';
+import {Button, ConfirmDialog, DialogActions, DialogShell,EmptyState,Field,HelpPopover,Input,Select} from '@flowhub/plugin-common/react';
 import type {MailAccount,MailProvider,MailStatus,TwofaApi} from './api';
 import {CodeCopyButton} from './CodeCopyButton';
 
@@ -119,10 +119,10 @@ export function MailCodes({api}:{api:TwofaApi}) {
       </li>)}
     </ul>:data?<EmptyState size="compact" className="twofa-empty" title={data.accounts.length?'暂无近期验证码':'连接邮箱后接收验证码'}/>:null}
     {editor?<MailEditor api={api} account={editor.account} onClose={()=>setEditor(undefined)} onSaved={()=>{setEditor(undefined);refresh(value=>value+1);}}/>:null}
-    <DialogShell open={!!remove} onOpenChange={open=>{if(!open&&!busy)setRemove(undefined);}} title="断开邮箱"
-      className="twofa-dialog" footer={<><Button disabled={busy} onClick={()=>setRemove(undefined)}>取消</Button><Button disabled={busy} variant="danger" onClick={()=>void disconnect()}>{busy?'断开中…':'断开邮箱'}</Button></>}>
+    <ConfirmDialog open={!!remove} title="断开邮箱" className="twofa-dialog" busy={busy} danger
+      confirmLabel="断开邮箱" busyLabel="断开中…" onDismiss={()=>setRemove(undefined)} onConfirm={()=>void disconnect()}>
       <p className="break-words text-sm">停止接收「{remove?.address}」的验证码，并删除本机保存的授权码。</p>
       {error?<p className="error mt-3 text-sm" role="alert">{error}</p>:null}
-    </DialogShell>
+    </ConfirmDialog>
   </>;
 }

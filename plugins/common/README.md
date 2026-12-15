@@ -117,11 +117,25 @@ pnpm --filter @flowhub/plugin-common run test
 
 公共组件预览页「表格与弹层 → 对话框」提供模拟保存和取消的交互示例。
 
+### 历史曲线
+
+`HistoryChart` 统一时间轴、悬浮读数和键盘定位。时间使用毫秒，传入 from、to 和 fixedRange 可让多张图表共享同一时间范围。外层用 SegmentedControl 或 Select 选择范围，保留时长由调用方独立管理。聚焦后可用左右方向键逐点查看，用 Home 和 End 跳到首尾。
+
+- 单条曲线传 `{at,value}`，电量等按变化记录的数据用 `interpolation="step"`。设置 showPoints 显示全部读数。缺测用 null，超过 gapMs 断线，零值有效。
+- 多条曲线传 `{at,values}`，按 series 中的名称和颜色逐列绘制。独立处理每条线的缺测，悬停时显示同一时刻的各项数值。
+- 百分比默认使用 0–100 轴。自动刻度用 `historyAxis(values)`，非负指标需突出小幅波动时传 `historyAxis(values,true)`。emptyText 自定义空态。
+- 「公共组件预览 → 采样曲线」可切换时间范围、清空或恢复模拟数据，不调用真实接口。
+
+```tsx
+<HistoryChart label="外设电量" from={from} to={to} fixedRange points={points}
+  gapMs={30*60_000} interpolation="step" showPoints />
+```
+
 ### 搜索、排序与确认操作
 
 这些组合用于 FlowHub 插件内。管理页已有的 Ant Design 表格、抽屉和 Modal 继续使用原组件。独立插件与桌面卡片没有统一的 Ant Design 运行环境，以下组合复用已打包的 Button、SearchInput、Toolbar 和原生 DialogShell。Ant Design 的列表排序示例还需额外的拖放库，插件这里仅需组内拖动和键盘移动。
 
-- `IconButton` 必填 `label`，同时提供无障碍名称和默认悬停提示。图标应标记为装饰元素。
+- `IconButton` 必填 `label`，同时提供无障碍名称和默认悬停提示。使用装饰性的 `Icon` 绘制通用操作，默认 16px，可通过 size 调整。专用设备图和业务指标保留在相应插件。
 - `SearchToolbar` 的 ref 指向输入框，清空只更新 query。筛选和操作通过 children 传入，固定范围可传 `search={null}`。
 - `FilterBar` 在 SearchToolbar 上组合 `filter`（Select）、`refresh`（RefreshButton）和 `actions`。分类按钮可放在 children。窄窗按容器宽度换行，搜索与刷新分别用 ref 和 refresh.ref。
 - `RefreshButton` 的 onRefresh 返回实际请求的 Promise，等待期间禁用重复点击。自动读取通过 loading 传入。未捕获的失败会在按钮旁提示，已有业务错误面板时由调用方处理失败。仅图标模式传 iconOnly、icon 和 label。
@@ -129,7 +143,7 @@ pnpm --filter @flowhub/plugin-common run test
 - 公共组件预览页的「应用与进程」可试用模拟刷新、筛选和复制列表。
 
 - `SortableSettingsList` 每组使用独立实例和稳定唯一的字符串 key。固定项传 `fixed`，仍可操作其 content。移动时回调源和目标 key，由调用方更新数据并保留隐藏项。上下移按钮允许连续键盘操作，边界不移动。
-- `ConfirmDialog` 初始聚焦取消。业务层负责异步操作、校验与关闭。传 `busy` 可在执行期间锁定确认、取消、关闭、Esc 和遮罩。
+- `ConfirmDialog` 初始聚焦安全操作。用 cancelLabel、confirmLabel 和 busyLabel 指明具体操作，危险操作传 danger。业务层负责异步操作、校验与关闭。传 `busy` 可在执行期间锁定确认、取消、关闭、Esc 和遮罩。
 
 ```tsx
 <SearchToolbar query={query} onQueryChange={setQuery} label="设备筛选" search={{label:"搜索设备"}}>
@@ -140,7 +154,7 @@ pnpm --filter @flowhub/plugin-common run test
   refresh={{loading, onRefresh:loadServices}} />
 <CopyButton text={path} />
 <SortableSettingsList items={columns} onMove={moveColumn} />
-<IconButton label="恢复列顺序" onClick={()=>setOpen(true)}><ResetIcon aria-hidden /></IconButton>
+<IconButton label="恢复列顺序" onClick={()=>setOpen(true)}><Icon name="refresh" /></IconButton>
 <ConfirmDialog open={open} title="恢复列顺序？" confirmLabel="恢复顺序"
   onDismiss={()=>setOpen(false)} onConfirm={()=>{resetColumns();setOpen(false);}}>
   保留当前筛选条件。

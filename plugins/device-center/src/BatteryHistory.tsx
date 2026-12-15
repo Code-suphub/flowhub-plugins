@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Disclosure,RefreshButton,InlineNotice,Button,HelpPopover,Select} from '@flowhub/plugin-common/react';
+import {HistoryChart,Disclosure,RefreshButton,InlineNotice,Button,HelpPopover,Select} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {demoBatteryHistory,type BatteryReport} from './model';
 import {DeviceDetailDisclosure} from './DeviceDetailDisclosure';
@@ -7,35 +7,21 @@ import {Icon} from './Icons';
 
 const options=[{value:'48',label:'48 小时'},{value:'168',label:'7 天'}];
 const sourceNames={system_profiler:'macOS 蓝牙',pmset:'macOS 配件电源',adb:'ADB'};
-const shortTime=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
 const preciseTime=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
 
 function BatteryChart({report}:{report:BatteryReport}){
- const points=report.points.filter(point=>point.percent!==undefined);
- if(!points.length)return <p className="dc-history-empty">还没有可绘制的电量记录</p>;
- const end=report.to;
- const start=Math.max(report.from,Math.min(points[0].at,end-3_600_000));
- const x=(at:number)=>30+(at-start)/Math.max(1,end-start)*350;
- const y=(percent:number)=>12+(100-percent)*.85;
- let previous=0;
- let path='';
- for(const point of report.points){
-  if(point.percent===undefined||point.at<start){previous=0;continue;}
-  const position=x(point.at).toFixed(2),level=y(point.percent).toFixed(2);
-  path+=previous&&point.at-previous<=30*60_000?`H${position}V${level}`:`M${position},${level}`;
-  previous=point.at;
- }
- const recent=points.slice(-5).reverse();
+ const points=report.points.map(({at,percent})=>({at,value:percent??null}));
+ const recent=report.points.filter(point=>point.percent!==undefined).slice(-5).reverse();
+ const from=Math.max(report.from,Math.min(points.find(point=>point.value!=null)?.at??report.to,report.to-3_600_000));
  return <>
-  <svg className="dc-history-chart" viewBox="0 0 400 124" role="img" aria-label="电量历史曲线，纵轴零到百分之百，横轴为采样时间">
-   {[100,50,0].map(value=><g key={value}><line x1="30" x2="380" y1={y(value)} y2={y(value)}/><text x="26" y={y(value)+3} textAnchor="end">{value}%</text></g>)}
-   <path d={path}/>
-   {points.map(point=><circle key={point.at+'-'+point.source} cx={x(point.at)} cy={y(point.percent!)} r={points.length>120?1:2}/>)}
-   <text x="30" y="116">{shortTime.format(start)}</text><text x="380" y="116" textAnchor="end">{shortTime.format(end)}</text>
-  </svg>
-  <ul className="dc-history-readings" aria-label="最近五条电量记录">
+  <div className="dc-history-chart">
+   <HistoryChart label="电量历史曲线，纵轴零到百分之百，横轴为采样时间" from={from} to={report.to}
+    points={points} fixedRange gapMs={30*60_000} interpolation="step" showPoints height={124}
+    formatValue={point=>point.value+'%'} emptyText="还没有可绘制的电量记录"/>
+  </div>
+  {!!recent.length&&<ul className="dc-history-readings" aria-label="最近五条电量记录">
    {recent.map(point=><li key={point.at+'-'+point.source}><time dateTime={new Date(point.at).toISOString()}>{preciseTime.format(point.at)}</time><strong>{point.percent}%</strong><small>{point.source?sourceNames[point.source]:''}</small></li>)}
-  </ul>
+  </ul>}
  </>;
 }
 
