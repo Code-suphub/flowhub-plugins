@@ -85,21 +85,12 @@ input {
 .widget-editor button:not(:disabled,[aria-disabled=true]) { cursor: pointer; }
 .widget-editor .widget-editor__status { margin: 8px 0; }
 .editor-preview {
-  grid-template-rows: auto minmax(min-content,1fr) auto;
-  min-height: 0;
-  overflow: auto;
   padding: 20px 10px;
   color: var(--widget-text);
 }
-.preview-toolbar, .editor-actions, .machine-selection {
+.editor-actions, .machine-selection {
   display: flex;
   align-items: center;
-}
-.preview-toolbar { background: var(--fh-switch); border-radius: 9px; padding: 3px; }
-.preview-toolbar button { min-height: 29px; padding: 0 14px; color: var(--fh-muted); border: 0; border-radius: 6px; }
-.preview-toolbar button[aria-pressed=true] {
-  color: var(--fh-text); background: var(--fh-surface); font-weight: 600;
-  box-shadow: 0 1px 3px #0727211a;
 }
 .preview-card { display: flex; }
 .preview-card[data-folded=true] { clip-path: inset(0 0 calc(100% - 46px) round 19px); }
@@ -110,7 +101,7 @@ input {
 [data-compact=true] .preview-tools { right: 6px; top: 3px; }
 [data-compact=true] .preview-tools button { width: 20px; min-height: 20px; }
 .preview-size { display: grid; justify-items: center; font-size: 12px; color: var(--fh-muted); }
-.editor-controls { min-width: 0; min-height: 0; overflow: auto; padding: 16px 20px 12px; scroll-padding-block: 48px 10px; }
+
 .machine-choice { position: relative; min-width: 0; }
 .machine-selection { position: absolute; inset: 0 36px 0 12px; pointer-events: none; gap: 8px; font-size: 15px; line-height: 20px; }
 .machine-choice:has(.machine-selection) .fh-combobox:not([data-open]) .fh-combobox__control > svg { visibility: hidden; }
@@ -155,7 +146,7 @@ input {
 @media (max-width: 680px) {
   .widget-editor { height: auto; }
   .editor-preview { padding: 12px; }
-  .editor-controls { overflow: visible; padding: 14px; }
+
   .option-layout .fh-tabs__list { top: 0; }
   .widget-editor__metric-grid { column-gap: 10px; }
 }
@@ -165,10 +156,6 @@ input {
   .machine-selection small { max-width: 45%; }
 }
 
-:root[data-fh-glass-editor] .fh-widget-editor-layout :is(.presets button:not([aria-pressed=true]), .preview-toolbar) {
+:root[data-fh-glass-editor] .fh-widget-editor-layout .presets button:not([aria-pressed=true]) {
   background: var(--fh-card-rest);
-}
-:root[data-fh-glass-editor] .fh-widget-editor-layout .preview-toolbar button[aria-pressed=true] {
-  background: var(--fh-glass-chip);
-  box-shadow: inset 0 0 0 1px var(--fh-card-line);
 }

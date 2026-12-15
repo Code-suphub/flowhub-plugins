@@ -534,9 +534,8 @@
   }
   .monitor-preview-card .widget--card {height:100%}
   .monitor-preview-card .widget-settings-trigger {visibility:hidden}
-  .monitor-editor .editor {min-width:0;align-content:start;gap:16px;padding:18px}
-  .monitor-editor .editor>.grid,.monitor-editor legend {font-size:13px;font-weight:600}
-  .monitor-editor .ant-select {min-height:34px;font-weight:400;border-radius:9px}
+  .monitor-editor .editor {align-content:start}
+  .monitor-editor legend {font-size:13px;font-weight:600}
   .metric-editor-list {display:grid;gap:4px}
   .metric-editor-row {gap:4px;padding:3px 8px;min-height:36px;border-radius:9px}
   .metric-editor-row[data-fixed=false] {background:var(--fh-card-rest,var(--fh-surface-soft))}

@@ -16,3 +16,11 @@
 }
 .fh-sortable-label { margin-right: auto; overflow-wrap: anywhere; }
 .fh-sortable-up .fh-disclosure-chevron { transform: rotate(180deg); }
+.fh-sortable-list { min-width:0; }
+.fh-sortable-row .fh-sortable-handle {
+  --fh-icon-button-size: 22px;
+  cursor:grab;
+  touch-action:none;
+  flex:none;
+}
+.fh-sortable-handle .fh-sortable-grip { margin:0; width:13px; height:18px; }

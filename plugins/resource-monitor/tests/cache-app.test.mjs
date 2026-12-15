@@ -727,6 +727,6 @@ test('ranking retains its help and routes the system summary to the local overvi
  assert.equal(view.calls.at(-1).method,'flowhub_status');
  view.calls.at(-1).resolve(null);
  const nodeText=node=>typeof node==='string'||typeof node==='number'?String(node):Array.isArray(node)?node.map(nodeText).join(''):node?.props?.children?nodeText(node.props.children):'';
- const rankingHelpText=nodeText(view.nodes('InfoPopover').find(node=>node.props.label==='统计口径与监控范围'));
+ const rankingHelpText=nodeText(view.nodes('HelpPopover').find(node=>node.props.label==='统计口径与监控范围'));
  assert.equal(rankingHelpText.includes('* 表示部分可读')&&rankingHelpText.includes('单核 100%'),true);
 });

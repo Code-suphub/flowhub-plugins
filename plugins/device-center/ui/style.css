@@ -6,7 +6,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:focu
 .widget{width:100%;height:100vh;margin:auto;padding:8px 10px;background:var(--fh-surface,#fff);display:flex;flex-direction:column}
 .widget-head{display:flex;align-items:center;gap:7px;min-height:26px;margin-bottom:6px;flex:none}
 .brand-mark{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--fh-surface-soft,#eef1f8);color:var(--fh-accent,#4265dc);flex:none}.brand-mark .icon{width:15px;height:15px}
-.widget-head strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.icon-control{width:26px;height:26px;display:grid;place-items:center;border:1px solid var(--fh-border,#dfe5ef);background:transparent;border-radius:6px;color:var(--fh-muted,#758198);margin-left:auto}
+
 .widget-counts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:7px;flex:none}.widget-metric{display:flex;align-items:center;justify-content:center;gap:4px;padding:5px 3px;border:1px solid var(--fh-border,#dfe5ef);border-radius:6px;background:var(--fh-surface,#fff);min-width:0}.widget-metric .icon{width:12px;height:12px;color:var(--fh-accent,#4265dc)}.widget-metric span{font-size:9px;color:var(--fh-muted,#758198);white-space:nowrap}.widget-metric strong{font-size:13px;font-variant-numeric:tabular-nums}.widget-metric[aria-pressed=true]{border-color:var(--fh-accent,#4265dc);background:var(--fh-surface-soft,#eef1f8)}
 .widget-power{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px;width:100%;padding:7px 8px;border:1px solid var(--fh-border,#dfe5ef);border-radius:7px;background:var(--fh-surface-soft,#eef1f8);text-align:left;flex:none}.widget-power-metric{display:grid;gap:2px;min-width:0}.widget-power-metric>span{font-size:9px;color:var(--fh-muted,#758198)}.widget-power strong{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}.widget-source-value{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px}.widget-source-value small{font-size:9px;color:var(--fh-muted,#758198);white-space:nowrap}.widget-section{font-size:10px;color:var(--fh-muted,#758198);margin:6px 0 4px;flex:none}
 .widget-device-list{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}.device-row{display:flex;align-items:center;gap:4px;width:100%;height:42px;padding:0;background:transparent;border:0;border-bottom:1px solid var(--fh-border,#dfe5ef)}.device-row:hover{background:var(--fh-surface-soft,#eef1f8)}.device-open{display:flex;align-items:center;gap:6px;flex:1;min-width:0;height:42px;padding:3px 2px;background:transparent;border:0;text-align:left}.device-order-handle{display:grid;place-items:center;flex:none;width:24px;height:32px;padding:2px;border:0;border-radius:4px;background:transparent;color:var(--fh-muted,#758198);cursor:grab;touch-action:none;opacity:.65}.device-order-handle:hover,.device-order-handle:focus-visible{opacity:1;color:var(--fh-accent,#4265dc);background:var(--fh-surface-soft,#eef1f8)}.device-order-handle:active{cursor:grabbing}.device-order-handle:disabled{cursor:default;opacity:.3}.device-order-handle .icon{width:14px;height:14px}.device-row.is-dragging{opacity:.4}.device-row[data-drop=before]{box-shadow:inset 0 2px var(--fh-accent,#4265dc)}.device-row[data-drop=after]{box-shadow:inset 0 -2px var(--fh-accent,#4265dc)}
@@ -41,36 +41,19 @@ body[data-surface=card]{overflow:hidden}.widget{height:100dvh}.widget-section{di
 .device-open:has(.device-adb-state) .battery-reading.low .battery-val{color:var(--fh-danger)}
 .device-open:has(.device-adb-state) .battery-indicator.low::before{background:var(--fh-danger)}
 
-.device-layout{
-  display:flex;gap:2px;min-inline-size:0;margin:6px 0 0;padding:3px;
-  border:0;border-radius:9px;background:var(--fh-surface-soft);
-}
-.device-layout label{position:relative;display:flex;flex:1;margin:0;cursor:pointer}
-.device-layout input[type=radio]{
-  position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:inherit
-}
-.device-layout span{
-  flex:1;display:grid;place-items:center;min-height:29px;padding:0 8px;
-  white-space:nowrap;border-radius:6px;font-size:12px;color:var(--fh-muted)
-}
-.device-layout input:checked+span{
-  background:var(--fh-surface);color:var(--fh-accent);font-weight:600;
-  box-shadow:0 1px 3px color-mix(in srgb,var(--fh-text) 12%,transparent)
-}
-.device-layout input:focus-visible+span{outline:2px solid var(--fh-accent);outline-offset:-1px}
-.device-layout input:enabled:hover+span{color:var(--fh-accent)}
-.device-layout:disabled label{cursor:default}
-.device-layout.quick{margin:0 0 0 auto;flex:none;padding:2px;border-radius:7px}
-.device-layout.quick span{min-height:22px;padding:0 6px;font-size:11px;border-radius:5px}
-.device-layout.quick+.more{margin-left:0}
 .widget-head:has(.quick){flex-wrap:wrap}
 .widget-head:has(.quick) strong{flex:1;min-width:4em}
 @media(max-width:279px){
   .widget-head:has(.quick){gap:4px}
   .device-layout.quick{order:1;width:100%}
-  .device-layout.quick+.more{margin-left:auto}
+  .widget-head .fh-icon-button{margin-left:auto}
 }
 
+.is-order-dragging .device-row:hover,
+.is-order-dragging .device-order-handle:hover,
+.is-order-dragging .device-order-handle:focus-visible{background:transparent}
+.is-order-dragging .device-order-handle:focus-visible{outline:none}
+.widget-devices:has(.is-order-dragging) .widget-order-notice{visibility:hidden}
 .widget-order-notice{margin-inline-start:auto}
 .device-pager:not([hidden]){display:flex;gap:2px}
 .device-pager button{
@@ -95,7 +78,7 @@ body[data-surface=card]{overflow:hidden}.widget{height:100dvh}.widget-section{di
 .widget-device-list[data-axis=x] .device-photo,.horizontal-ghost .device-photo{width:24px}
 .widget-device-list[data-axis=x] .device-photo img,.horizontal-ghost .device-photo img{width:23px;height:23px}
 .widget-device-list[data-axis=x] .battery-indicator,.horizontal-ghost .battery-indicator{display:none}
-.widget-device-list[data-axis=x].is-order-dragging [data-order-item]{transform:translateX(var(--drag-shift,0px))}
+
 @container (min-width:332px) and (max-width:497px){
   .widget-device-list[data-axis=x] .device-row{flex-basis:50%}
 }

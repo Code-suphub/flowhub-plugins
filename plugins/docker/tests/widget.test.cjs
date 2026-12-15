@@ -46,9 +46,9 @@ test('old, unreadable or unrelated snapshots cannot claim a stop succeeded',()=>
   assert.equal(reconcileStopResult(operation,{context:'other',at:101,rows:[]}),null);
 });
 
-test('card navigates only from explicit controls and keeps stopped containers visible without a stop button',t=>{
+test('card navigates only from explicit controls and keeps stopped containers visible without a stop button',async t=>{
   const read=file=>fs.readFileSync(path.join(__dirname,'../ui',file),'utf8');
-  const dom=new JSDOM(read('widget-card.html'),{runScripts:'outside-only'}),w=dom.window,doc=w.document;
+  const dom=new JSDOM(read('widget-card.html'),{runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,doc=w.document;
   t.after(()=>w.close());
   const requests=[];
   const runtime={context:'local',at:Date.now(),rows:[
@@ -57,7 +57,13 @@ test('card navigates only from explicit controls and keeps stopped containers vi
   ]};
   w.FlowHubWidget={onInit:init=>init({config:{project:'*'},snapshot:runtime,preview:true}),navigate:(...args)=>requests.push(args)};
   w.eval(read('widget/widget-model.js'));
-  w.eval(read('widget/widget.js'));
+  const card=require('esbuild').buildSync({
+    entryPoints:[path.join(__dirname,'../src/card-main.tsx')],bundle:true,write:false,format:'iife',
+    jsx:'automatic',loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"production"'},
+    alias:{react:path.dirname(require.resolve('react/package.json')),'react-dom':path.dirname(require.resolve('react-dom/package.json'))}
+  });
+  w.eval(card.outputFiles[0].text);
+  for(let i=0;i<60&&!doc.querySelector('[data-stop]');i++)await new Promise(resolve=>setTimeout(resolve,5));
   assert.equal(doc.querySelectorAll('header button').length,2);
   doc.body.click();doc.querySelector('#content').click();doc.querySelector('.overview').click();doc.querySelector('.row').click();
   assert.deepEqual(requests,[]);

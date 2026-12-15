@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
-import { NoMatches, useSearchShortcut, pollWhileVisible, InlineNotice,MetricSummary,DetailList,Button,DialogShell,EmptyState,HelpPopover,ItemCount,PageHeader,FilterBar,RefreshButton,useCopyAction,writeClipboard,Tabs} from '@flowhub/plugin-common/react';
+import { NoMatches, useSearchShortcut, pollWhileVisible, InlineNotice,MetricSummary,DetailList,Button,DialogShell,EmptyState,HelpPopover,ItemCount,PageHeader,SegmentedControl,FilterBar,RefreshButton,useCopyAction,writeClipboard,Tabs} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {DeviceArt,Icon} from './Icons';
 import {AdbPreferenceEditor} from './AdbPreferenceEditor';
@@ -186,7 +186,11 @@ export function App({api}:{api:Api}) {
      search={{wrapperClassName:'dc-search',icon:<Icon name="search"/>,shortcut:'⌘ K',
        className:'dc-input',type:'search',label:'搜索设备',placeholder:'搜索设备…'}}
      actions={<HelpPopover label="设备图标说明">桌面组件、设备卡片和详情共用设备图片。匹配到已收录型号时使用缓存的参考图片，其他设备使用 macOS 家族示意图或包内彩色插图。</HelpPopover>}>
-     <div className="dc-filters fh-segments" role="group" aria-label="设备分类">{[{id:'all',short:'全部'},...categories].map(category=><Button variant="ghost" className="dc-button dc-filter" key={category.id} data-category={category.id} aria-pressed={filter===category.id} onClick={()=>setFilter(category.id as Filter)}>{category.short}<ItemCount value={category.id==='all'?connected.length:connected.filter(d=>d.category===category.id).length}/></Button>)}</div>
+     <SegmentedControl<Filter> className="dc-filters" label="设备分类" value={filter} onChange={setFilter}
+      options={[{id:'all' as const,short:'全部'},...categories].map(category=>({
+       id:'dc-category-'+category.id,value:category.id,
+       label:<>{category.short}<ItemCount value={category.id==='all'?connected.length:connected.filter(d=>d.category===category.id).length}/></>
+      }))}/>
     </FilterBar>
     {filter==='adb'?null:!snapshot.at&&!snapshot.error?<EmptyState loading appearance="plain" className="dc-empty" title="正在读取设备" description="首次设备扫描可能需要一些时间。"/>:!visible.length?(query||filter!=='all'?<NoMatches className="dc-empty" title={query?'未找到匹配设备':'当前没有检测到设备'} description={query?'尝试其他名称或清除筛选。':'仅显示本机已检测到的连接设备。'} label="清除筛选" reset={()=>{setQuery('');setFilter('all');inputRef.current?.focus();}}/>:<EmptyState className="dc-empty" title="当前没有检测到设备" description={snapshot.error?'设备读取失败，请重试。':'仅显示本机已检测到的连接设备。'}/>):categories.filter(category=>category.id!=='adb').map(category=>{
      const devices=visible.filter(d=>d.category===category.id);

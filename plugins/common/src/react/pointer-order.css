@@ -1,9 +1,4 @@
 .is-order-dragging,.is-order-dragging *{cursor:grabbing}
-.is-order-dragging .device-row:hover,
-.is-order-dragging .device-order-handle:hover,
-.is-order-dragging .device-order-handle:focus-visible{background:transparent}
-.is-order-dragging .device-order-handle:focus-visible{outline:none}
-.widget-devices:has(.is-order-dragging) .widget-order-notice{visibility:hidden}
 .is-order-dragging [data-order-item]{
   transform:translateY(var(--drag-shift,0px));
   transition:transform 170ms cubic-bezier(.2,.75,.3,1);
@@ -17,6 +12,7 @@
 }
 [data-order-item].is-dragging>*{opacity:0}
 .widget-drag-ghost{
+  box-sizing:border-box;
   position:fixed;
   top:0;
   z-index:10;
@@ -29,3 +25,4 @@
 @media(prefers-reduced-motion:reduce){
   .is-order-dragging [data-order-item]{transition:none}
 }
+.is-order-dragging[data-axis=x] [data-order-item]{transform:translateX(var(--drag-shift,0px))}

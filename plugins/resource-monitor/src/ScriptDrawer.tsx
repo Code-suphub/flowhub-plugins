@@ -8,7 +8,8 @@ import { pollWhileVisible, DisclosureButton, formatTimestamp, Toolbar,Button,Ref
 import {AppMark,applicationIdentity,useApplications} from './applications';
 import type {Api,ScriptActivity,ScriptNode} from './types';
 
-import {InfoPopover} from './InfoPopover';
+import {resourceHelp} from './helpProps';
+import {HelpPopover} from '@flowhub/plugin-common/react';
 import {ResourceDrawer} from './ResourceDrawer';
 
 const keychainHelp='需授予 FlowHub 辅助功能权限。只从系统钥匙串弹窗的静态提示提取应用名，跳过密码框和其他输入控件。';
@@ -79,14 +80,14 @@ export function ScriptDrawer({api,onClose,selectedEventId}:{api:Api;onClose:()=>
       <div className="flex items-center gap-1.5 ml-auto">
         <RefreshButton className="compact-button" label="刷新记录" loading={loading}
           onRefresh={()=>native.legacy?refresh.current():native.refresh()}/>
-        <InfoPopover label="观察范围与隐私说明" zIndex={1500}>
+        <HelpPopover {...resourceHelp} label="观察范围与隐私说明" zIndex={1500}>
           <span className="resource-help-list">
             <span><strong>范围</strong>{api.preview?'只读预览 · 模拟记录。':''}同时展示认证窗口与脚本来源线索；脚本运行不代表请求了授权，也不能证明它是弹窗发起方。</span>
             <span><strong>保留</strong>{observer?'宿主每秒观察，关闭后继续，开关可暂停；脚本与认证窗口各保留最近 30 分钟、最多 64 条，重启 FlowHub 清空。':'每 5 秒采样；保留最近 30 分钟、最多 64 条，重载采集服务后清空。'}</span>
             <span><strong>隐私</strong>同一进程更新原记录，极短活动可能遗漏；不采集截图、脚本正文、密码或完整命令行。</span>
             {observer?.keychainNames!==undefined?<span><strong>钥匙串识别</strong>{keychainHelp}</span>:null}
           </span>
-        </InfoPopover>
+        </HelpPopover>
       </div>
     </Toolbar>
     {observer?<div className="script-settings-bar">

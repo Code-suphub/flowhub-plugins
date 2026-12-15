@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatUptime, formatRate, InlineNotice, Button, SettingRow, Combobox, DisclosureChevron, Field, Tabs, WidgetEditorLayout, WidgetPreviewCard } from '@flowhub/plugin-common/react';
+import { formatUptime, formatRate, InlineNotice, Button, SettingRow, Combobox, DisclosureChevron, Field, Tabs, WidgetEditorFields, WidgetPreviewToolbar, WidgetEditorLayout, WidgetPreviewCard } from '@flowhub/plugin-common/react';
 import { Card } from '../widget/CardContent';
 import { expiry, flag, traffic } from '../widget/metadata.cjs';
 import { displayOrder } from '../widget/order';
@@ -135,10 +135,7 @@ export function App() {
 
   return <WidgetEditorLayout className="widget-editor" previewClassName="editor-preview"
     preview={<>
-      <div className="preview-toolbar">
-        <Button size="xs" variant="ghost" aria-pressed={!compare} onClick={() => setCompare(false)}>实时预览</Button>
-        <Button size="xs" variant="ghost" aria-pressed={compare} onClick={() => setCompare(true)}>修改前</Button>
-      </div>
+      <WidgetPreviewToolbar original={compare} onChange={setCompare}/>
       <WidgetPreviewCard interactive className="preview-card" style={{ width: size.width, height: size.height }} data-folded={folded}
         data-compact={size.width < 220 || size.height <= 178}>
         {preview.row ? <Card readHistory={readHistory} context={{ config: widgetConfig(preview), title: compare ? initialTitle.current : title,
@@ -160,7 +157,7 @@ export function App() {
         </Button>}
       </div>
     </>}>
-    <main className="editor-controls">
+    <WidgetEditorFields className="editor-controls">
       <Field label={EDITOR_LABELS.machine} htmlFor="machine-row">
         <div className="machine-choice">
           <Combobox id="machine-row" value={state.row} options={options}
@@ -205,6 +202,6 @@ export function App() {
       </Tabs>
       {!hostSize && !new URLSearchParams(location.hash.slice(1)).has('flowhubWidgetToken') &&
         <Button variant="ghost" onClick={reset}>恢复默认</Button>}
-    </main>
+    </WidgetEditorFields>
   </WidgetEditorLayout>;
 }

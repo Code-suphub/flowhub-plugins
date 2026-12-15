@@ -12,7 +12,7 @@ async function mountWidget(data,config={},surface='card'){
   const sent=[],listeners={},intervals=[],controls={},categories={};
   const node={innerHTML:'',querySelectorAll:selector=>selector==='[data-widget-category]'?[...node.innerHTML.matchAll(/data-widget-category="([^"]+)"/g)].map(([,key])=>({dataset:{widgetCategory:key},addEventListener:(event,callback)=>{categories[key]=callback;}})):[],querySelector:selector=>controls[selector]||null};
   const parent={postMessage:message=>sent.push(message)};
-  const window={parent,renderDeviceEditor:props=>{controls.editor=props;},addEventListener:(name,fn)=>{listeners[name]=fn;},removeEventListener(){}};
+  const window={parent,renderDeviceCard:props=>{controls.card=props;return node;},renderDeviceEditor:props=>{controls.editor=props;},addEventListener:(name,fn)=>{listeners[name]=fn;},removeEventListener(){}};
   const document={body:{dataset:{surface},classList:{add(){}}},getElementById:()=>node,
     documentElement:{scrollHeight:440},hidden:false,createTextNode:text=>text};
   const context=vm.createContext({window,document,location:{hash:'#flowhubWidgetToken=test-token',search:''},
@@ -44,16 +44,16 @@ test('ADB widget category keeps unauthorized and offline connections and labels 
 
 test('existing three/five/eight limits no longer hide devices and the widget labels current connections',async()=>{
   for(const limit of [3,5,8]){
-    const html=await renderWidget(snapshot,{limit,title:'我的设备'});
+    const {node:{innerHTML:html},controls}=await mountWidget(snapshot,{limit,title:'我的设备'});
     assert.equal((html.match(/data-device=/g)||[]).length,8);
     assert.ok(html.includes('当前连接设备'));
-    assert.ok(html.includes('我的设备'));
+    assert.equal(controls.card.title,'我的设备');
     assert.ok(!html.includes('常用设备'));
     assert.ok(!html.includes('显示 3/8'));
   }
-  const html=await renderWidget(snapshot,{limit:99,title:'<script>'});
+  const {node:{innerHTML:html},controls}=await mountWidget(snapshot,{limit:99,title:'<script>'});
   assert.equal((html.match(/data-device=/g)||[]).length,8);
-  assert.ok(html.includes('&lt;script&gt;'));
+  assert.equal(controls.card.title,'<script>');assert.ok(!html.includes('<script>'));
 });
 test('widget excludes disconnected devices and shows an explicit empty state',async()=>{
   const html=await renderWidget({...snapshot,devices:[{...devices[0],status:'disconnected'}]});
@@ -173,8 +173,8 @@ test('sampling interval is configured, saved and sent to the backend with matchi
 
 test('device layout is stored per card and falls back to auto for legacy or invalid input',async()=>{
   for(const value of [undefined,null,'unknown','constructor',['horizontal']]){
-    const html=await renderWidget(snapshot,{deviceLayout:value});
-    assert.match(html,/name="deviceLayout" value="auto" checked/);
+    const {node:{innerHTML:html},controls}=await mountWidget(snapshot,{deviceLayout:value});
+    assert.equal(controls.card.layout,'auto');
     assert.match(html,/data-axis="y"/);
   }
   const editor=await mountWidget(snapshot,{deviceLayout:'horizontal'},'editor');
@@ -187,6 +187,9 @@ test('device layout is stored per card and falls back to auto for legacy or inva
   const horizontal=await renderWidget(snapshot,{deviceLayout:'horizontal'});
   assert.match(horizontal,/data-axis="x"/);
   assert.equal((horizontal.match(/data-device=/g)||[]).length,devices.length);
-  assert.match(horizontal,/class="device-layout quick"[^>]*disabled/);
-  assert.doesNotMatch(await renderWidget(snapshot,{cards:[{id:'devices',visible:false}]}),/name="deviceLayout"/);
+  const shown=(await mountWidget(snapshot,{deviceLayout:'horizontal'})).controls.card;
+  assert.equal(shown.disabled,true);
+  assert.equal(shown.layout,'horizontal');
+  assert.equal(shown.showLayout,true);
+  assert.equal((await mountWidget(snapshot,{cards:[{id:'devices',visible:false}]})).controls.card.showLayout,false);
 });

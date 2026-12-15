@@ -7,7 +7,7 @@
     "test": "cargo test --manifest-path backend/Cargo.toml && pnpm run typecheck && node --test tests/*.test.mjs && python3 -B tests/pattern-gesture.test.py",
     "typecheck": "tsc --noEmit",
     "test:browser": "node scripts/browser-acceptance.mjs",
-    "build:ui": "vite build --config vite.config.mjs",
+    "build:ui": "vite build --config vite.config.mjs && vite build --config vite.config.mjs --mode card",
     "dev": "vite --config vite.config.mjs --host 127.0.0.1 --port 5188"
   },
   "dependencies": {

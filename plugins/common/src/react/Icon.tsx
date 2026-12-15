@@ -7,6 +7,8 @@ const paths = {
   rx: "M12 3v13M6 10l6 6 6-6M4 20h16",
   tx: "M12 16V3M6 9l6-6 6 6M4 20h16",
   swap: "M3 7h18l-5-5M21 17H3l5 5",
+  settings: "M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4",
+  screen: "M3 4h18v13H3zM9 21h6m-3-4v4",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   check: "m5 12 5 5 9-10",
   close: "M6 6l12 12M18 6 6 18",

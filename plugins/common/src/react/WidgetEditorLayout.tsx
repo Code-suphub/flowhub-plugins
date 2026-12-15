@@ -1,4 +1,5 @@
 import type { HTMLAttributes, ReactNode } from "react";
+import { SegmentedControl } from "./SegmentedControl";
 import { cx } from "./cx";
 import "./widget-editor-layout.css";
 
@@ -30,4 +31,17 @@ export interface WidgetPreviewCardProps extends Omit<HTMLAttributes<HTMLDivEleme
 /** A clipped preview surface. The host supplies the same material as the desktop. */
 export function WidgetPreviewCard({ interactive = false, className, ...props }: WidgetPreviewCardProps) {
   return <div {...props} className={cx("fh-widget-preview-card", className)} inert={!interactive} />;
+}
+
+/** The host owns the preview for single-pane editors. */
+export function WidgetEditorFields({className, ...props}: HTMLAttributes<HTMLElement>) {
+  return <main {...props} className={cx("fh-editor-fields",className)}/>;
+}
+
+export function WidgetPreviewToolbar({original=false,onChange}: {
+  original?: boolean; onChange?: (value: boolean) => void;
+}) {
+  return onChange ? <SegmentedControl label="预览内容" className="preview-toolbar" value={original?"before":"current"}
+    options={[{value:"current",label:"实时预览"},{value:"before",label:"修改前"}]}
+    onChange={value=>onChange(value==="before")}/> : <span className="fh-preview-caption">实时预览</span>;
 }

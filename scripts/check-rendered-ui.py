@@ -174,7 +174,7 @@ def check_surfaces(page):
         "title": 32,
         "search": 32,
         "refresh": 36,
-        "field": 12,
+        "field": 16,
         "tool": 16,
     }.items():
         assert counts.get(key, 0) >= minimum, (key, counts)
@@ -245,23 +245,57 @@ def check_dialog(page):
     trigger = frame.locator("[data-stop]").first
     frame.evaluate("document.documentElement.dataset.theme='light'")
     trigger.click()
-    frame.locator("#confirm").wait_for(state="visible")
+    frame.locator("dialog.docker-card-confirm").wait_for(state="visible")
     assert (
-        frame.locator("#confirm").evaluate("e=>getComputedStyle(e).borderRadius")
+        frame.locator("dialog.docker-card-confirm").evaluate(
+            "e=>getComputedStyle(e).borderRadius"
+        )
         == "16px"
     )
+    frame.wait_for_function("document.activeElement.textContent==='取消'")
     for key, expected in [
-        (None, "cancel"),
-        ("Shift+Tab", "execute"),
-        ("Tab", "cancel"),
+        ("Shift+Tab", "关闭"),
+        ("Shift+Tab", "确认停止"),
+        ("Tab", "关闭"),
+        ("Tab", "取消"),
     ]:
-        if key:
-            page.keyboard.press(key)
-        assert frame.evaluate("document.activeElement.id") == expected
+        page.keyboard.press(key)
+        assert (
+            frame.evaluate(
+                "document.activeElement.getAttribute('aria-label') || document.activeElement.textContent"
+            )
+            == expected
+        )
     page.keyboard.press("Escape")
-    frame.locator("#confirm").wait_for(state="hidden")
+    frame.locator("dialog.docker-card-confirm").wait_for(state="hidden")
+    frame.wait_for_function("document.activeElement.matches('[data-stop]')")
     assert trigger.evaluate("e=>e===document.activeElement")
     assert trigger.evaluate("e=>parseFloat(getComputedStyle(e).outlineOffset)<=0")
+    trigger.click()
+    frame.locator("dialog.docker-card-confirm").wait_for(state="visible")
+    post(
+        page,
+        "widget-init",
+        context=dict(
+            config={"project": "*"},
+            snapshot=dict(data, context="different-context"),
+            preview=True,
+        ),
+    )
+    frame.locator("dialog.docker-card-confirm").wait_for(state="hidden")
+    assert trigger.is_disabled()
+
+
+def check_card_title(page):
+    title = "<script>demo</script>"
+    frame = open_frame(
+        page,
+        "device-center",
+        "card",
+        280,
+        dict(preview=True, title=title, config={}, snapshot={"rows": []}),
+    )
+    assert frame.locator(".fh-widget-card-head strong").inner_text() == title
 
 
 with sync_playwright() as pw:
@@ -279,6 +313,7 @@ with sync_playwright() as pw:
     )
     check_editor(page)
     check_surfaces(page)
+    check_card_title(page)
     check_dialog(page)
     assert not errors, errors
     browser.close()

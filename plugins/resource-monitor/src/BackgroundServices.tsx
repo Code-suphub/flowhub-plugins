@@ -6,7 +6,7 @@ import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
 import type {Api,BackgroundService,Process,ServicePlan,ServiceSnapshot} from './types';
 import {ResourceDrawer} from './ResourceDrawer';
-import {confirmationLayout} from './confirmationLayout';
+import {confirmationProps} from './confirmationLayout';
 import {canBatchPause,filterServices,pauseReviewedServices,readLocalServiceProjects,serviceInScope,serviceStatus,type BatchPauseResult,type ServiceFilter} from './service-model';
 
 const serviceFilters=[
@@ -93,7 +93,7 @@ export function BackgroundServices({api,data,error,scope,onClose,onRefresh,onCha
   const batchCandidates=rows.filter(service=>canBatchPause(service,service.identity?projects.get(service.identity.pid):undefined));
   const shownError=failure||error;
   const locked=busy||!!plan||!!batch;
-  return <ResourceDrawer open title={scope?.name?`${scope.name} · 后台服务`:'后台服务'} zIndex={1400} onClose={()=>{if(!locked)onClose();}} closable={!locked} mask={{closable:!locked}} keyboard={!locked} className="background-service-drawer">
+  return <ResourceDrawer open title={scope?.name?`${scope.name} · 后台服务`:'后台服务'} zIndex={1400} onClose={()=>{if(!locked)onClose();}} locked={locked} className="background-service-drawer">
     <FilterBar label="后台服务筛选" className="resource-drawer-toolbar" query={query} onQueryChange={setQuery}
       search={{containerClassName:'search-field drawer-search',label:'搜索后台服务',placeholder:'搜索服务名称、PID 或路径'}}
       filter={{className:'drawer-filter','aria-label':'后台服务状态',options:serviceFilters,
@@ -120,17 +120,16 @@ export function BackgroundServices({api,data,error,scope,onClose,onRefresh,onCha
       </article>;})}</div>
       {!rows.length?<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={data?(scoped.length?'没有符合筛选条件的后台服务':'当前范围没有可管理的后台服务'):error?'服务列表暂不可读取':'正在读取后台服务…'}/>:null}
     </div>
-    <Modal {...confirmationLayout} title={plan?.action==='stop'?'停止这个后台服务？':'恢复这个后台服务？'} open={!!plan} zIndex={1600} confirmLoading={busy} closable={!busy} mask={{closable:!busy}} keyboard={!busy} onCancel={()=>{if(!busy)setPlan(undefined);}} onOk={()=>void execute()} okText={remaining<=0?'确认已过期':plan?.action==='stop'?'确认停止服务':'确认恢复启动'} cancelText="取消" okButtonProps={{danger:plan?.action==='stop',disabled:api.preview||remaining<=0}} cancelButtonProps={{disabled:busy}}>
+    <Modal {...confirmationProps(busy)} title={plan?.action==='stop'?'停止这个后台服务？':'恢复这个后台服务？'} open={!!plan} zIndex={1600} onCancel={()=>{if(!busy)setPlan(undefined);}} onOk={()=>void execute()} okText={remaining<=0?'确认已过期':plan?.action==='stop'?'确认停止服务':'确认恢复启动'} okButtonProps={{danger:plan?.action==='stop',disabled:api.preview||remaining<=0}}>
       <Alert type="warning" showIcon title={plan?.action==='stop'?'暂停服务并请求进程退出，可能中断连接或任务。':'按原配置恢复服务，可能立即启动相关进程。'} className="mb-3"/>
       {plan?.action==='stop'?<p className="muted text-xs mb-3">{plan.service.domain==='system'?'本次开机内暂停，影响所有用户。自启动设置保留。':'暂停仅限当前会话，自启动设置保留。'}</p>:null}
       {plan?<Descriptions column={1} size="small" items={[{key:'label',label:'服务',children:plan.service.label},{key:'domain',label:'范围',children:plan.service.domain},{key:'pid',label:'当前 PID',children:plan.service.identity?.pid??'未运行'},{key:'program',label:'程序',children:<span className="path">{plan.service.program}</span>},{key:'path',label:'配置文件',children:<span className="path">{plan.service.plistPath}</span>}]}/>:null}
       {failure?<Alert type="error" title={errorText(failure)} description={failure instanceof RequestError?<RequestDetails error={failure}/>:undefined}/>:null}
     </Modal>
-    <Modal {...confirmationLayout} title={`暂停 ${batch?.length??0} 项后台服务？`} open={!!batch} zIndex={1600}
-      confirmLoading={busy} closable={!busy} mask={{closable:false}} keyboard={!busy}
+    <Modal {...confirmationProps(busy,false)} title={`暂停 ${batch?.length??0} 项后台服务？`} open={!!batch} zIndex={1600}
       afterClose={()=>{if(batchResult&&document.activeElement===document.body)refreshButton.current?.focus({preventScroll:true});}}
       onCancel={()=>{if(!busy)setBatch(undefined);}} onOk={()=>void executeBatch()}
-      okText={busy?'正在暂停…':'确认暂停'} cancelText="取消" okButtonProps={{danger:true,disabled:api.preview}} cancelButtonProps={{disabled:busy}}>
+      okText={busy?'正在暂停…':'确认暂停'} okButtonProps={{danger:true,disabled:api.preview}}>
       <Alert type="warning" showIcon title="暂停下列服务可能中断连接、同步或任务。自启动设置会保留。" className="mb-3"/>
       <ul className="grid gap-2 text-sm" aria-label="本次暂停范围">
         {batch?.map(service=><li key={service.id}><strong>{service.name}</strong><div className="muted text-xs">{service.label}{service.identity?` · PID ${service.identity.pid}`:' · 已登记，等待触发'}</div></li>)}

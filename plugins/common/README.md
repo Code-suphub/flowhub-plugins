@@ -317,8 +317,10 @@ python3 plugins/common/gallery/check-panels.py
 宿主提供原生背景、主题变量和材质开关。插件负责布局、内容和交互。主程序只识别公开的 `fh-` 类名，插件内部选择器放在插件自己的样式表里。
 
 - 工作区最外层用 `fh-workspace`。标题使用 `PageHeader` 或带标题的 `DetailLayout`，详情分块用 `fh-detail-tile`。图表、菜单和会滚动的表格保留自己的层次。
-- 卡片使用 `WidgetCard` 和 `WidgetCardBody`。静态页面直接在容器、标题和滚动区标记 `fh-widget-card`、`fh-widget-card-head` 和 `fh-widget-card-body`。切换按钮标记 `data-fh-card-control`，用 `aria-pressed` 或 `aria-expanded` 表达状态。
-- 双栏编辑器使用 `WidgetEditorLayout`，单栏编辑器标记 `fh-widget-editor`。弹层使用 `DialogShell` 或 Ant Design 适配器，抽屉在 `fh-panel` 上追加 `fh-panel--drawer`，关闭按钮使用 `fh-panel-close`。浮动菜单统一标记 `fh-floating-surface`。
+- 卡片标题和滚动区用 `WidgetCard`、`WidgetCardBody`，工具按钮用 `WidgetCardAction`，分段选择用 `SegmentedControl`。外设中心和 Docker 的卡片都有独立构建入口，原有数据控制器只负责业务内容和宿主通信。
+- 编辑字段放入 `WidgetEditorFields`。宿主提供预览时给它添加 `fh-widget-editor`，插件自带预览时使用 `WidgetEditorLayout` 和 `WidgetPreviewToolbar`。只有提供修改前快照的编辑器才展示对比开关。
+- 排序用 `SortableSettingsList`。外设中心的动态设备行通过 `bindPointerOrder` 复用相同的拖动和键盘逻辑。列表项和手柄分别用 `data-order-item`、`data-order-handle` 指向同一个稳定标识，横排列表标记 `data-axis="x"`，卸载或重绘前调用 `dispose()`。
+- 弹窗使用 `DialogShell`、`ConfirmDialog`。资源监控的复杂内容通过 `ResourceDrawer`、`confirmationProps` 适配 Ant Design，统一处理忙碌状态、取消和焦点返回。浮动菜单统一标记 `fh-floating-surface`。
 - 普通表格用 `DataTable`，需要自定义列组时用 `TableFrame` 包住 `colgroup`、`thead`、`tbody`，在表格上设置最小宽度。参考资源监控的 `CodexContexts`。窄窗保留表头和各列，表格内部横向滚动。
 
 构建后运行 `node scripts/check-built-ui.mjs plugins/<id>/build` 校验入口资源和组件标记。切换玻璃时应保留草稿、滚动位置及焦点。

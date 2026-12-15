@@ -1,8 +1,7 @@
 import {useEffect,useState} from 'react';
 import { TableFrame, ListAction, formatTimestamp, Button,Pagination,Select,StatusDot} from '@flowhub/plugin-common/react';
-import {CopyAction} from './CopyAction';
-import {InfoPopover} from './InfoPopover';
-import {SearchInput} from './SearchInput';
+import {resourceHelp} from './helpProps';
+import {HelpPopover,SearchInput,CopyButton} from '@flowhub/plugin-common/react';
 import {codexOwnerFootprintLabel,codexOwnerThreadCounts,splitCodexUnassignedProcesses} from './codex-context-model';
 import {bytes,processKey} from './model';
 import type {ContextRow} from './model';
@@ -105,7 +104,7 @@ export function CodexContexts({contexts,rows,unassigned,busy,canOpen,read,inspec
           disabled={busy} onChange={value=>changeScope(value as CodexScope)}/>
       </div>
       {contexts?<form className="codex-context-search" onSubmit={event=>{event.preventDefault();if(busy)return;setResultPage(1);read({...query,offset:0,search:search.trim()});}}>
-        <SearchInput className="codex-search-input" aria-label="搜索 Codex 对话" placeholder={runtimeScope?'标题、项目目录或 PID':'标题或项目目录'} value={search}
+        <SearchInput containerClassName="search-field codex-search-input" aria-label="搜索 Codex 对话" placeholder={runtimeScope?'标题、项目目录或 PID':'标题或项目目录'} value={search}
           onChange={event=>setSearch(event.target.value)} onClear={clearSearch} maxLength={200} disabled={busy}/>
         <Button type="submit" size="sm" className="compact-button" disabled={busy}>搜索</Button>
       </form>:null}
@@ -113,14 +112,14 @@ export function CodexContexts({contexts,rows,unassigned,busy,canOpen,read,inspec
         <Button size="sm" className="compact-button" disabled={busy} onClick={()=>read(query)}>
           {busy?'读取中…':contexts?'刷新关联':'读取对话与子进程'}
         </Button>
-        <InfoPopover label="Codex 关联与内存口径" zIndex={1500}>
+        <HelpPopover {...resourceHelp} label="Codex 关联与内存口径" zIndex={1500}>
           <div className="resource-help-list">
             <div><strong>后台持有</strong> Codex 的 app-server 打开了该对话写入文件，可能正在生成或在后台保留。状态中的足迹取自对应服务 PID 本身。同一服务持有多条对话时，这些对话共享该进程内存，无法按条平分。</div>
             <div><strong>共享底座</strong> 界面渲染与 GPU、上下文服务及其未归属子进程、应用本体及其他进程按组统计。「*」表示仅部分进程有足迹数据。</div>
             <div><strong>独立子进程足迹</strong> 按对话 ID 汇总工作进程的内存足迹。「—」表示没有可计入的足迹，对话仍可能占用共享底座的内存。此页可见时自动刷新，关联五分钟后失效。</div>
             <div><strong>内存回收</strong> 足迹无法用于估算关闭对话可释放的内存。</div>
           </div>
-        </InfoPopover>
+        </HelpPopover>
       </div>
     </div>
     {contexts?<div>
@@ -146,7 +145,7 @@ export function CodexContexts({contexts,rows,unassigned,busy,canOpen,read,inspec
                   : <span className="context-title" title={row.title}>{row.title}</span>}
                 {row.detail?<div className="codex-conversation-directory">
                   <span className="muted codex-conversation-path" title={row.detail}>{row.detail}</span>
-                  <CopyAction text={row.detail}/>
+                  <CopyButton size="sm" className="copy-button" text={row.detail}/>
                 </div>:null}
               </td>
               <td className="codex-conversation-state" role="cell">

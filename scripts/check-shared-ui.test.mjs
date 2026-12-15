@@ -33,3 +33,19 @@ test('允许使用现成组件、主题变量和有说明的原生控件',()=>{
     ['twofa/src/ImportAccount.tsx','<input hidden type="file"/>'],
   ]),[]);
 });
+
+test('旧入口和 React 页面都应使用公共卡片、分段、弹窗和编辑器',()=>{
+  const issues=audit([
+    ['a/ui/widget-card.html','<header class="my-title fh-widget-card-head">'],
+    ['a/ui/app.js','document.createElement("dialog")'],
+    ['a/ui/widget/card.js','confirmation.showModal()'],
+    ['a/src/Card.tsx','<div className="filters fh-segments"/>'],
+    ['b/src/Editor.tsx','<div className="fh-widget-editor-layout"><div className="fh-sortable-list"/></div>'],
+  ]);
+  assert.equal(issues.length,6);
+  assert.deepEqual(audit([
+    ['a/src/Card.tsx','<WidgetCard actions={<WidgetCardAction/>}><WidgetCardBody/></WidgetCard>'],
+    ['b/src/Editor.tsx','<WidgetEditorFields><SortableSettingsList/><SegmentedControl/></WidgetEditorFields>'],
+    ['common/src/react/DialogShell.tsx','dialog.showModal()'],
+  ]),[]);
+});

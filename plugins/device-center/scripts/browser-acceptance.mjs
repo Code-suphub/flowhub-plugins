@@ -212,7 +212,7 @@ try{
  acceptance:{
  if(phoneOnly){
   await navigate('/qa?scenario=phone-unlinked');
-  await click('[data-category=adb]');
+  await click('#dc-category-adb');
   await wait('Boolean(document.querySelector(".dc-unlinked-phones [data-phone-recover]:enabled"))');
   await check('document.querySelector(".dc-unlinked-phones")?.textContent.includes("K80 测试手机") && !document.querySelector(".dc-paired-adb-card")','a phone without a matching ADB row can still be recovered from the ADB filter');
   await navigate('/qa?scenario=phone');
@@ -222,9 +222,9 @@ try{
   await evaluate('document.querySelector(".dc-paired-adb-card [data-device]").focus()');
   await keyboard('Tab','Tab',9);
   await check('document.activeElement.textContent==="连接与操控"','Tab moves from ADB details to the separate remote control button');
-  await click('[data-category=adb]');
+  await click('#dc-category-adb');
   await check('Boolean(document.querySelector(".dc-paired-adb-card [data-phone-recover]")) && document.querySelector(".dc-adb-actions").textContent.includes("添加手机")','ADB filter keeps the combined card and pairing entry');
-  await click('[data-category=all]');
+  await click('#dc-category-all');
   await evaluate('document.querySelector(".dc-search input").focus()');
   await send('Input.insertText',{text:'K80 测试手机'});
   await wait('document.querySelectorAll("[data-device]").length===1 && Boolean(document.querySelector(".dc-paired-adb-card"))');
@@ -336,7 +336,7 @@ try{
  await wait('document.querySelector("dialog [role=alert]")?.textContent.includes("QA 无法打开")');
  await check('document.querySelector("dialog").open && document.querySelector(".dc-detail-hero h3").textContent==="DELL U2723QE"','opening failure is visible and preserves the selected display detail');
  await capture('display-settings-error');await parent('window.__qa.settingsError=null');await keyboard('Escape','Escape',27);
- await click('[data-category=usb]');await check('document.querySelectorAll("[data-device]").length===4','USB category filters actual cards');await fill('T7');await refresh();await check('document.querySelector("input").value==="T7" && document.querySelector("[data-category=usb]").getAttribute("aria-pressed")==="true" && document.querySelectorAll("[data-device]").length===1','refresh retains category and search together');await fill('');await click('[data-category=all]');
+ await click('#dc-category-usb');await check('document.querySelectorAll("[data-device]").length===4','USB category filters actual cards');await fill('T7');await refresh();await check('document.querySelector("input").value==="T7" && document.querySelector("#dc-category-usb").getAttribute("aria-pressed")==="true" && document.querySelectorAll("[data-device]").length===1','refresh retains category and search together');await fill('');await click('#dc-category-all');
  await fill('Mouse');await check('document.querySelectorAll("[data-device]").length===1','search filters actual cards');await refresh();await check('document.querySelector("input").value==="Mouse" && document.querySelectorAll("[data-device]").length===1','refresh retains search');
  await evaluate('document.querySelector("input").focus()');
  await click('[data-device=mouse]',false);await wait('document.querySelector("dialog").open');await check('document.querySelector(".dc-detail-hero h3").textContent==="Magic Mouse"','detail follows selected device');
@@ -388,7 +388,7 @@ try{
  await navigate('/qa?widget=1&device=dell');await wait('document.querySelector("dialog").open');await click('dialog .dc-display-settings');
  if(await parent('window.__qa.requests.filter(m=>m==="open_display_settings").length')!==1)throw Error('Missing widget display settings request');
  report.checks.push('widget display detail requests the same settings action');
- await navigate('/qa?scenario=adb');await click('[data-category=adb]');
+ await navigate('/qa?scenario=adb');await click('#dc-category-adb');
  await check('document.querySelectorAll("[data-device]").length===3 && document.querySelector(".dc-adb").textContent.includes("未授权") && document.querySelector(".dc-adb").textContent.includes("离线")','ADB category keeps unauthorized and offline devices visible');
  await check('document.querySelector("[data-device=adb-usb] .dc-card-title [data-tone=connected]")?.textContent==="已连接" && document.querySelector("[data-device=adb-offline] .dc-card-title [data-tone=disconnected]")?.textContent==="离线" && document.querySelector("[data-device=adb-usb] .dc-card-value strong.low")?.textContent==="26%" && document.querySelector("[data-device=adb-offline] .dc-card-value")?.textContent==="电量未知"','ADB title contains connection status and marks only real low batteries');
  await evaluate('[...document.querySelectorAll(".dc-adb-actions button")].find(button=>button.textContent==="电量设置").click()');
@@ -399,7 +399,7 @@ try{
  await check('!document.querySelector("[aria-label=刷新设备]") && [...document.querySelectorAll("button")].filter(b=>b.getAttribute("aria-label")==="刷新 ADB 设备").length===1','ADB view has a single refresh control');
  await fill('PUBLIC-USB');await check('document.querySelectorAll("[data-device]").length===1','ADB search matches serial numbers');
  const adbRequests=await parent('window.__qa.requests.filter(m=>m==="adb_refresh").length');await click('[aria-label="刷新 ADB 设备"]');
- await check('document.querySelector("input").value==="PUBLIC-USB" && document.querySelector("[data-category=adb]").getAttribute("aria-pressed")==="true"','ADB refresh preserves search and category');
+ await check('document.querySelector("input").value==="PUBLIC-USB" && document.querySelector("#dc-category-adb").getAttribute("aria-pressed")==="true"','ADB refresh preserves search and category');
  if(await parent('window.__qa.requests.filter(m=>m==="adb_refresh").length')!==adbRequests+1)throw Error('ADB refresh did not use its dedicated route');report.checks.push('ADB refresh avoids system profiler route');
  await click('[data-device=adb-usb]');await wait('document.querySelector("dialog").open');
  await check('document.querySelector("dialog").textContent.includes("PUBLIC-USB") && document.querySelector("dialog").textContent.includes("Pixel 8 Pro") && !document.querySelector("dialog .dc-display-settings")','ADB detail exposes serial, model and transport without display settings');
@@ -485,9 +485,9 @@ try{
  await check('document.querySelector(".dc-adb [role=alert]").textContent.includes("上次采集结果") && document.querySelectorAll(".dc-adb .is-stale").length===3','ADB query failure keeps and labels cached rows');
  await parent('window.__qa.error="QA ADB RPC timeout"');await click('[aria-label="刷新 ADB 设备"]');
  await check('document.querySelector(".dc-adb [role=alert]").textContent.includes("RPC timeout") && document.querySelectorAll(".dc-adb .is-stale").length===3','ADB transport rejection is visible instead of leaving a loading or healthy view');
- await click('[data-category=display]');await check('!document.querySelector(".dc-app > .dc-warning") && document.querySelectorAll(".dc-card").length===2 && !document.querySelector(".dc-card.is-stale")','failed ADB-only refresh does not invalidate system devices');
- await navigate('/qa?scenario=adb-empty');await click('[data-category=adb]');await check('document.querySelector(".dc-adb-empty").textContent.includes("没有检测到 ADB 设备")','empty ADB success is explicit');
- await navigate('/qa?scenario=adb-missing');await click('[data-category=adb]');await check('document.querySelector(".dc-adb [role=alert]").textContent.includes("Platform-Tools")','missing ADB has an installation hint rather than a false empty result');
+ await click('#dc-category-display');await check('!document.querySelector(".dc-app > .dc-warning") && document.querySelectorAll(".dc-card").length===2 && !document.querySelector(".dc-card.is-stale")','failed ADB-only refresh does not invalidate system devices');
+ await navigate('/qa?scenario=adb-empty');await click('#dc-category-adb');await check('document.querySelector(".dc-adb-empty").textContent.includes("没有检测到 ADB 设备")','empty ADB success is explicit');
+ await navigate('/qa?scenario=adb-missing');await click('#dc-category-adb');await check('document.querySelector(".dc-adb [role=alert]").textContent.includes("Platform-Tools")','missing ADB has an installation hint rather than a false empty result');
  await navigate('/qa?surface=card&scenario=adb');await click('[data-widget-category=adb]');
  await check('document.querySelectorAll(".device-row").length===3 && document.querySelector(".widget-device-list").textContent.includes("未授权") && document.querySelector(".widget-device-list").textContent.includes("离线")','desktop widget lists ADB states in its own category');
  await parent('window.__qa.snapshot.adbPreferences={aliases:{"adb-usb":"测试手机"},lowBatteryThreshold:30,revision:2}');
@@ -495,7 +495,7 @@ try{
  await check('document.querySelector("[data-device=adb-usb] .device-title [data-tone=connected]")?.textContent==="已连接" && document.querySelector("[data-device=adb-usb] .battery-reading.low")?.textContent==="26%" && document.querySelector("[data-device=adb-offline] .battery-unknown")?.textContent==="电量未知"','desktop widget reads the saved alias and low-battery threshold');
  for(const theme of ['light','dark'])for(const width of [360,280]){await size(width);await evaluate(`document.documentElement.dataset.theme='${theme}'`);await sleep(80);await check('document.documentElement.scrollWidth<=innerWidth+1 && [...document.querySelectorAll(".widget-metric")].every(e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth+1})','ADB widget '+theme+' '+width+' fits');if(width===360)await capture('adb-widget-'+theme);}
  await click('[data-device=adb-auth]');if(await parent('window.__qa.navigation?.selection?.deviceId')!=='adb-auth')throw Error('Missing ADB widget detail selection');report.checks.push('desktop ADB card selects its matching detail');
- await size(800);await navigate('/qa?scenario=adb-toolkit');await click('[data-category=adb]');
+ await size(800);await navigate('/qa?scenario=adb-toolkit');await click('#dc-category-adb');
  await check('document.querySelectorAll("[data-device]").length===1 && document.querySelector("[data-device=adb-usb]").textContent.includes("测试手机")','one Toolkit phone card uses the shared name');
  await fill('100.64.0.2:5555');
  await check('document.querySelectorAll("[data-device]").length===1','search finds a phone by its secondary ADB route');
@@ -575,7 +575,7 @@ try{
  report.checks.push('desktop widget renders the same cached model image');
  await size(800);
  await navigate('/ui/index.html');await check('document.querySelector(".dc-group-heading .dc-display-settings").disabled','standalone preview disables system settings');
- await click('[data-category=adb]');await check('document.querySelector(".dc-adb-empty").textContent.includes("没有检测到 ADB 设备") && !document.querySelector(".dc-adb-empty").textContent.includes("正在读取")','standalone ADB preview finishes its empty state without native access');await click('[data-category=all]');
+ await click('#dc-category-adb');await check('document.querySelector(".dc-adb-empty").textContent.includes("没有检测到 ADB 设备") && !document.querySelector(".dc-adb-empty").textContent.includes("正在读取")','standalone ADB preview finishes its empty state without native access');await click('#dc-category-all');
  await click('[data-device=dell]');await wait('document.querySelector("dialog").open');await check('document.querySelector("dialog .dc-display-settings").disabled','standalone display detail also remains read-only');
  // Device layout is per instance, distinct from the shared device ordering.
  await size(600,300);await navigate('/qa?surface=card&scenario=adb');

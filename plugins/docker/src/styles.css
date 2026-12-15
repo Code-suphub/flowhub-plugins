@@ -17,8 +17,6 @@
   button:disabled {cursor:not-allowed}
 }
 
-.docker-widget-editor {display:grid;gap:20px;padding:18px;align-content:start;background:var(--fh-surface);min-height:100dvh;font-size:13px}
-.docker-widget-editor label[for="project"] {display:block;padding:0;font-weight:600;margin-bottom:8px}
 .docker-widget-editor .fh-setting-row + .fh-setting-row {margin-top:4px}
 .docker-widget-editor p {margin:6px 0 0;color:var(--fh-muted);font-size:12px;overflow-wrap:anywhere}
 .docker-page {--docker-ink:var(--fh-text);--docker-muted:var(--fh-muted);--docker-line:var(--fh-border);--docker-panel:var(--fh-canvas);--docker-panel-raised:var(--fh-surface);--docker-accent:var(--fh-accent);--docker-danger:var(--fh-danger);color:var(--docker-ink);min-width:0}

@@ -1,5 +1,5 @@
 // No workspace install needed. Scan UI sources only, never bundled code or fixtures.
-import {readFileSync, readdirSync} from 'node:fs';
+import {existsSync,readFileSync, readdirSync} from 'node:fs';
 import {resolve,relative} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
@@ -25,10 +25,9 @@ export function audit(files) {
     if (/\.tsx?$/.test(file)) {
       for(const m of source.matchAll(/(?:function|class|const)\s+([A-Z]\w*)\s*(?:\(|=\s*(?:\(|forwardRef)|extends\s+React)/g)) {
         if (reserved.has(m[1]) || !file.endsWith('.tsx')) continue;
-        // These wrappers adapt shared components to device glyphs, metric data and layout.
+        // These wrappers adapt shared components to device glyphs and metric data.
         if ((file==='device-center/src/Icons.tsx' && m[1]==='Icon' && source.includes('<ActionIcon')) ||
-            (file==='machines/src/monitoring/MonitorSettings.tsx' && m[1]==='HistoryChart' && source.includes('<TimeSeriesChart')) ||
-            (file==='resource-monitor/src/SearchInput.tsx' && m[1]==='SearchInput' && source.includes('<SharedSearchInput'))) continue;
+            (file==='machines/src/monitoring/MonitorSettings.tsx' && m[1]==='HistoryChart' && source.includes('<TimeSeriesChart'))) continue;
         const previous=definitions.get(m[1]);
         if(previous && previous.split('/')[0]!==file.split('/')[0])
           report(m.index,'同名组件 '+m[1]+'，请核对 '+previous);
@@ -36,10 +35,18 @@ export function audit(files) {
       }
     }
     if(file.startsWith('common/')) continue;
+    if (/\.(?:[jt]sx?|html)$/.test(file)) {
+      for(const m of source.matchAll(/<(?:div|header|main|section|fieldset)\b[^>]*?\bclass(?:Name)?\s*=\s*["'][^"']*?\b(fh-widget-card-head|fh-widget-card-body|fh-widget-editor-layout|fh-editor-fields|fh-segments|fh-sortable-list)(?=["'\s])/g))
+        report(m.index,'请使用公共卡片、编辑器、分段或排序组件 · '+m[1]);
+      for(const m of source.matchAll(/\.showModal\s*\(|\.createElement\s*\(\s*["']dialog["']|<dialog\b(?=[\s>])/g))
+        report(m.index,'弹窗请使用 DialogShell、ConfirmDialog 或 antd');
+    }
+    // Legacy controllers still render device-specific rows. Only audit shared shell contracts here.
+    if(file.includes('/ui/')) continue;
     if (/\.[jt]sx$/.test(file)) {
       for(const m of source.matchAll(/\bfh-workspace\b[^>]*>\s*<header\b/g))
         report(m.index,'页面标题应复用 PageHeader 或 DetailLayout');
-      for(const m of source.matchAll(/<(button|dialog|select|table|input|textarea)\b[^>]{0,300}/g)) {
+      for(const m of source.matchAll(/<(button|select|table|input|textarea)\b[^>]{0,300}/g)) {
         if(!native.some(([path,re])=>file===path && re.test(m[0]))) report(m.index,'请复用公共控件或 antd · '+m[1]);
       }
     }
@@ -55,7 +62,15 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const files=[];
   for (const dir of readdirSync(plugins,{withFileTypes:true})) {
     if(!dir.isDirectory() || !readdirSync(resolve(plugins,dir.name)).includes('src')) continue;
-    for(const path of sources(resolve(plugins,dir.name,'src'))) files.push([relative(plugins,path),readFileSync(path,'utf8')]);
+    const root=resolve(plugins,dir.name);
+    const add=path=>files.push([relative(plugins,path),readFileSync(path,'utf8')]);
+    for(const path of sources(resolve(root,'src'))) add(path);
+    for(const name of ['ui/widget-card.html','ui/app.js']) {
+      const path=resolve(root,name);
+      if(existsSync(path)) add(path);
+    }
+    const widget=resolve(root,'ui/widget');
+    if(existsSync(widget)) for(const path of sources(widget)) if(path.endsWith('.js')) add(path);
   }
   const errors=audit(files);
   if(errors.length){console.error(errors.join('\n'));process.exitCode=1;}

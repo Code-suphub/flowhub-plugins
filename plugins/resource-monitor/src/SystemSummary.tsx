@@ -1,5 +1,6 @@
 import type {ReactNode} from 'react';
-import {InfoPopover} from './InfoPopover';
+import {resourceHelp} from './helpProps';
+import {HelpPopover} from '@flowhub/plugin-common/react';
 import { ListAction, formatGiB, FormSection,SegmentedControl} from '@flowhub/plugin-common/react';
 import {summaryLayouts} from './card-preferences';
 import {systemHistoryViews,type SystemHistoryView} from './history-model';
@@ -12,14 +13,14 @@ export function SummaryLayoutPicker({value,disabled=false,onChange}:{value:Summa
       <SegmentedControl className="widget-setting-options" label="整机摘要布局"
         options={summaryLayouts} value={value} disabled={disabled} onChange={onChange}/>
       <div>
-        <InfoPopover maxWidth={300} label="整机摘要布局说明">
+        <HelpPopover {...resourceHelp} maxWidth={300} label="整机摘要布局说明">
           <div className="resource-help-list">
             <div><strong>自适应规则</strong> 同一桌面有本机概览时隐藏摘要。单独显示时，宽度达到 400px 后分栏，较窄时显示两行。手动选择可始终显示摘要。</div>
             <div><strong>内存与 Swap</strong> 物理内存为已用／总容量，Swap 单独显示；足迹含压缩与换出，不可相加作整机内存。</div>
             <div><strong>CPU 口径</strong> 整机 CPU 上限 100%；列表 CPU 仍按单核 100% 计。</div>
             <div><strong>启动盘</strong> 已用按总容量减去当前可用空间计算，包含 APFS 容器中其他共享卷的占用。</div>
           </div>
-        </InfoPopover>
+        </HelpPopover>
       </div>
     </div>
   </FormSection>;

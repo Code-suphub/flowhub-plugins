@@ -1,0 +1,43 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "../../common/src/react";
+@layer base {
+  * {box-sizing:border-box}
+  body {margin:0;background:var(--fh-surface);color:var(--fh-text);font:13px/1.4 system-ui,sans-serif}
+  #root {height:100dvh}
+  button {font:inherit;cursor:pointer}
+  h2,p,ul {margin:0}
+}
+.docker-card {padding:10px 12px;gap:8px;font-variant-numeric:tabular-nums}
+.docker-card .card-title,.docker-card .object-link {
+  justify-content:start;min-width:0;flex:1;padding:3px;gap:4px;text-align:left;
+}
+.docker-card :is(.card-title strong, .context, footer span, .object-link, .object-link > *) {
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0;
+}
+.docker-card .card-title svg {flex:none}
+.docker-card .context {max-width:23%}
+.docker-card .fh-segments {align-self:start;max-width:100%}
+.docker-card :is(.context,small,footer,.overview) {font-size:var(--fh-size-micro,11px);color:var(--fh-muted)}
+.docker-card :is(.overview,.project-head,.row,footer) {
+  display:flex;align-items:center;justify-content:space-between;gap:5px;
+}
+.docker-card .overview strong {font-size:var(--fh-size-display,20px);color:var(--fh-text)}
+.docker-card :is(.project-head,.row) {border-top:1px solid var(--fh-card-line,var(--fh-border));padding-block:4px}
+.docker-card .project-head .object-link {display:block}
+.docker-card .row .object-link {display:grid;justify-content:stretch}
+.docker-card .warning,.docker-card .result {color:var(--fh-warning)}
+.docker-card .result {max-height:30%;overflow:auto;overflow-wrap:anywhere}
+.docker-card .result:empty {display:none}
+.docker-card-confirm .fh-dialog-shell__content {
+  grid-template-rows:auto minmax(0,1fr) auto;max-height:calc(100dvh - 36px);
+  overflow-wrap:anywhere;
+}
+.docker-card-confirm .fh-dialog-shell__content > * {padding:8px 12px}
+.docker-card-confirm ul {padding-left:18px}
+@media(max-width:240px) {
+  .docker-card .context {display:none}
+  .docker-card {padding-inline:7px}
+  .docker-card .fh-segments button {padding-inline:3px}
+}

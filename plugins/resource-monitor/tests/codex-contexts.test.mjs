@@ -10,7 +10,7 @@ const hookKey=Symbol.for('flowhub.codex-contexts.test-hooks');
 const {outputFiles:[bundle]}=await build({
   stdin:{
     contents:`export {CodexContexts} from './CodexContexts';
-    export {SearchInput} from './SearchInput';
+    export {SearchInput} from '@flowhub/plugin-common/react';
     export {contextRows,filterProcesses,processKey,sampleContexts,sampleSnapshot} from './model';
     export {codexOwnerFootprintLabel,codexOwnerThreadCounts,splitCodexUnassignedProcesses} from './codex-context-model';`,
     resolveDir:new URL('../src/',import.meta.url).pathname,
@@ -130,6 +130,7 @@ test('clearing Codex SearchInput immediately resets the query and the local page
   const search=find=>find(node=>node.props?.['aria-label']==='搜索 Codex 对话');
   const pagination=find=>find(node=>node.props?.ariaLabel==='对话分页');
   assert.ok(search(render()).type===SearchInput);
+  assert.equal(search(render()).props.containerClassName,'search-field codex-search-input');
   pagination(render()).props.onChange(2);
   assert.equal(pagination(render()).props.page,2);
   search(render()).props.onClear();
@@ -162,7 +163,7 @@ test('only linked titles inspect a conversation and long directories keep a sepa
   assert.equal(title(staticRow).type,'span');
   const path=find(node=>node.props?.className==='codex-conversation-directory'&&node.props.children[0].props.title===directory);
   assert.equal(path.props.children[0].props.children,directory);
-  assert.equal(path.props.children[1].type.name,'CopyAction');
+  assert.equal(path.props.children[1].type.name,'CopyButton');
   assert.equal(path.props.children[1].props.text,directory);
 });
 

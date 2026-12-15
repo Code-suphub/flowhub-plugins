@@ -1,0 +1,10 @@
+@layer flowhub-legacy, theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "../../common/src/react";
+#app {height:100dvh}
+.widget-head strong {margin-right:auto}
+.widget-head .quick {flex:none}
+.widget-head .quick label > span {padding:3px 6px;font-size:var(--fh-size-micro,11px)}
+.widget .widget-cards {overflow:hidden}
+@media(max-width:279px){.widget-head:has(.quick){flex-wrap:wrap}}

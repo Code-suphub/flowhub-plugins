@@ -9,3 +9,17 @@ export const confirmationLayout={
     footer:'shrink-0',
   },
 } satisfies Pick<ModalProps,'centered'|'classNames'>;
+
+// Use Ant's native focus trap and portals. The cancel action is the safe initial target.
+export function confirmationProps(busy:boolean, allowMask=true) {
+  return {
+    ...confirmationLayout,
+    confirmLoading:busy,
+    keyboard:!busy,
+    mask:{closable:allowMask&&!busy},
+    closable:!busy,
+    cancelText:'取消',
+    cancelButtonProps:{disabled:busy,autoFocus:!busy},
+    focusable:{trap:true,focusTriggerAfterClose:true},
+  } satisfies ModalProps;
+}

@@ -1,13 +1,14 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Empty,Modal,Tag} from 'antd';
 import {FilterBar,Button} from '@flowhub/plugin-common/react';
-import {InfoPopover} from './InfoPopover';
+import {resourceHelp} from './helpProps';
+import {HelpPopover} from '@flowhub/plugin-common/react';
 import {displayError,errorText,RequestError,type DisplayError} from './errors';
 import {RequestDetails} from './RequestDetails';
 import type {Api,FinderExtension} from './types';
 
 import {ResourceDrawer} from './ResourceDrawer';
-import {confirmationLayout} from './confirmationLayout';
+import {confirmationProps} from './confirmationLayout';
 import {filterFinderExtensions} from './finder-model';
 
 const states={enabled:'已启用',disabled:'已停用',default:'由系统决定',unknown:'状态无法核实'};
@@ -82,11 +83,11 @@ export function FinderExtensions({api,appPath,onClose,onChanged}:{
   const close=()=>{if(!busy&&!selected)onClose();};
   const inactive=api.preview||busy||loading||!!selected;
   return <ResourceDrawer open title="访达扩展" zIndex={1400} onClose={close}
-    closable={!busy&&!selected} mask={{closable:!busy&&!selected}} keyboard={!busy&&!selected} className="finder-extensions-drawer">
+    locked={busy||!!selected} className="finder-extensions-drawer">
     <FilterBar label="访达扩展筛选" className="resource-drawer-toolbar" query={query} onQueryChange={setQuery}
       search={appPath?null:{containerClassName:'search-field drawer-search',label:'搜索访达扩展',placeholder:'搜索扩展名称、应用路径或 ID'}}
       refresh={{className:'compact-button',loading,disabled:busy||!!selected,onRefresh:refresh}}
-      actions={<InfoPopover label="访达扩展运行方式" zIndex={1500}>应用退出后，访达仍可加载扩展。</InfoPopover>}>
+      actions={<HelpPopover {...resourceHelp} label="访达扩展运行方式" zIndex={1500}>应用退出后，访达仍可加载扩展。</HelpPopover>}>
       {appPath?<span className="muted text-xs mr-auto">当前用户 · Finder Sync</span>:null}
     </FilterBar>
     {error?<Alert type="warning" showIcon className="mt-2" title={errorText(error)}
@@ -111,10 +112,9 @@ export function FinderExtensions({api,appPath,onClose,onChanged}:{
       {!rows.length?<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
         description={loading?'正在读取访达扩展…':error?'暂无法读取访达扩展':appPath?'此应用没有已登记的访达扩展':query.trim()&&data?.length?'没有符合筛选条件的访达扩展':'没有找到已登记的访达扩展'}/>:null}
     </div>
-    <Modal {...confirmationLayout} open={!!selected} className="finder-extension-review" title={selected?.enabled?`启用 ${selected.row.name}？`:`关闭 ${selected?.row.name??''} 的访达扩展？`}
+    <Modal {...confirmationProps(busy)} open={!!selected} className="finder-extension-review" title={selected?.enabled?`启用 ${selected.row.name}？`:`关闭 ${selected?.row.name??''} 的访达扩展？`}
       zIndex={1600} onCancel={()=>{if(!busy)setSelected(undefined);}} onOk={()=>void apply()}
-      okText={selected?.enabled?'确认启用':'确认关闭'} cancelText="取消" confirmLoading={busy}
-      closable={!busy} keyboard={!busy} mask={{closable:!busy}} cancelButtonProps={{disabled:busy}}
+      okText={selected?.enabled?'确认启用':'确认关闭'}
       okButtonProps={{danger:!selected?.enabled,disabled:api.preview||loading}}>
       <p>{selected?.enabled?'macOS 将按需加载。':'访达中由此扩展提供的功能将停用，运行中的实例会收到退出请求。'}</p>
       <p className="path muted text-xs mt-2">{selected?.row.id}</p>

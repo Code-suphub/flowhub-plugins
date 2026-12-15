@@ -5,7 +5,7 @@ import {build} from 'esbuild';
 
 const hookKey=Symbol.for('flowhub.ui-controls.hooks');
 const bundle=await build({
-  stdin:{contents:`export {SearchInput} from './src/SearchInput';export {CopyAction,PathValue} from './src/CopyAction';`,
+  stdin:{contents:`export {CopyButton} from '@flowhub/plugin-common/react';export {PathValue} from './src/PathValue';`,
     resolveDir:fileURLToPath(new URL('..',import.meta.url))},
   bundle:true,write:false,format:'esm',jsx:'automatic',plugins:[{name:'ui-controls',setup(build){
     const mocks={
@@ -14,7 +14,7 @@ const bundle=await build({
         export const useRef=(value)=>hooks().useRef(value);
         export const useEffect=(fn)=>hooks().useEffect(fn);`,
       'react/jsx-runtime':`export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment='Fragment';`,
-      '@flowhub/plugin-common/react':`export const SearchInput='SharedSearchInput';export {CopyButton} from '../common/src/react/CopyButton';`,
+      '@flowhub/plugin-common/react':`export {CopyButton} from '../common/src/react/CopyButton';`,
     };
     build.onResolve({filter:/^\.\/Button$/},()=>({path:'button',namespace:'ui-controls'}));
     mocks.button="export const Button='Button';";
@@ -22,7 +22,7 @@ const bundle=await build({
     build.onLoad({filter:/.*/,namespace:'ui-controls'},({path})=>({contents:mocks[path],resolveDir:fileURLToPath(new URL('..',import.meta.url))}));
   }}],
 });
-const {SearchInput,CopyAction,PathValue}=await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
+const {CopyButton,PathValue}=await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
 
 function mount(t,Component,props){
   let index=0,cleanup;
@@ -36,21 +36,15 @@ function mount(t,Component,props){
   return (current=props)=>{index=0;return Component(current);};
 }
 
-test('search delegates input and clear handling to the shared control, keeping layout on the wrapper',t=>{
-  const props={className:'drawer-search',style:{width:180},'aria-label':'搜索后台服务',placeholder:'服务名称',maxLength:200,
-    disabled:false,value:'postgres',onChange:t.mock.fn(),onClear:t.mock.fn()};
-  const render=mount(t,SearchInput,props);
-  for(const overrides of [{},{value:''},{disabled:true}]){
-    const {className,...attributes}={...props,...overrides};
-    const tree=render({className,...attributes});
-    assert.equal(tree.type,'SharedSearchInput');
-    assert.deepEqual(tree.props,{...attributes,containerClassName:'search-field drawer-search'});
-  }
+test('path copy delegates the original text and compact layout to the shared control',()=>{
+  const [,copy]=PathValue({children:'  /Example  '}).props.children;
+  assert.equal(copy.type,CopyButton);
+  assert.deepEqual(copy.props,{size:'sm',className:'copy-button',text:'  /Example  '});
 });
 
 function copyFixture(t,{clipboard,execCommand=()=>true}={}){
   t.mock.timers.enable({apis:['setTimeout']});
-  const action=CopyAction({text:'  /示例项目/worker\n402  '});
+  const [,action]=PathValue({children:'  /示例项目/worker\n402  '}).props.children;
   const render=mount(t,action.type,action.props);
   class Element {focus(){doc.activeElement=this;}}
   const active=new Element();
@@ -118,7 +112,7 @@ test('PathValue copies the full path without its PID suffix and omits actions fo
   const [value,copy]=PathValue({children:path,suffix:' · PID 402'}).props.children;
   assert.equal(value.props.className,'path');
   assert.equal(value.props.children.join(''),`${path} · PID 402`);
-  assert.equal(copy.type,CopyAction);
+  assert.equal(copy.type,CopyButton);
   assert.equal(copy.props.text,path);
   for(const placeholder of ['不可读取','—','未取得；按工作目录推断','',null]){
     assert.equal(PathValue({children:placeholder,fallback:'未取得；按工作目录推断'}).props.children[1],null);

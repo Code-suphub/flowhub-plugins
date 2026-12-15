@@ -22,20 +22,12 @@ function deviceAxis(config){
   return layout==='horizontal'||(layout==='auto'&&wideCard?.matches)?'x':'y';
 }
 let savingLayout=false,layoutError='';
-function layoutControl(){
-  const selected=normalizeLayout(widgetContext.config?.deviceLayout);
-  const options=Object.entries(layouts).map(([value,label])=>
-    `<label><input type="radio" name="deviceLayout" value="${value}" ${selected===value?'checked':''}><span>${label}</span></label>`
-  ).join('');
-  return `<fieldset data-fh-card-control class="device-layout quick" aria-label="设备排列" ${(!widgetContext.canSaveConfig||savingLayout||preview)?'disabled':''}>${options}</fieldset>`;
-}
-async function changeLayout(event){
-  const deviceLayout=event.target.value;
+async function changeLayout(deviceLayout){
   if(preview||!widgetContext.canSaveConfig||savingLayout||!Object.hasOwn(layouts,deviceLayout))return;
-  if(drag)cancelPointer();
+  listOrder?.cancel();
   const previous=widgetContext;
   savingLayout=true;layoutError='';
-  event.currentTarget.disabled=true;
+  redraw();
   try{
     const result=await request({action:'configureCard',patch:{deviceLayout}});
     if(!result?.saved)throw Error('设备排列未保存');
@@ -58,7 +50,7 @@ function rememberScroll(list){
   if(list?.dataset?.widgetListCategory)widgetScroll[list.dataset.widgetListCategory]={top:list.scrollTop,left:list.scrollLeft};
 }
 const orderTools=window.FlowHubDeviceOrder;
-let orderDraft=null,orderSaving=false,orderError='',orderNotice='',drag=null,dragFrame=null;
+let orderDraft=null,orderSaving=false,orderError='',orderNotice='',listOrder=null;
 const powerIntervals=[5,10,30,60];
 const powerInterval=()=>powerIntervals.includes(Number(widgetContext?.config?.powerIntervalSeconds))?Number(widgetContext.config.powerIntervalSeconds):5;
 const cardDefinitions={
@@ -229,7 +221,7 @@ function updatePager(list){
   const pager=node.querySelector('.device-pager');
   if(!pager)return;
   const end=list.scrollWidth-list.clientWidth;
-  pager.hidden=!horizontalList(list)||end<=1;
+  pager.hidden=list.dataset.axis!=='x'||end<=1;
   pager.firstElementChild.disabled=list.scrollLeft<=1;
   pager.lastElementChild.disabled=list.scrollLeft>=end-1;
 }
@@ -274,7 +266,15 @@ function widgetView(){
     keyboard:`<section class="widget-keyboard" data-widget-card="keyboard" aria-label="K75 键位模式">${svg('keyboard')}<span>K75 键位</span><strong id="widgetKeyboardMode" role="status">${modeText()}</strong></section>`
   };
   const visible=cards(config).filter(card=>card.visible);
-  return `<main class="widget fh-widget-card"><header class="widget-head fh-widget-card-head"><span class="brand-mark">${svg('overview')}</span><strong>${safe(title)}</strong>${visible.some(card=>card.id==='devices')?layoutControl():''}<button data-fh-card-control class="icon-control more" id="widgetOpen" type="button" aria-label="打开外设中心">${svg('dots')}</button></header>${layoutError?'<div class="widget-order-error" role="alert">'+layoutError+'</div>':''}<div class="widget-cards fh-widget-card-body">${visible.map(card=>content[card.id]).join('')||'<p class="empty">可在组件编辑中选择要显示的卡片</p>'}</div></main>${preview?'<span class="preview-tag">演示数据</span>':''}`;
+  const body=window.renderDeviceCard({
+    title,preview,layoutError,layouts,layout:normalizeLayout(config.deviceLayout),
+    showLayout:visible.some(card=>card.id==='devices'),
+    disabled:!widgetContext.canSaveConfig||savingLayout||preview,
+    onLayout:changeLayout,onOpen:()=>{
+      if(!preview&&widgetToken)window.parent.postMessage({type:'flowhub:widget-navigate',token:widgetToken,action:'detail',selection:{view:widgetCategory}},'*');
+    }
+  });
+  body.innerHTML=visible.map(card=>content[card.id]).join('')||'<p class="empty">可在组件编辑中选择要显示的卡片</p>';
 }
 function editorConfig(){
   return {deviceLayout:normalizeLayout(widgetContext.config?.deviceLayout),
@@ -286,27 +286,18 @@ function updateEditor(patch={}){
   const config=editorConfig();
   window.renderDeviceEditor({config,definitions:cardDefinitions,layouts,intervals:powerIntervals,
     change:updateEditor,move:(from,to)=>moveCard(from,to)});
-  bindOrder(node.querySelector('.editor-cards'),moveCard,()=>false);
   if(widgetToken&&widgetReady)window.parent.postMessage({type:'flowhub:widget-draft',token:widgetToken,config},'*');
 }
-function moveCard(source,target,after,ensureVisible=false){
+function moveCard(source,target){
   const items=cards();
   const index=items.findIndex(item=>item.id===source);
-  if(index<0||source===target)return false;
-  const [moved]=items.splice(index,1);
   const destination=items.findIndex(item=>item.id===target);
-  if(destination<0)return false;
-  items.splice(destination+Number(after??index<=destination),0,moved);
+  if(index<0||destination<0||source===target)return;
+  items.splice(destination,0,...items.splice(index,1));
   updateEditor({cards:items});
-  if(after!==undefined){
-    const handle=node.querySelector('[data-order-handle="'+source+'"]');
-    handle.focus({preventScroll:true});
-    if(ensureVisible)handle.scrollIntoView({block:'nearest'});
-  }
-  return true;
 }
 function redraw(focusId,ensureVisible=false){
-  if(done||drag)return;
+  if(done||listOrder?.active)return;
   if(surface==='editor'){updateEditor();return;}
   rememberScroll(node.querySelector('.widget-device-list'));
   const active=document.hasFocus?.()?document.activeElement:null;
@@ -317,9 +308,8 @@ function redraw(focusId,ensureVisible=false){
     active?.dataset?.orderHandle?{handle:active.dataset.orderHandle}:
     active?.dataset?.device?{device:active.dataset.device}:
     active?.dataset?.widgetCategory?{category:active.dataset.widgetCategory}:null;
-  node.innerHTML=widgetView();
+  widgetView();
   node.querySelectorAll('[data-widget-category]').forEach(btn=>btn.addEventListener('click',()=>{widgetCategory=btn.dataset.widgetCategory;redraw();}));
-  node.querySelector('.device-layout.quick')?.addEventListener('change',changeLayout);
   const widgetList=node.querySelector('.widget-device-list');
   if(widgetList){
     const position=widgetScroll[widgetCategory];
@@ -331,11 +321,11 @@ function redraw(focusId,ensureVisible=false){
     const d=data.devices.find(x=>x.id===btn.dataset.device);if(!d)return;
     if(isWidget){if(!preview&&widgetToken)window.parent.postMessage({type:'flowhub:widget-navigate',token:widgetToken,action:'detail',selection:{deviceId:d.id}},'*');}
   }));
-  node.querySelector('#widgetOpen')?.addEventListener('click',()=>{if(!preview&&widgetToken)window.parent.postMessage({type:'flowhub:widget-navigate',token:widgetToken,action:'detail',selection:{view:widgetCategory}},'*');});
   node.querySelector('#widgetPower')?.addEventListener('click',()=>{if(!preview&&widgetToken)window.parent.postMessage({type:'flowhub:widget-navigate',token:widgetToken,action:'detail',selection:{view:'power'}},'*');});
   node.querySelector('#widgetOrderRetry')?.addEventListener('click',()=>{if(orderDraft)void saveOrder(orderDraft);});
   node.querySelector('#widgetOrderDiscard')?.addEventListener('click',()=>{orderDraft=null;orderError='';orderNotice='';redraw();});
-  bindOrder(widgetList,moveDevice,()=>preview||orderSaving||savingLayout||Boolean(orderDraft));
+  listOrder?.dispose();
+  listOrder=widgetList?window.bindDeviceOrder(widgetList,moveDevice,()=>preview||orderSaving||savingLayout||Boolean(orderDraft),id=>redraw(id)):null;
   if(focus&&document.hasFocus?.()){
     const selector=focus.handle?'[data-order-handle]':focus.device?'[data-device]':'[data-widget-category]';
     const target=focus.layout?node.querySelector('[name=deviceLayout]:checked'):
@@ -389,153 +379,6 @@ function moveDevice(source,target,after=false,ensureVisible=false){
   const next=orderTools.move(order,source,target,after);
   if(JSON.stringify(next)===JSON.stringify(order))return false;
   void saveOrder(next,source,ensureVisible);return true;
-}
-function endDrag(){
-  if(dragFrame!==null){cancelAnimationFrame(dragFrame);dragFrame=null;}
-  const previous=drag;drag=null;
-  previous?.ghost?.remove();
-  try{if(previous?.handle.hasPointerCapture(previous.pointerId))previous.handle.releasePointerCapture(previous.pointerId);}catch{}
-  previous?.list.classList.remove('is-order-dragging');
-  previous?.sourceRow.classList.remove('is-dragging');
-  previous?.target?.removeAttribute('data-drop');
-  previous?.rows?.forEach(({row})=>row.style.removeProperty('--drag-shift'));
-}
-function liftRow(active){
-  const {list,sourceRow}=active;
-  const bounds=list.getBoundingClientRect();
-  const origin=sourceRow.getBoundingClientRect();
-  const horizontal=horizontalList(list);
-  active.horizontal=horizontal;
-  active.scrollKey=horizontal?'scrollLeft':'scrollTop';
-  active.rows=[...list.querySelectorAll('[data-order-item]')].map(row=>{
-    const rect=row.getBoundingClientRect();
-    const midpoint=horizontal?rect.left-bounds.left+list.scrollLeft+rect.width/2:rect.top-bounds.top+list.scrollTop+rect.height/2;
-    return {row,midpoint};
-  });
-  active.sourceIndex=active.rows.findIndex(item=>item.row===sourceRow);
-  active.extent=horizontal?origin.width:origin.height;
-  active.pointerOffset=horizontal?active.startX-origin.left:active.startY-origin.top;
-  const ghost=sourceRow.cloneNode(true);
-  ghost.classList.add('widget-drag-ghost');
-  ghost.removeAttribute('data-order-item');
-  ghost.setAttribute('aria-hidden','true');
-  ghost.inert=true;
-  for(const child of ghost.querySelectorAll('[data-device],[data-order-handle],[data-card-visible]')){
-    child.removeAttribute('data-device');
-    child.removeAttribute('data-order-handle');
-    child.removeAttribute('data-card-visible');
-  }
-  if(horizontal){
-    ghost.classList.add('horizontal-ghost');
-    ghost.style.left='0';
-    ghost.style.top=origin.top+'px';
-  }else ghost.style.left=origin.left+'px';
-  ghost.style.width=origin.width+'px';
-  ghost.style.height=origin.height+'px';
-  document.body.append(ghost);
-  active.ghost=ghost;
-  sourceRow.classList.add('is-dragging');
-  list.classList.add('is-order-dragging');
-}
-function showDropGap(active,gap){
-  if(active.gap===gap)return;
-  active.gap=gap;
-  active.target?.removeAttribute('data-drop');
-  const {rows,sourceIndex,extent}=active;
-  const moved=gap!==null&&gap!==sourceIndex&&gap!==sourceIndex+1;
-  const destination=moved?(gap>sourceIndex?gap-1:gap):sourceIndex;
-  active.target=moved?(rows[gap]||rows[rows.length-1]).row:null;
-  active.after=moved&&gap===rows.length;
-  if(active.target)active.target.dataset.drop=active.after?'after':'before';
-  rows.forEach(({row},index)=>{
-    let shift=0;
-    if(index===sourceIndex)shift=destination-sourceIndex;
-    else if(destination<sourceIndex&&index>=destination&&index<sourceIndex)shift=1;
-    else if(destination>sourceIndex&&index>sourceIndex&&index<=destination)shift=-1;
-    row.style.setProperty('--drag-shift',shift*extent+'px');
-  });
-}
-function dragPosition(list,x,y){
-  if(!drag)return;
-  drag.x=x;
-  drag.y=y;
-  const bounds=list.getBoundingClientRect();
-  const inside=x>=bounds.left&&x<=bounds.right&&y>=bounds.top&&y<=bounds.bottom;
-  // Use the original row positions so animated neighbors never move the hit targets.
-  const pointer=drag.horizontal?x:y;
-  const start=drag.horizontal?bounds.left:bounds.top,end=drag.horizontal?bounds.right:bounds.bottom;
-  const offset=pointer-start+list[drag.scrollKey];
-  const next=inside?drag.rows.findIndex(({midpoint})=>offset<midpoint):-1;
-  showDropGap(drag,inside?(next===-1?drag.rows.length:next):null);
-  const along=Math.max(start,Math.min(end-drag.extent,pointer-drag.pointerOffset));
-  const left=drag.horizontal?along:Math.max(-5,Math.min(5,x-drag.startX));
-  const top=drag.horizontal?Math.max(-5,Math.min(5,y-drag.startY)):along;
-  drag.ghost.style.transform=`translate3d(${left}px,${top}px,0)`;
-  drag.scroll=!inside?0:pointer<start+24?-6:pointer>end-24?6:0;
-}
-function scrollDrag(list){
-  if(dragFrame!==null||!drag?.scroll)return;
-  const scroll=()=>{
-    dragFrame=null;
-    if(!drag?.scroll)return;
-    const key=drag.scrollKey,before=list[key];
-    list[key]+=drag.scroll;
-    if(list[key]!==before){dragPosition(list,drag.x,drag.y);scrollDrag(list);}
-  };
-  dragFrame=requestAnimationFrame(scroll);
-}
-function movePointer(event){
-  if(!drag||event.pointerId!==drag.pointerId)return;
-  if(!drag.moved&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<5)return;
-  event.preventDefault();
-  event.stopPropagation();
-  if(!drag.moved){
-    drag.moved=true;
-    liftRow(drag);
-  }
-  dragPosition(drag.list,event.clientX,event.clientY);scrollDrag(drag.list);
-}
-function finishPointer(event){
-  if(!drag||event.pointerId!==drag.pointerId)return;
-  event.preventDefault();event.stopPropagation();if(drag.moved)dragPosition(drag.list,event.clientX,event.clientY);
-  const {id,target,after,moved,move,list}=drag;endDrag();
-  if((!moved||!target||!move(id,target.dataset.orderItem,after))&&list.matches('.widget-device-list'))redraw(id);
-}
-function cancelPointer(){if(drag){const {id,list}=drag;endDrag();if(list.matches('.widget-device-list'))redraw(id);}}
-function leaveWidget(event){if(!event.relatedTarget)cancelPointer();}
-function horizontalList(list){
-  return list.dataset.axis==='x';
-}
-const boundHandles=new WeakSet();
-function bindOrder(list,move,disabled){
-  if(!list)return;
-  for(const handle of list.querySelectorAll('[data-order-handle]')){
-    if(boundHandles.has(handle))continue;
-    boundHandles.add(handle);
-    handle.addEventListener('keydown',event=>{
-      if(event.key==='Escape'&&drag){event.preventDefault();event.stopPropagation();cancelPointer();return;}
-      if(disabled()||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
-      const [back,forward]=horizontalList(list)?['ArrowLeft','ArrowRight']:['ArrowUp','ArrowDown'];
-      if(![back,forward,'Home','End'].includes(event.key))return;
-      event.preventDefault();event.stopPropagation();
-      if(event.repeat)return;
-      const keys=[...list.querySelectorAll('[data-order-item]')].map(el=>el.dataset.orderItem),id=handle.dataset.orderHandle,index=keys.indexOf(id);
-      const target=event.key==='Home'?0:event.key==='End'?keys.length-1:event.key===back?index-1:index+1;
-      if(keys[target])move(id,keys[target],event.key===forward||event.key==='End',true);
-    });
-    handle.addEventListener('pointerdown',event=>{
-      if(disabled()||drag||event.button!==0||!event.isPrimary)return;
-      event.preventDefault();event.stopPropagation();handle.focus({preventScroll:true});
-      drag={
-        id:handle.dataset.orderHandle,handle,list,move,sourceRow:handle.closest('[data-order-item]'),
-        pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,
-        target:null,after:false,scroll:0,moved:false
-      };
-      handle.setPointerCapture(event.pointerId);
-    });
-    for(const type of ['pointercancel','lostpointercapture'])handle.addEventListener(type,cancelPointer);
-    handle.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();});
-  }
 }
 async function refresh(force=false){
   if(done||loading)return;
@@ -603,12 +446,8 @@ function receive(event){
   }
 }
 window.addEventListener('message',receive);
-document.addEventListener?.('pointermove',movePointer,true);
-document.addEventListener?.('pointerup',finishPointer,true);
-document.addEventListener?.('pointerout',leaveWidget);
-window.addEventListener('blur',cancelPointer);
 function resizeList(){
-  cancelPointer();
+  listOrder?.cancel();
   const list=node.querySelector('.widget-device-list');
   if(!list)return;
   list.dataset.axis=deviceAxis(widgetContext.config);
@@ -620,5 +459,5 @@ redraw();
 if(isWidget&&hostWindow&&widgetToken)window.parent.postMessage({type:'flowhub:widget-ready',token:widgetToken},'*');
 else if(!preview)void refresh();
 if(!isWidget)startPolling();
-window.addEventListener('pagehide',()=>{done=true;endDrag();startPolling();window.removeEventListener('message',receive);window.removeEventListener('blur',cancelPointer);window.removeEventListener('resize',resizeList);document.removeEventListener?.('pointermove',movePointer,true);document.removeEventListener?.('pointerup',finishPointer,true);document.removeEventListener?.('pointerout',leaveWidget);for(const entry of pending.values()){clearTimeout(entry.timer);entry.reject(Error('页面已关闭'));}pending.clear();},{once:true});
+window.addEventListener('pagehide',()=>{done=true;listOrder?.dispose();startPolling();window.removeEventListener('message',receive);window.removeEventListener('resize',resizeList);for(const entry of pending.values()){clearTimeout(entry.timer);entry.reject(Error('页面已关闭'));}pending.clear();},{once:true});
 })();

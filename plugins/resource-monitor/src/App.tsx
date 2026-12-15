@@ -9,9 +9,9 @@ import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailContro
 import {AppMark,applicationIdentity,useApplications} from './applications';
 import {readGroupDetail} from './api';
 import {ScriptDrawer} from './ScriptDrawer';
-import {InfoPopover} from './InfoPopover';
-import {SearchInput} from './SearchInput';
-import {PathValue} from './CopyAction';
+import {resourceHelp} from './helpProps';
+import {HelpPopover,SearchInput} from '@flowhub/plugin-common/react';
+import {PathValue} from './PathValue';
 import {StartupSettings} from './StartupSettings';
 import {FinderExtensions} from './FinderExtensions';
 import {BackgroundServices,restartLabel,sameServiceProcess,useBackgroundServices} from './BackgroundServices';
@@ -19,7 +19,8 @@ import {ResourceHistory} from './ResourceHistory';
 import {CodexContexts,defaultCodexQuery} from './CodexContexts';
 import {codexOwnerFootprintLabel,codexOwnerThreadCounts} from './codex-context-model';
 import {RequestDetails} from './RequestDetails';
-import {confirmationLayout} from './confirmationLayout';
+import {resourceDrawerProps} from './ResourceDrawer';
+import {confirmationLayout,confirmationProps} from './confirmationLayout';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
 import type {ContextRow,ProcessFilter,ProcessSort} from './model';
@@ -343,6 +344,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
   function confirmPrivileged(action:'enable'|'disable'){
     Modal.confirm({
       ...confirmationLayout,
+      focusable:{autoFocusButton:'cancel',trap:true,focusTriggerAfterClose:true},
       className:'privileged-confirmation',
       zIndex:2000,
       title:action==='enable'?'授权系统监控服务？':'卸载系统监控服务？',
@@ -884,12 +886,12 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
       pagination={{pageSize:8,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:560,y:'100%'}} locale={{emptyText:'暂无运行实例'}}/>,
   };
   const tabExtra=activeTab==='processes'?<div className="process-filters">
-    <SearchInput ref={processSearch} className="search-input" aria-label="搜索详情进程" placeholder="筛选进程名、PID、路径"
+    <SearchInput ref={processSearch} containerClassName="search-field search-input" aria-label="搜索详情进程" placeholder="筛选进程名、PID、路径"
       value={processQuery} onChange={event=>setProcessQuery(event.target.value)} onClear={()=>setProcessQuery('')}/>
     <Select className="process-filter-select" aria-label="进程快捷筛选"
       options={processFilters.map(option=>({...option,disabled:option.value==='unmapped'&&!contexts}))}
       value={processFilter} onChange={value=>setProcessFilter(value as ProcessFilter)}/>
-    {processFilter==='high'?<InfoPopover label="高占用筛选口径" zIndex={1500}>足迹或 RSS 至少 512 MiB，或 CPU 至少占单核 25%。</InfoPopover>:null}
+    {processFilter==='high'?<HelpPopover {...resourceHelp} label="高占用筛选口径" zIndex={1500}>足迹或 RSS 至少 512 MiB，或 CPU 至少占单核 25%。</HelpPopover>:null}
     <Button size="sm" variant="ghost" className="compact-button lock-process-order" aria-pressed={!!lockedProcessKeys}
       onClick={()=>setLockedProcessKeys(lockedProcessKeys?undefined:orderedProcesses.map(processKey))}>锁定顺序</Button>
   </div>:activeTab==='instances'&&checkedInstances.length?<div className="instance-selection-tools flex flex-wrap items-center gap-2">
@@ -928,13 +930,13 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
           <Button size="sm" className="compact-button" disabled={api.preview||linksBusy||!!plan}
             onClick={()=>void loadContexts(detail.id,{arcTasks:true})}>读取 Arc 任务管理器</Button>
           <div className="ml-auto">
-            <InfoPopover label="标签页统计范围" zIndex={1500}>
+            <HelpPopover {...resourceHelp} label="标签页统计范围" zIndex={1500}>
               <div className="resource-help-list">
                 <div><strong>数据来源</strong> 从 Arc 原生任务管理器读取标题与 PID，需要 FlowHub 辅助功能权限。</div>
                 <div><strong>范围限制</strong> 未匹配的隐私窗口、子框架和扩展不绑定到普通标签；映射五分钟失效，PID 变化不沿用。</div>
                 {contexts?.hint?<div><strong>补充说明</strong> {contexts.hint}</div>:null}
               </div>
-            </InfoPopover>
+            </HelpPopover>
           </div>
         </div>
         {contexts?.diagnostics&&contexts.diagnostics.state!=='ready'?<Alert type="warning" showIcon title={contexts.diagnostics.hint}
@@ -947,7 +949,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
         </p>:null}
         {contexts?<>
           <div className="detail-toolbar flex flex-wrap items-center gap-2">
-            <SearchInput className="search-input" aria-label="搜索页面与对话" placeholder="搜索标题、项目目录或 PID"
+            <SearchInput containerClassName="search-field search-input" aria-label="搜索页面与对话" placeholder="搜索标题、项目目录或 PID"
               value={contextQuery} onChange={event=>setContextQuery(event.target.value)} onClear={()=>setContextQuery('')}/>
             <label className="flex items-center gap-2 text-xs">
               <Switch aria-label="只看已关联" checked={linkedOnly} onChange={setLinkedOnly}/>只看已关联
@@ -1029,19 +1031,19 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     {actionNotice?<Alert type="success" showIcon title={actionNotice} className="mb-3"/>:null}
     {stale?<Alert type="warning" showIcon title="数据已过期，请刷新后再操作。" className="mb-3"/>:null}
     <Toolbar appearance="plain" label="应用筛选" className="mb-3">
-      <SearchInput searchShortcut ref={rankingSearch} className="search-input" aria-label="搜索应用、进程、PID 或路径" maxLength={4096} placeholder="搜索应用、进程、PID 或路径"
+      <SearchInput searchShortcut ref={rankingSearch} containerClassName="search-field search-input" aria-label="搜索应用、进程、PID 或路径" maxLength={4096} placeholder="搜索应用、进程、PID 或路径"
         value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>
       <label className="flex items-center gap-2 muted text-xs" title="同步应用到桌面卡片"><Switch size="small" aria-label="包含系统进程" checked={system} loading={viewSaving} disabled={!data} onChange={includeSystem=>void changeView({includeSystem})}/>包含系统进程</label>
       <div className="flex items-center gap-1.5 muted text-xs ml-auto">
         <span>{groups.length} 个应用与工具</span>
-        <InfoPopover label="统计口径与监控范围">
+        <HelpPopover {...resourceHelp} label="统计口径与监控范围">
           <span className="resource-help-list">
             <span><strong>采样</strong>默认每 5 秒采样；* 表示部分可读。</span>
             <span><strong>内存</strong>活跃足迹接近活动监视器占用；RSS 为当前常驻；系统记账作应用级参考，三者不可相加，也不等于结束后的释放量。</span>
             <span><strong>CPU</strong>排行按单核 100% 计（多核可超 100%），整机 CPU 上限为 100%。</span>
             <span><strong>关联</strong>页面与对话可能共享进程，结束时以确认框为准。</span>
           </span>
-        </InfoPopover>
+        </HelpPopover>
       </div>
     </Toolbar>
     <Table<GroupSummary> className="ranking-table" size="small" rowKey="id" columns={columns} dataSource={groups} onChange={changeSort} sortDirections={['descend','ascend','descend']} showSorterTooltip={{target:'sorter-icon'}} loading={!data&&!error} scroll={{x:430}} pagination={{pageSize:20,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} locale={{emptyText:query?<NoMatches title="没有匹配的应用或进程" label="清空搜索" reset={()=>{setQuery('');rankingSearch.current?.focus();}}/>:'暂无应用数据',triggerDesc:'点击降序',triggerAsc:'点击升序'}}/>
@@ -1085,14 +1087,14 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
             <div className="detail-summary-tools flex flex-wrap items-center justify-between gap-2">
               <span className="muted text-xs">{selectedInstance?'当前实例':'资源概览'}</span>
               <div className="flex items-center gap-1 ml-auto">
-                <InfoPopover label="口径与归组" zIndex={1500}>
+                <HelpPopover {...resourceHelp} label="口径与归组" zIndex={1500}>
                   <div className="resource-help-list">
                     <div><strong>系统归属记账</strong> <span className="numeric font-medium text-[var(--fh-text)]">{detailAccounting?.text}</span>。{detailAccounting?.hint}{detail.systemAccounting?.shared?'此资源组由多条记录共享。':''}</div>
                     <div><strong>归组依据</strong> {groupingBasis}</div>
                     <div><strong>统计与退出</strong> 活跃足迹按当前分组进程统计。正常退出走应用自身流程（可能提示保存）；结束范围以确认框为准。</div>
                     {registeredServices.length?<div><strong>服务登记</strong> {registeredServices.map(service=>service.label===service.name?service.name:`${service.name}（${service.label}）`).join('、')}</div>:null}
                   </div>
-                </InfoPopover>
+                </HelpPopover>
                 {trendCollapsed?trendToggle:null}
               </div>
             </div>
@@ -1139,9 +1141,9 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
         {ownerThreadCounts?<section className="mt-3" aria-label="后台持有服务进程">
           <div className="flex items-center gap-1">
             <h3 className="context-detail-heading">后台持有服务进程</h3>
-            <InfoPopover label="后台持有服务进程统计口径" zIndex={1500}>
+            <HelpPopover {...resourceHelp} label="后台持有服务进程统计口径" zIndex={1500}>
               足迹按服务 PID 统计。同一 PID 持有多条对话时，这些对话共享该进程的内存，无法按条平分。
-            </InfoPopover>
+            </HelpPopover>
           </div>
           <ul className="muted text-xs mb-2">
             {rowDetail.liveOwners.map(owner=>{
@@ -1157,10 +1159,8 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
       </>:null}
     </Modal>
 
-    <Drawer id={rowDrawerId} className="row-detail-drawer" size="min(460px, 100vw)" zIndex={1200}
-      classNames={{header:'resource-drawer-header',body:'resource-drawer-body',wrapper:'resource-drawer-wrapper'}}
+    <Drawer id={rowDrawerId} className="row-detail-drawer" {...resourceDrawerProps({compact:true,restoreFocus:false})} zIndex={1200}
       open={rowDrawerOpen} onClose={closeRowDetail} afterOpenChange={rowDrawerVisibilityChanged}
-      keyboard focusable={{trap:true,focusTriggerAfterClose:false}} closable={{placement:'end','aria-label':'关闭详情'}}
       title={instanceInDrawer?`${instanceName(instanceInDrawer,drawerInstanceRoot)} · PID ${instanceInDrawer.root.pid}`:
         processInDrawer?`${processName(processInDrawer)} · PID ${processInDrawer.pid}`:'详情'}
       footer={rowDrawerFooter}>
@@ -1177,16 +1177,16 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
       </div>
     </Drawer>
 
-    <Modal {...confirmationLayout} title={quitPlan?`${quitVerb} ${applicationIdentity({name:quitPlan.name,appPath:quitPlan.appPath},applications).name}${quitPlan.root?` · PID ${quitPlan.root.pid}`:''}？`:`${quitVerb}此实例？`} open={!!quitPlan} onCancel={()=>{if(!busy)setQuitPlan(undefined);}} onOk={()=>void executeQuit()} okText={busy&&quitPlan?.restart?'等待应用退出…':remaining>0?`确认${quitVerb}此实例`:'确认已过期'} cancelText="取消" confirmLoading={busy} okButtonProps={{danger:true,disabled:api.preview||remaining<=0}} cancelButtonProps={{disabled:busy}} closable={!busy} mask={{closable:!busy}} keyboard={!busy} zIndex={1300}>
+    <Modal {...confirmationProps(busy)} title={quitPlan?`${quitVerb} ${applicationIdentity({name:quitPlan.name,appPath:quitPlan.appPath},applications).name}${quitPlan.root?` · PID ${quitPlan.root.pid}`:''}？`:`${quitVerb}此实例？`} open={!!quitPlan} onCancel={()=>{if(!busy)setQuitPlan(undefined);}} onOk={()=>void executeQuit()} okText={busy&&quitPlan?.restart?'等待应用退出…':remaining>0?`确认${quitVerb}此实例`:'确认已过期'} okButtonProps={{danger:true,disabled:api.preview||remaining<=0}} zIndex={1300}>
       {quitPlan?.force?<Alert type="warning" showIcon title="强制退出只针对主进程。未保存内容可能丢失，后台任务可能继续运行。" className="mb-3"/>:
         <p className="mb-3">应用可能提示保存内容，也可能关闭其管理的连接或任务。</p>}
       {quitPlan?.restart?<p className="mb-3">所选实例正常退出后会重新打开应用，后台服务可能继续运行。</p>:null}
       <p className="muted text-xs">主进程 {quitPlan?.targets.map(target=>`PID ${target.pid}`).join('、')} · 剩余 {remaining} 秒</p>
     </Modal>
 
-    <Modal {...confirmationLayout} title={plan?.scope?.kind==='instances'?`结束这 ${plan.scope.instances?.length} 个运行实例？`:plan?.scope?.kind==='instance'?(force?'强制结束此运行实例？':'结束此运行实例？'):(force?'强制结束此进程？':'结束此进程？')}
+    <Modal {...confirmationProps(busy)} title={plan?.scope?.kind==='instances'?`结束这 ${plan.scope.instances?.length} 个运行实例？`:plan?.scope?.kind==='instance'?(force?'强制结束此运行实例？':'结束此运行实例？'):(force?'强制结束此进程？':'结束此进程？')}
       open={!!plan} className="terminate-review"
-      onCancel={()=>{if(!busy)setPlan(undefined);}} onOk={()=>void execute()} okText={remaining>0?force?'确认强制结束':'确认结束':'确认已过期'} cancelText="取消" confirmLoading={busy} okButtonProps={{danger:true,disabled:api.preview||remaining<=0}} cancelButtonProps={{disabled:busy}} closable={!busy} mask={{closable:!busy}} keyboard={!busy} zIndex={1300}>
+      onCancel={()=>{if(!busy)setPlan(undefined);}} onOk={()=>void execute()} okText={remaining>0?force?'确认强制结束':'确认结束':'确认已过期'} okButtonProps={{danger:true,disabled:api.preview||remaining<=0}} zIndex={1300}>
       <div className="shrink-0">
         {plan?.scope?.kind==='instance'?<p className="mb-3"><strong>{plan.scope.name} · 根进程 PID {plan.scope.root?.pid}</strong></p>:plan?.scope?.kind==='instances'?<p className="mb-3"><strong>{plan.scope.name} · {plan.scope.instances?.length} 个运行实例</strong><br/>根进程 {plan.scope.instances?.map(i=>`PID ${i.root.pid}`).join('、')}</p>:null}
         <Alert type="warning" showIcon title={force?'立即终止进程，未保存内容可能丢失。':'结束下列进程可能关闭关联页面、连接或任务。'} className="mb-3"/>

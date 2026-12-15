@@ -3,7 +3,8 @@ import {memo,useEffect,useId,useMemo,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {Modal,Radio,Segmented} from 'antd';
 import { pollWhileVisible, formatTimestamp, Button,DetailLayout,MetricSummary,TrendToolbar,DisclosureChevron,EmptyState,HistoryChart,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
-import {InfoPopover} from './InfoPopover';
+import {resourceHelp} from './helpProps';
+import {HelpPopover} from '@flowhub/plugin-common/react';
 import type {Api} from './types';
 import {bytes} from './model';
 import {historyModel,historyRange,historyStats,systemHistoryView,systemHistoryViews,type ResourceMetric,type ResourceReport} from './history-model';
@@ -121,12 +122,12 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
    </Tabs>
    <footer className="system-history-footer muted">
     <span className="flex items-center gap-1">每 {report?.intervalSeconds??60} 秒采样
-     <InfoPopover label="采样说明" placement="topLeft">
+     <HelpPopover {...resourceHelp} label="采样说明" placement="topLeft">
       <div className="resource-help-list">
        <div>关闭窗口后继续采样，缺失读数留空。</div>
        <div>仅保存指标、时间和应用匿名标识。</div>
       </div>
-     </InfoPopover>
+     </HelpPopover>
     </span>
     {model?.axis?<span>纵轴按区间缩放</span>:null}
     {startupDisk?<span>已用空间包含 APFS 容器共享占用</span>:null}
@@ -143,14 +144,14 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
    <div className="resource-history-retention flex items-center gap-1.5">
     {rangeControl}
     {retentionButton}
-    <InfoPopover label="资源历史说明" zIndex={1500}>
+    <HelpPopover {...resourceHelp} label="资源历史说明" zIndex={1500}>
      <div className="resource-help-list">
       <div><strong>采样频率</strong> 后台每分钟保存一次读数，关闭页面后继续记录。</div>
       <div><strong>保留策略</strong> 对应用和整机指标一起生效，缩短时会清理过期记录。</div>
       <div><strong>CPU 口径</strong> 按单核 100% 计，可超过 100%。</div>
       <div><strong>断点与隐私</strong> 缺失读数留空。仅保存指标、时间和应用匿名标识。</div>
      </div>
-    </InfoPopover>
+    </HelpPopover>
     {headerAction}
    </div>
   </TrendToolbar>

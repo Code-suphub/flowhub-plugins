@@ -6,13 +6,15 @@ import {inlineCommonHtml} from '../../scripts/inline-common.mjs';
 
 const root = import.meta.dirname;
 
-export default defineConfig(({command}) => ({
+export default defineConfig(({command,mode}) => ({
   root,
   base: './',
   plugins: [react(), tailwindcss(), ...(command === 'serve' ? [{
     name: 'docker-preview',
     transformIndexHtml(html) {
       return inlineCommonHtml(html
+        .replace('<script src="react/card.js"></script>', '<script type="module" src="/src/card-main.tsx"></script>')
+        .replace('<link rel="stylesheet" href="react/card.css">','')
         .replace('<link rel="stylesheet" href="react/docker.css">', '')
         .replace('<script src="react/docker.js"></script>', '<script type="module" src="/src/main.tsx"></script>'));
     },
@@ -35,6 +37,6 @@ export default defineConfig(({command}) => ({
     outDir: resolve(root, 'build/ui/react'),
     emptyOutDir: false,
     sourcemap: false,
-    lib: {entry: resolve(root, 'src/main.tsx'), formats: ['iife'], name: 'FlowHubDocker', fileName: () => 'docker.js', cssFileName: 'docker'},
+    lib: {entry: resolve(root, mode === 'card' ? 'src/card-main.tsx' : 'src/main.tsx'), formats: ['iife'], name: 'FlowHubDocker', fileName:()=>mode==='card'?'card.js':'docker.js',cssFileName:mode==='card'?'card':'docker'},
   },
 }));

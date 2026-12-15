@@ -170,6 +170,13 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
         && !element.closest("[inert]")
         && element.getClientRects().length > 0
         && getComputedStyle(element).visibility === "visible");
+      // During a pending confirmation all buttons may be disabled. Keep Tab in the modal.
+      if (!controls.length) {
+        event.preventDefault();
+        event.stopPropagation();
+        dialog.focus({preventScroll:true});
+        return;
+      }
       const first = controls[0];
       const last = controls[controls.length - 1];
       const active = document.activeElement;

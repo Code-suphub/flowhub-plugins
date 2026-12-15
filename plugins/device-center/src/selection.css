@@ -22,23 +22,15 @@ html:root[data-theme=dark] {
   --fh-checked-mark:#16271d;
 }
 
-:is(.dc-navigation,.dc-performance-history) .fh-tabs__trigger:not([aria-selected=true]):not(:disabled):hover,
-.dc-filter:not([aria-pressed=true]):hover {
+:is(.dc-navigation,.dc-performance-history) .fh-tabs__trigger:not([aria-selected=true]):not(:disabled):hover {
   background:var(--fh-highlight-bg);
   color:var(--fh-text);
-}
-.dc-filters { gap:4px; padding:3px; }
-.dc-filter {
-  border:1px solid transparent;
-  border-bottom-width:2px;
-  border-radius:6px;
 }
 .dc-navigation .fh-tabs__trigger {
   border:1px solid transparent;
   border-bottom-width:2px;
   line-height:21px;
 }
-.dc-filter[aria-pressed=true],
 .dc-navigation .fh-tabs__trigger[aria-selected=true] {
   background:var(--fh-selected-bg);
   border-color:var(--fh-selected-border);
@@ -53,7 +45,6 @@ html:root[data-theme=dark] {
 }
 .dc-card-value > strong.dc-spec, .dc-detail-spec, .dc-detail-battery:not(.low) { color:var(--fh-text); }
 :is(.dc-navigation,.dc-performance-history) .fh-tabs__trigger:focus-visible,
-.dc-filter:focus-visible,
 .fh-checkbox > input:focus-visible,
 .fh-select__trigger:focus-visible {
   z-index:1;
@@ -129,7 +120,6 @@ html:root[data-theme=dark] {
 
 @media (forced-colors:active) {
   html:root:is(:not([data-theme]), [data-theme]) { --fh-selection-focus:CanvasText; --fh-selected-border:Highlight; }
-  .dc-filter[aria-pressed=true],
   .dc-navigation .fh-tabs__trigger[aria-selected=true],
   .dc-performance-history .fh-tabs__trigger[aria-selected=true] { border-bottom-color:Highlight; }
   .fh-checkbox > input { appearance:auto; }

@@ -10,7 +10,9 @@
     min-width: 0;
     grid-template-columns: minmax(0, 1fr);
     place-items: center;
-    align-content: center;
+    grid-template-rows:auto minmax(min-content,1fr) auto;
+    min-height:0;
+    overflow:auto;
     gap: 12px;
     padding: 18px;
     background: radial-gradient(var(--fh-dot, var(--fh-border, #dce4ea)) .8px, transparent .9px) 0 0 / 15px 15px,
@@ -43,9 +45,38 @@
   background: var(--fh-glass-content);
 }
 :root[data-fh-glass-editor] .fh-widget-editor-layout .fh-tabs__list {
-  background: var(--fh-panel-fill);
+  background: var(--fh-glass-content);
   -webkit-backdrop-filter: var(--fh-panel-blur);
   backdrop-filter: var(--fh-panel-blur);
   border-color: var(--fh-card-line);
   border-radius: var(--fh-radius-md) var(--fh-radius-md) 0 0;
+}
+.fh-editor-fields {
+  box-sizing:border-box;
+  min-width:0;
+  min-height:0;
+  overflow:auto;
+  padding:16px;
+  scroll-padding-block:48px 10px;
+  font-size:var(--fh-size-body,13px);
+}
+.fh-editor-fields.fh-widget-editor {
+  display:grid;
+  align-content:start;
+  gap:16px;
+  min-height:100dvh;
+  background:var(--fh-surface);
+}
+.fh-editor-fields > p,.fh-editor-fields .fh-form-section > p,
+.fh-preview-caption {color:var(--fh-muted);font-size:var(--fh-size-caption,12px);overflow-wrap:anywhere}
+.fh-widget-preview .preview-toolbar {justify-self:center}
+.fh-widget-preview .preview-toolbar button {padding-inline:12px}
+@media(max-width:680px) {
+  .fh-widget-editor-layout .fh-editor-fields {overflow:visible;padding:14px}
+}
+.fh-editor-fields :is(.fh-field__label,.fh-form-section legend) {
+  font-size:var(--fh-size-body,13px);
+  color:var(--fh-text);
+  font-weight:600;
+  letter-spacing:normal;
 }
