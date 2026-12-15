@@ -12,7 +12,7 @@
       if(button.dataset.page==='images')navigate({kind:'images'});
       else FlowHubWidget.navigate(button.dataset.page);
     }));
-    const filters=document.createElement('div');filters.className='type-filter';filters.setAttribute('aria-label','容器类型');filters.innerHTML='<button type="button" data-type="all">全部</button><button type="button" data-type="compose">Compose</button><button type="button" data-type="standalone">独立容器</button>';document.querySelector('header').after(filters);
+    const filters=document.createElement('div');filters.className='type-filter';filters.setAttribute('role','group');filters.setAttribute('aria-label','容器类型');filters.innerHTML='<button type="button" data-fh-card-control data-type="all">全部</button><button type="button" data-fh-card-control data-type="compose">Compose</button><button type="button" data-fh-card-control data-type="standalone">独立容器</button>';document.querySelector('header').after(filters);
     filters.addEventListener('click',event=>{
       const button=event.target.closest('button[data-type]');
       if(!button||!context||busy||pending||operating)return;

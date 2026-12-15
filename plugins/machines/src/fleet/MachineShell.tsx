@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Button, Tabs } from '@flowhub/plugin-common/react';
+import { Button, PageHeader, Tabs } from '@flowhub/plugin-common/react';
 import type { MachinesApi, MachinesRun } from '../api/machines';
 import type { CommandWorkspaceProps } from '../command/types';
 import type { HistoryJobDetail } from '../history/types';
@@ -35,13 +35,13 @@ export interface MachineShellProps {
 
 export function MachineShell({ available, version, notice, onDismissNotice, fleet, api, run, selectedHostIds, onSelectionChange, onMonitorSaved, backupApi, collections, editor, activeTab, onTabChange, focusTab, onOpenMachine, onEditConnection, prefillRequest, onRefillCommand, refreshToken }: MachineShellProps) {
   const embedded = window.parent !== window && new URLSearchParams(location.search).has('embedded');
-  return <div className={embedded ? 'machine-shell embedded' : 'machine-shell'}>
+  return <div className={embedded ? 'machine-shell embedded fh-workspace' : 'machine-shell fh-workspace'}>
     <Tabs value={activeTab} onValueChange={value => onTabChange(value as MachineTab)}>
-    <header className="masthead">
+    <PageHeader className="masthead">
       <h1>机器管理<span className="version" id="version">{version}</span></h1>
       <MachineNavigation activeTab={activeTab} focusTab={focusTab} />
       <div className="actions"><ThemeSwitch /><div id="monitorSettingsReactRoot"><MonitorSettings api={api} onSaved={onMonitorSaved} /></div><div id="backupReactRoot"><BackupWorkspace api={backupApi} /></div></div>
-    </header>
+    </PageHeader>
     <div id="notice" className={`notice${notice.error ? ' error' : ''}`} hidden={!notice.text}>
       <span role={notice.error ? 'alert' : 'status'}>{notice.text}</span>
       <Button size="xs" variant="ghost" aria-label="关闭通知" onClick={onDismissNotice}>关闭</Button>

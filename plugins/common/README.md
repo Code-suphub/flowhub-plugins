@@ -311,3 +311,14 @@ python3 plugins/common/gallery/check-panels.py
 可用 `CHROME_PATH` 指定浏览器，设置 `FLOWHUB_GALLERY_SHOTS` 保存截图到仓库外。检查覆盖宽窄窗、明暗和两种材质、表格结构、搜索与返回焦点，基于布局和实际计算颜色断言，截图供人工核对。WebView 原生权限与真实业务请求另行验收。
 
 `pnpm run check` 和根目录测试会扫描插件 src，报告跨插件同名组件、常见硬编码主题色和重复原生控件。该静态检查按名称和常见写法提示，无法判断全部语义重复。原生文件选取、拖动手柄等特殊用途按元素在检查脚本中说明。
+
+## 宿主和插件的材质约定
+
+宿主提供原生背景、主题变量和材质开关。插件负责布局、内容和交互。主程序只识别公开的 `fh-` 类名，插件内部选择器放在插件自己的样式表里。
+
+- 工作区最外层用 `fh-workspace`。标题使用 `PageHeader` 或带标题的 `DetailLayout`，详情分块用 `fh-detail-tile`。图表、菜单和会滚动的表格保留自己的层次。
+- 卡片使用 `WidgetCard` 和 `WidgetCardBody`。静态页面直接在容器、标题和滚动区标记 `fh-widget-card`、`fh-widget-card-head` 和 `fh-widget-card-body`。切换按钮标记 `data-fh-card-control`，用 `aria-pressed` 或 `aria-expanded` 表达状态。
+- 双栏编辑器使用 `WidgetEditorLayout`，单栏编辑器标记 `fh-widget-editor`。弹层使用 `DialogShell` 或 Ant Design 适配器，抽屉在 `fh-panel` 上追加 `fh-panel--drawer`，关闭按钮使用 `fh-panel-close`。浮动菜单统一标记 `fh-floating-surface`。
+- 普通表格用 `DataTable`，需要自定义列组时用 `TableFrame` 包住 `colgroup`、`thead`、`tbody`，在表格上设置最小宽度。参考资源监控的 `CodexContexts`。窄窗保留表头和各列，表格内部横向滚动。
+
+构建后运行 `node scripts/check-built-ui.mjs plugins/<id>/build` 校验入口资源和组件标记。切换玻璃时应保留草稿、滚动位置及焦点。

@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent} from 'react';
-import {
+import { IconButton,
   useSettingsSave, SettingsFeedback, NoticeBanner, useNotice, pollWhileVisible,
   Button, Icon, RefreshButton, Checkbox, ConfirmDialog, EmptyState, Field, FormSection, HelpPopover, Input,
   DetailList, MetricSummary, InlineNotice, SideNavigation, DisclosureButton, ListAction, DetailActions, StatusDot, StatusLabel, PageHeader, SearchInput, Select, Tabs,
@@ -120,7 +120,7 @@ function ResourceList({containers, images, scope, query, onlyIssues, selected, c
     return <div key={project ? 'project:' + project : 'standalone'} data-docker-project={project} className={'docker-resource-group' + (dropTarget === project ? ' is-drop-target' : '')}>
       <div className="docker-group-heading">
         {project ? <><DisclosureButton className="docker-fold" aria-label={(isCollapsed ? '展开 ' : '收起 ') + project} expanded={!isCollapsed} onClick={() => onToggleProject(project)}/><ListAction className="docker-project-link" data-docker-select={resourceKey({kind:'project',project})} onClick={event => onSelect({kind: 'project', project},event.currentTarget)}>{project}</ListAction></> : <span>独立容器</span>}
-        {groups.length > 1 ? <button type="button" className="docker-group-drag" aria-label={'拖动排序 ' + (project || '独立容器')} title="拖动排序；方向键也可调整，仅改变页面显示顺序" onPointerDown={(event) => startDrag(event, project)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => {dragging.current = null; setDropTarget(null);}} onKeyDown={(event) => {if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {const target = groups[index + (event.key === 'ArrowUp' ? -1 : 1)]; if (target) {event.preventDefault(); onReorderProject(project, target[0]);}}}}>⠿</button> : null}
+        {groups.length > 1 ? <IconButton className="docker-group-drag" label={'拖动排序 ' + (project || '独立容器')} title="拖动排序；方向键也可调整，仅改变页面显示顺序" onPointerDown={(event) => startDrag(event, project)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => {dragging.current = null; setDropTarget(null);}} onKeyDown={(event) => {if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {const target = groups[index + (event.key === 'ArrowUp' ? -1 : 1)]; if (target) {event.preventDefault(); onReorderProject(project, target[0]);}}}}>⠿</IconButton> : null}
         <small>{rows.filter((row) => row.state === 'running').length}/{rows.length} 运行</small>
       </div>
       {!isCollapsed && rows.map((row) => <ListAction appearance="row" key={row.id} data-docker-select={resourceKey({kind:'container',id:row.id})} className="docker-resource-row" aria-current={selected?.kind === 'container' && selected.id === row.id} onClick={event => onSelect({kind: 'container', id: row.id},event.currentTarget)}>
@@ -358,19 +358,19 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
     volumes:volumes?.length ?? null,networks:networks?.length ?? null,
   };
 
-  return <main className="docker-page docker-shell">
+  return <main className="docker-page docker-shell fh-workspace">
     <aside className="docker-navigation-sidebar"><div className="docker-brand"><ResourceIcon kind="all"/> Docker</div><div className="docker-environment"><StatusLabel>{data.context || '正在连接'}</StatusLabel><HelpPopover label="管理页说明">当前环境：{data.context || '正在连接'}。连接当前本机 Docker 环境，管理项目、容器、镜像、卷和网络。列表每 {settings.refreshSeconds} 秒刷新；删除需核对对象并确认。</HelpPopover></div>
       <ScopeNav scope={scope} counts={counts} onChange={changeScope} disabled={operationBusy || Boolean(confirm) || Boolean(creating)}/>
       <div className="docker-nav-footer"><Button size="sm" variant="ghost" hidden={isWidget} disabled={readOnly} onClick={()=>void activeApi.invoke('flowhub_status').catch(reason=>setError(noticeText(reason)))}>桌面悬浮窗</Button><Button size="sm" variant="ghost" hidden={Boolean(window.FlowHubTheme?.hosted)} onClick={()=>window.FlowHubTheme?.set(document.documentElement.dataset.theme==='dark'?'light':'dark')}>切换外观</Button></div>
     </aside>
     <div className="docker-main">
-      <PageHeader className="docker-header"><div><h1>{listTitle}</h1>{!window.FlowHubWidget && <p className="docker-muted">{scope==='volumes'?'持久数据与容器引用':scope==='networks'?'网络配置与容器连接':scope==='images'?'本地镜像与引用关系':scope==='compose'?'按项目组织和管理服务':scope==='settings'?'刷新、默认范围和外观':'查看状态、日志与运行操作'}</p>}</div><div className="docker-header-actions">
+      <PageHeader className="docker-header"><div><h1>{listTitle}</h1>{!window.FlowHubWidget && <p className="docker-muted">{scope==='volumes'?'持久数据与容器引用':scope==='networks'?'网络配置与容器连接':scope==='images'?'本地镜像与引用关系':scope==='compose'?'按项目组织和管理服务':scope==='settings'?'刷新、默认范围和外观':'查看状态、日志与运行操作'}</p>}</div><DetailActions label="Docker 操作" className="docker-header-actions">
         {!selection && (scope==='volumes'||scope==='networks')?<Button variant="primary" disabled={actionsDisabled || !data.context} onClick={()=>setCreating(scope==='volumes'?'volume':'network')}>＋ 新建{scope==='volumes'?'卷':'网络'}</Button>:null}
         {!selection && scope==='images'?<Button disabled={actionsDisabled || !data.context} onClick={()=>void prepareImagePrune()}>清理未使用镜像</Button>:null}
         <ImagePull api={activeApi} context={data.context} visible={!selection && scope==='images'} disabled={actionsDisabled || !data.context} onComplete={async()=>{await refresh();}}/>
         <RefreshButton icon={<Icon name="refresh"/>} loading={loading} disabled={operationBusy}
           onRefresh={()=>{notify('');setDetailReload(value=>value+1);return refresh();}}/>
-      </div></PageHeader>
+      </DetailActions></PageHeader>
       {readOnly?<InlineNotice className="docker-preview" appearance="plain">只读模拟预览 · 不连接 Docker，不执行操作</InlineNotice>:null}
       {error?<InlineNotice className="docker-alert" tone="error">{error}</InlineNotice>:null}
       <NoticeBanner {...feedback} className="docker-notice"/>

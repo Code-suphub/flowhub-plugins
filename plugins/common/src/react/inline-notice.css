@@ -22,7 +22,7 @@
 .fh-notice__icon { flex: none; color: var(--notice-ink); }
 .fh-notice__message { min-width: 0; flex: 1 1 8em; white-space: pre-wrap; }
 .fh-notice > button { margin-inline-start: auto; max-width: 100%; }
-:root:is([data-fh-glass-detail], [data-fh-glass-editor], [data-fh-glass-card]) .fh-notice[data-appearance=tinted] {
+:root:is([data-fh-glass-panel], [data-fh-glass-detail], [data-fh-glass-editor], [data-fh-glass-card]) .fh-notice[data-appearance=tinted] {
   background: color-mix(in srgb, var(--notice-ink) 10%, var(--fh-card-rest, transparent));
   border-color: color-mix(in srgb, var(--notice-ink) 26%, var(--fh-card-line, transparent));
 }

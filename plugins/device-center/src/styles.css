@@ -140,3 +140,29 @@ html:root[data-theme=dark]{--fh-canvas:#151922;--fh-surface:#1d2330;--fh-surface
 }
 
 .dc-power-facts{margin-bottom:13px;--fh-metric-size:clamp(12px,2.4vw,16px)}
+
+/* Device workspace */
+:root[data-fh-detail] .dc-app { background: transparent; }
+:root[data-fh-detail] .dc-footer {
+  padding-inline: var(--detail-gutter);
+  height: 30px;
+  background: var(--detail-bar);
+  border-color: var(--fh-card-line);
+  font-size: var(--fh-size-micro);
+}
+:root[data-fh-detail] .dc-header { gap: 16px; flex-wrap: wrap; }
+:root[data-fh-detail] .dc-devices { padding-inline: var(--detail-gutter); }
+:root[data-fh-detail] .dc-filters { background: var(--detail-control); border-color: transparent; min-width: 0; overflow-x: auto; padding: 3px; }
+:root[data-fh-detail] .dc-filters .dc-filter { flex: none; min-height: 28px; }
+:root[data-fh-detail] .dc-filter small { font-variant-numeric: tabular-nums; font-size: var(--fh-size-micro); }
+@media (max-width: 660px) {
+  :root[data-fh-detail] .dc-toolbar { flex-wrap: wrap; gap: 6px; }
+  :root[data-fh-detail] .dc-search { width: 100%; flex: none; }
+  :root[data-fh-detail] .dc-filters { flex: 1; }
+  :root[data-fh-detail] .dc-header { gap: 7px; }
+  :root[data-fh-detail] .dc-navigation .fh-tabs__trigger { padding-inline: 9px; }
+}
+@media (max-width: 390px) {
+  :root[data-fh-detail] .dc-navigation { order: 1; flex: 1 0 100%; }
+  :root[data-fh-detail] .dc-navigation .fh-tabs__trigger { flex: 1; }
+}

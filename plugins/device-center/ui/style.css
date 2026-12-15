@@ -56,7 +56,7 @@ body[data-surface="editor"] .editor {padding:18px;font-size:13px}
 .editor-card [data-shift]:disabled {opacity:.25}
 .editor-card [data-shift] svg {width:15px;height:15px;transform:rotate(90deg)}
 .editor-card [data-shift="-1"] svg {transform:rotate(-90deg)}
-.editor .editor-field {margin-top:18px}
+.editor .editor-field {display:grid;gap:6px;margin-top:18px}
 .editor .editor-field select {width:100%;height:34px;border-radius:9px}
 .editor .device-layout input:checked+span {background:var(--fh-card-pressed,var(--fh-border));color:var(--fh-text)}
 .is-order-dragging [data-order-item].is-dragging{
@@ -161,4 +161,15 @@ body[data-surface="editor"] .editor {padding:18px;font-size:13px}
 @container (min-width:498px) and (max-width:663px){
   .widget-device-list[data-axis=x] .device-row{flex-basis:33.333333%}
 }
+}
+html[data-theme] :is(.widget .device-name, .widget .widget-power-metric > span) {
+  font-size: var(--fh-size-caption);
+}
+html[data-theme] :is(.widget .widget-metric span, .widget .device-sub) {
+  font-size: var(--fh-size-micro);
+}
+html[data-theme] .widget .widget-metric { min-width: 0; gap: 3px; }
+html[data-theme] .widget .widget-metric span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 320px) {
+  html[data-theme] .widget .widget-metric .icon { display: none; }
 }

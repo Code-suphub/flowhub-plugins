@@ -362,9 +362,15 @@ if (sample) {
   html.dataset.theme = params.get('mode')==='dark'?'dark':'light';
   const surface=params.get('page')==='editor'?'editor':'detail';
   html.toggleAttribute('data-fh-'+surface,true);
+  // Match the host's effective material, including changes while a dialog is open.
+  const solid=window.matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
+  let glass=false;
+  const applyMaterial=()=>html.toggleAttribute('data-fh-glass-'+surface,glass&&!solid.matches);
+  solid.addEventListener('change',applyMaterial);
   window.addEventListener('message',event=>{
     if(event.source!==window.parent||event.data?.type!=='gallery-material')return;
-    html.toggleAttribute('data-fh-glass-'+surface,event.data.material==='glass');
+    glass=event.data.material==='glass';
+    applyMaterial();
   });
 }
 const page=params.get('page');

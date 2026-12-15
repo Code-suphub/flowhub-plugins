@@ -51,12 +51,12 @@
   .codex-context-search .codex-search-input {flex:1;min-height:28px}
   .codex-search-input>.fh-input {padding-inline-start:8px}
   .codex-context-search .compact-button {flex:none}
-  .codex-conversations {width:100%;border-collapse:collapse;table-layout:fixed;text-align:start}
+  .codex-conversations {width:100%;min-width:568px;border-collapse:collapse;table-layout:fixed;text-align:start}
   .codex-state-column {width:clamp(150px,30%,230px)}
   .codex-memory-column {width:116px}
   .codex-action-column {width:64px}
   .codex-conversation-head th {
-    padding:7px 8px;text-align:start;color:var(--fh-muted);background:var(--fh-surface-soft);font-size:11px;font-weight:500
+    padding:7px 8px;text-align:start;color:var(--fh-muted);background:var(--fh-grid-header,var(--fh-surface-soft));font-size:var(--fh-size-micro,11px);font-weight:500
   }
   .codex-conversation td {height:42px;padding:5px 8px;border-bottom:1px solid var(--fh-border);vertical-align:middle}
   .codex-conversation-name {min-width:0;font-weight:600;overflow-wrap:anywhere}
@@ -67,7 +67,6 @@
   .codex-owner-state,.codex-owner-service {display:flex;flex-wrap:wrap;align-items:baseline;gap:0 5px;min-width:0}
   .codex-conversations .codex-worker-link {min-height:26px;gap:4px;color:var(--fh-accent)}
   .codex-worker-memory {white-space:nowrap}
-  .codex-mobile-memory-label {display:none}
   .codex-conversation-action {text-align:end}
   .codex-context-empty {padding:14px 8px;text-align:center}
   .codex-context-pagination {display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;margin-top:6px}
@@ -77,20 +76,6 @@
   }
   @media(max-width:560px) {
     .codex-context-scope {width:106px}
-    .codex-conversations,.codex-conversations tbody {display:block}
-    .codex-conversations colgroup {display:none}
-    /* Keep the column headings available to assistive technology in the card layout. */
-    .codex-conversation-head {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-    .codex-conversation {
-      display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name action" "state memory";
-      align-items:center;gap:4px 10px;padding:6px 8px;border-bottom:1px solid var(--fh-border)
-    }
-    .codex-conversation td {height:auto;padding:0;border:0}
-    .codex-conversation-name {grid-area:name}
-    .codex-conversation-state {grid-area:state}
-    .codex-conversation-memory {grid-area:memory;text-align:end}
-    .codex-conversation-action {grid-area:action}
-    .codex-mobile-memory-label {display:block;font-size:11px}
   }
 }
 @layer components {
@@ -427,7 +412,7 @@
   .widget-sort[aria-pressed=true] {color:var(--fh-accent);font-weight:700}
   .widget-row {width:100%;min-height:38px;padding:4px 0;border:0;border-bottom:1px solid var(--fh-border);background:transparent;text-align:left;color:var(--fh-text);font-size:13px}
   .widget-row .app-mark {width:22px;height:22px}
-  .widget-row .numeric {font-size:12px;font-variant-numeric:tabular-nums}
+  .widget-row .numeric {font-size:var(--fh-size-caption,12px);font-variant-numeric:tabular-nums}
   .widget-header>strong {font-size:15px;letter-spacing:-.025em}
   .widget-columns {background:var(--fh-surface-soft);border-radius:6px}
   .widget-columns .widget-identity {padding-inline-start:6px}
@@ -573,4 +558,121 @@
     .application-history {padding:8px 10px}
     .application-history .resource-history-plot {height:clamp(150px,27dvh,245px)}
   }
+}
+
+/* Resource ranking, process inspector and history */
+:root[data-fh-detail] .monitor:not(.system-history-window) { padding: 0 var(--detail-gutter) var(--detail-gutter); }
+:root[data-fh-detail] .monitor-toolbar { margin: 0 calc(-1 * var(--detail-gutter)) 12px; }
+:root[data-fh-detail] .monitor-sample { flex: 1; }
+:root[data-fh-detail] .monitor-sample .compact-button { margin-inline-start: auto; }
+:root[data-fh-detail] .system-history-window { padding: var(--system-history-inset) var(--detail-gutter) 12px; }
+:root[data-fh-detail] .system-history-header { margin-inline: calc(-1 * var(--detail-gutter)); }
+:root[data-fh-detail] .process-detail-modal .detail-header-close { padding-inline-end: 4px; }
+@media (max-width: 660px) {
+  :root[data-fh-detail] .monitor-sample { flex: 1 0 100%; order: 1; }
+}
+
+:root[data-fh-detail] .ant-segmented {
+  background: var(--detail-control);
+  border-radius: 9px;
+  padding: 3px;
+}
+:root[data-fh-detail] .ant-segmented-item-label {
+  line-height: 24px;
+  font-size: var(--fh-size-caption);
+}
+:root[data-fh-detail] .ant-segmented :is(.ant-segmented-item-selected,.ant-segmented-thumb) {
+  color: var(--fh-text);
+  border-radius: 6px;
+  background: var(--fh-card-pressed);
+  box-shadow: inset 0 0 0 1px var(--fh-card-line);
+}
+:root[data-fh-glass-detail] .fh-panel .ant-modal-header { background: transparent; }
+:root[data-fh-detail] .ant-table-wrapper .ant-table {
+  --fh-grid-header: var(--detail-control);
+  --fh-grid-hover: var(--fh-card-hover);
+  --fh-grid-line: var(--fh-card-line);
+  font-variant-numeric: tabular-nums;
+}
+/* Detail tables sit directly on the window material.
+   Ant's sticky cells must still mask text sliding underneath them. */
+:root[data-fh-glass-detail] .ant-table-wrapper .ant-table {
+  background: var(--detail-tile);
+  border-color: var(--detail-edge);
+  --ant-table-header-bg: var(--fh-grid-header);
+  --ant-table-header-split-color: var(--fh-card-line);
+  --ant-table-header-sort-active-bg: var(--detail-control);
+  --ant-table-header-sort-hover-bg: var(--fh-card-hover);
+  --ant-table-body-sort-bg: transparent;
+  --ant-table-row-hover-bg: var(--fh-grid-hover);
+  --ant-table-border-color: var(--fh-grid-line);
+}
+:root[data-fh-glass-detail] .ant-table-tbody > tr > td.ant-table-cell-fix {
+  background-color: transparent;
+}
+:root[data-fh-glass-detail] .ant-table-tbody > tr:hover > td.ant-table-cell-fix {
+  background-color: var(--fh-card-hover);
+}
+:root[data-fh-glass-detail] .ant-table tr:hover {
+  --pinned-tint: var(--fh-card-hover);
+  --pinned-fallback: var(--fh-highlight-bg);
+}
+:root[data-fh-glass-detail] .ant-table :is(.ant-table-fix-start-shadow-show .ant-table-cell-fix-start,
+  .ant-table-fix-end-shadow-show .ant-table-cell-fix-end) {
+  background-color: var(--pinned-fallback, var(--fh-surface-soft));
+  /* Keep the heading opaque so adjacent sort icons can't bleed through. */
+  &:is(th) { background-color: color-mix(in srgb, var(--fh-text) 10%, var(--fh-surface)); }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    &:is(td) {
+      background-color: var(--pinned-tint, var(--detail-tile));
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+    }
+  }
+}
+:root[data-fh-glass-detail] .ant-table-thead > tr > th[aria-sort] {
+  color: var(--fh-text);
+  font-weight: 650;
+}
+:root[data-fh-glass-detail] .ant-table-column-sorter .active { color: var(--fh-accent); }
+
+/* Editors render the same card in a preview frame. Keep the sticky header legible over moving rows without a second opaque surface. */
+:where([data-fh-glass-card], [data-fh-glass-editor] .fh-widget-preview-card) .widget--card .widget-grid {
+  padding-inline: 5px;
+}
+:where([data-fh-glass-card], [data-fh-glass-editor] .fh-widget-preview-card) .widget--card .widget-columns .widget-identity {
+  padding-inline-start: 0;
+}
+:where([data-fh-glass-card], [data-fh-glass-editor] .fh-widget-preview-card) .widget--card .widget-sort {
+  margin-inline: -2px;
+  padding-inline: 3px;
+  font-size: var(--fh-size-caption);
+  white-space: normal;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+@container (max-width: 280px) {
+  /* CPU + one optional metric. Reserve room for the longer label and its arrow. */
+  :where([data-fh-glass-card], [data-fh-glass-editor] .fh-widget-preview-card) .widget-list:has(.widget-columns > :last-child:nth-child(3)) .widget-grid {
+    grid-template-columns: minmax(0, 1fr) min(22%, 56px) min(33%, 68px);
+  }
+  :where([data-fh-glass-card], [data-fh-glass-editor] .fh-widget-preview-card) .widget--card .widget-sort {
+    font-size: var(--fh-size-micro);
+  }
+}
+:where([data-fh-glass-card], [data-fh-glass-editor] .fh-widget-preview-card) .widget--card .widget-columns {
+  background: var(--fh-card-rest);
+  color: color-mix(in srgb, var(--fh-text) 78%, var(--fh-muted));
+  border-color: transparent;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+:where([data-fh-glass-card], [data-fh-glass-editor] .fh-widget-preview-card) .widget--card .widget-row {
+  border-color: var(--fh-card-line);
+}
+:where([data-fh-glass-card], [data-fh-glass-editor] .fh-widget-preview-card) .widget--card .widget-row:not(:disabled):hover {
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--fh-card-line);
+  border-color: transparent;
 }

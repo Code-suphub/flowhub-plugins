@@ -38,3 +38,14 @@
     }
   }
 }
+
+:root[data-fh-glass-editor] .fh-widget-editor-layout > main {
+  background: var(--fh-glass-content);
+}
+:root[data-fh-glass-editor] .fh-widget-editor-layout .fh-tabs__list {
+  background: var(--fh-panel-fill);
+  -webkit-backdrop-filter: var(--fh-panel-blur);
+  backdrop-filter: var(--fh-panel-blur);
+  border-color: var(--fh-card-line);
+  border-radius: var(--fh-radius-md) var(--fh-radius-md) 0 0;
+}

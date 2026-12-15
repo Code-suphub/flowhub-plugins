@@ -1,5 +1,5 @@
 import {useCallback, useRef, useState, type FormEvent} from "react";
-import { useExclusiveAction, RefreshButton, useNotice, NoticeBanner, NoMatches, useQueryRead, useInputGuard, LoadFeedback, ListAction, InlineNotice, Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
+import { PageHeader, useExclusiveAction, RefreshButton, useNotice, NoticeBanner, NoMatches, useQueryRead, useInputGuard, LoadFeedback, ListAction, InlineNotice, Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
 import type {AuthorizeParams, Connector, Conversation, Message, SocialHubApi} from "./api";
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "操作失败，请重试";
@@ -169,8 +169,8 @@ export function App({api}: {api: SocialHubApi}) {
     });
   }
 
-  return <main className="social-hub">
-    <header className="social-hub__header">
+  return <main className="social-hub fh-workspace">
+    <PageHeader className="social-hub__header">
       <div className="min-w-0">
         <h1>社交聚合</h1>
       </div>
@@ -179,7 +179,7 @@ export function App({api}: {api: SocialHubApi}) {
         <HelpPopover label="页面安全边界">页面不保存账号、Client Key、Token 或密钥。发送失败会保留回复草稿。</HelpPopover>
         <RefreshButton size="xs" onRefresh={() => setRefreshKey(value => value + 1)} loading={connectorsLoading}/>
       </div>
-    </header>
+    </PageHeader>
 
     <NoticeBanner {...feedback} className="social-hub__notice"/>
     {connectorError ? <InlineNotice className="social-hub__error-banner" tone="error" action={<Button size="xs" onClick={() => setRefreshKey(value => value + 1)}>重试</Button>}>{connectorError}</InlineNotice> : null}

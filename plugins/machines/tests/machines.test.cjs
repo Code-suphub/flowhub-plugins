@@ -54,6 +54,7 @@ test('React shell owns availability, escaped notices and embedded layout', () =>
   vm.runInNewContext(code, { exports, window, location, URLSearchParams, require(name) {
     if (name === './MachineWorkspace') return { MachineWorkspace: ({ fleet }) => fleet, MachineNavigation: () => React.createElement('nav', { 'aria-label': '机器管理页面' }) };
     if (name === '@flowhub/plugin-common/react') return {
+      PageHeader: 'header',
       Tabs: ({ children }) => React.createElement('div', null, children),
       Button: ({ size, variant, ...props }) => React.createElement('button', props),
     };
@@ -77,7 +78,7 @@ test('React shell owns availability, escaped notices and embedded layout', () =>
   assert.match(enabled, /id="version">vtest/);
   window.parent = {};
   location.search = '?embedded=1';
-  assert.match(render(base), /class="machine-shell embedded"/);
+  assert.match(render(base), /class="machine-shell embedded fh-workspace"/);
   const html = fs.readFileSync(path.join(__dirname, '../ui/machines.html'), 'utf8');
   assert(!/<header|<main|id="notice"|id="version"/.test(html));
   const controller = fs.readFileSync(path.join(__dirname, '../src/fleet/FleetController.tsx'), 'utf8');

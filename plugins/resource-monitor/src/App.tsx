@@ -41,7 +41,7 @@ export function Theme({children}:{children:React.ReactNode}) {
   const color=(name:string)=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const shared=createCommonAntdTheme({token:{colorPrimary:color('--fh-accent'),colorText:color('--fh-text'),colorTextSecondary:color('--fh-muted'),colorBorder:color('--fh-border'),colorBgContainer:color('--fh-surface'),colorBgLayout:color('--fh-canvas'),colorError:color('--fh-danger'),colorSuccess:color('--fh-positive'),colorWarning:color('--fh-warning'),fontFamily:'-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif',controlHeight:28}});
   return <StyleProvider layer><ConfigProvider componentSize="small" switch={{className:"fh-switch"}}
-    drawer={{classNames:{section:'resource-panel fh-panel',close:'resource-panel-close fh-panel-close',mask:'resource-panel-mask fh-panel-mask'}}}
+    drawer={{classNames:{section:'resource-panel fh-panel fh-panel--drawer',close:'resource-panel-close fh-panel-close',mask:'resource-panel-mask fh-panel-mask'}}}
     modal={{classNames:{container:'resource-panel fh-panel',close:'resource-panel-close fh-panel-close',mask:'resource-panel-mask fh-panel-mask'}}}
     theme={{...shared,token:{...shared.token,fontSize:12},algorithm:dark?theme.darkAlgorithm:theme.defaultAlgorithm,
       components:{
@@ -728,8 +728,8 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
             aria-controls={instanceDetailsSelected(instance)?rowDrawerId:undefined}
             onClick={event=>openRowDetail({kind:'instance',instance},event.currentTarget)}>{name}</ListAction>
           <span className="process-tag">PID {instance.root.pid}</span>
-          {service?<button type="button" className="process-tag" title={service.restartHint}
-            onClick={()=>openServices({ids:[service.id]})}>后台服务</button>:null}
+          {service?<ListAction className="process-tag" title={service.restartHint}
+            onClick={()=>openServices({ids:[service.id]})}>后台服务</ListAction>:null}
           {!instance.canTerminate?<span className="process-tag warning">受保护</span>:null}
         </div>
         <div className="process-row-clue muted">{started}{clue?` · ${clue}`:''}</div>
@@ -814,8 +814,8 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
               aria-controls={processDetailsSelected(process,related)?rowDrawerId:undefined}
               onClick={event=>openRowDetail({kind:'process',process,related},event.currentTarget)}>{processName(process)}</ListAction>
             {process.role&&process.role!=='进程'&&process.role!=='权限受限'&&(!service||process.role!=='后台服务')?<span className="process-tag">{process.role}</span>:null}
-            {service?<button type="button" className="text-link process-tag" title={service.restartHint}
-              onClick={()=>openServices({ids:[service.id]})}>后台服务</button>:null}
+            {service?<ListAction className="text-link process-tag" title={service.restartHint}
+              onClick={()=>openServices({ids:[service.id]})}>后台服务</ListAction>:null}
             {process.moved||process.exited?<span className="process-tag">{process.moved?'已移组':'已退出'}</span>:null}
             {permissionLimited(process)?<span className="process-tag warning" title="资源指标不可读取">权限受限</span>:null}
             {labels?.length?<span className="process-tag context-label" title={labels.join('、')}>关联 {labels.length}</span>:null}
@@ -989,7 +989,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
   }:undefined;
   const ownerThreadCounts=rowDetail?.liveOwners.length?codexOwnerThreadCounts(linkedRows):undefined;
   const stale=!!data&&(data.stale||!!data.at&&Date.now()-data.at>20000);
-  return <main className="monitor p-3 md:p-4">
+  return <main className="monitor fh-workspace p-3 md:p-4">
     <PageHeader className="monitor-toolbar">
       {api.widget?<h1 className="monitor-heading">资源监控</h1>:null}
       <div className="monitor-sample">
@@ -1057,7 +1057,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
               <AppMark name={detailIdentity?.name??detail.name} iconKey={detail.iconKey}
                 application={detail.appPath?applications[detail.appPath]:undefined}/>
               <div className="min-w-0">
-                <div className="detail-title-name" title={detailIdentity?.name??detail.name}>{detailIdentity?.name??detail.name}</div>
+                <div className="detail-title-name fh-page-title" title={detailIdentity?.name??detail.name}>{detailIdentity?.name??detail.name}</div>
                 <div className="muted text-xs font-normal leading-[14px]">{detail.instances?.length??0} 实例 · {detail.processes.filter(p=>!p.exited&&!p.moved).length} 进程</div>
               </div>
             </div>

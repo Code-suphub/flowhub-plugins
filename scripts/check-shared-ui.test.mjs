@@ -15,6 +15,16 @@ test('共享规范识别跨插件同名控件、原生副本和写死的主题�
   assert.match(issues.join(' '),/语义变量/);
 });
 
+test('页面标题、行操作与窄窗表格不能退回到私有实现',()=>{
+  const issues=audit([
+    ['docker/src/App.tsx','<main className="fh-workspace"><header><button type="button" className="docker-group-drag"/></header></main>'],
+    ['resource-monitor/src/CodexContexts.tsx','<table className="codex-conversations"/>'],
+    ['resource-monitor/src/Card.tsx','<button\nclassName="widget-sort"/>'],
+  ]);
+  assert.equal(issues.length,4);
+  assert.match(issues[0],/PageHeader/);
+});
+
 test('允许使用现成组件、主题变量和有说明的原生控件',()=>{
   assert.deepEqual(audit([
     ['a/src/Row.tsx','export function Row(){return <Button/>}'],

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {checkBuiltUi} from './check-built-ui.mjs';
 
 const task = process.argv[2];
 if (task !== 'build' && task !== 'test') throw new Error('用法：node scripts/run-all.mjs <build|test>');
@@ -15,4 +16,8 @@ for (const id of ids) {
   const manager = fs.existsSync(path.join(root, 'plugins', id, 'pnpm-lock.yaml')) ? 'pnpm' : 'npm';
   console.log(`==> ${id}: ${manager} run ${task}`);
   execFileSync(manager, [manager === 'pnpm' ? '--dir' : '--prefix', path.join('plugins', id), 'run', task], {cwd: root, stdio: 'inherit'});
+  if (task === 'build') {
+    const errors = checkBuiltUi(path.join(root, 'plugins', id, 'build'));
+    if (errors.length) throw new Error(errors.join('\n'));
+  }
 }

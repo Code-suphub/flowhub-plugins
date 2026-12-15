@@ -28,8 +28,8 @@ def check_panel(page, width, theme, material, reduced=False):
     sample = page.frame_locator(".stage iframe")
     root = sample.locator("html")
     expect(root).to_have_attribute("data-theme", "dark" if theme == "深色" else "light")
-    expect(sample.locator("html[data-fh-glass-detail]")).to_have_count(int(material == "玻璃"))
     glass = material == "玻璃" and not reduced
+    expect(sample.locator("html[data-fh-glass-detail]")).to_have_count(int(glass))
     search = sample.get_by_label("搜索应用", exact=True)
     search.fill("FlowHub")
     search.press("Escape")

@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
-import { pollWhileVisible, useSettingsSave, SettingsFeedback, formatTimestamp, FormSection,Button,SegmentedControl,SettingRow,WidgetCard,WidgetCardBody,DialogShell,DisclosureChevron} from '@flowhub/plugin-common/react';
+import { ListAction, pollWhileVisible, useSettingsSave, SettingsFeedback, formatTimestamp, FormSection,Button,SegmentedControl,SettingRow,WidgetCard,WidgetCardBody,DialogShell,DisclosureChevron} from '@flowhub/plugin-common/react';
 import {RequestDetails} from './RequestDetails';
 import {SummaryLayoutPicker,SystemSummary} from './SystemSummary';
 import {systemHistoryViews} from './history-model';
@@ -70,7 +70,7 @@ export function Card({api,context}:{api:Api;context:Context}) {
     headerClassName="widget-header gap-2 mb-2"
     heading={<strong>{config.title||context.title||'资源监控'}</strong>}
     actions={
-      <Button size="sm" className="compact-button widget-settings-trigger" aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={event=>{
+      <Button data-fh-card-control="" size="sm" className="compact-button widget-settings-trigger" aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={event=>{
         // WebKit does not focus buttons on pointer click. Give the dialog the same opener as keyboard input.
         event.currentTarget.focus({preventScroll:true});
         setSettingsOpen(true);
@@ -87,10 +87,10 @@ export function Card({api,context}:{api:Api;context:Context}) {
     <WidgetCardBody className="widget-list" role="region" aria-label="应用资源列表，可滚动查看" tabIndex={0}>
       <div className="widget-grid widget-columns muted text-xs">
         <span className="widget-identity">应用</span>
-        {metrics.map(metric=><button key={metric.value} type="button" className="widget-sort" title={`按${metric.label}${sorting.key===metric.value&&sorting.order==='descend'?'升序':'降序'}排列，排行和卡片同步`}
+        {metrics.map(metric=><ListAction key={metric.value} appearance="row" className="widget-sort" title={`按${metric.label}${sorting.key===metric.value&&sorting.order==='descend'?'升序':'降序'}排列，排行和卡片同步`}
           aria-label={`按${metric.label}排序`} aria-pressed={sorting.key===metric.value} disabled={api.preview||!snapshot?.sorting||sortingSaving} onClick={()=>void changeSorting(metric.value)}>
           {metric.value==='accounting'?'记账':metric.label}{sorting.key===metric.value?<span aria-hidden="true"> {arrow}</span>:null}
-        </button>)}
+        </ListAction>)}
       </div>
       {rows.map(row=>{
         const label=applicationIdentity(row,applications);
@@ -101,7 +101,7 @@ export function Card({api,context}:{api:Api;context:Context}) {
           memory:bytes(row.values.rss),
           accounting:accounting?.text??'—',
         };
-        return <button type="button" className="widget-row widget-grid" key={row.id} disabled={api.preview} onClick={()=>api.navigate(row.id)}>
+        return <ListAction appearance="row" className="widget-row widget-grid" key={row.id} disabled={api.preview} onClick={()=>api.navigate(row.id)}>
           <span className="widget-identity flex items-center gap-2 min-w-0">
             <AppMark name={label.name} iconKey={row.iconKey} application={row.appPath?applications[row.appPath]:undefined}/>
             <strong className="truncate" title={label.name}>{label.name}</strong>
@@ -109,13 +109,13 @@ export function Card({api,context}:{api:Api;context:Context}) {
           {metrics.map(metric=><span key={metric.value} className="numeric" title={metric.value==='accounting'?accounting?.hint:values[metric.value]}>
             <span className="sr-only">{metric.label} </span>{values[metric.value]}
           </span>)}
-        </button>;
+        </ListAction>;
       })}
       {!rows.length?<p className="muted text-xs py-4">{snapshot?.at?'当前范围暂无应用':'等待首次采样…'}</p>:null}
     </WidgetCardBody>
     <footer className="flex flex-wrap items-center justify-between gap-1 mt-2 text-xs muted">
       <span>{config.display==='top'?'前 ':'全部 '}{rows.length} 项 · {hiddenSort?`按${hiddenSort} ${arrow}`:snapshot?.at?`${formatTimestamp(snapshot.at)} 更新`:'未采集'}</span>
-      <button type="button" className="text-link" disabled={api.preview} onClick={()=>api.navigate()}>完整排行</button>
+      <ListAction className="text-link" disabled={api.preview} onClick={()=>api.navigate()}>完整排行</ListAction>
     </footer>
     <DialogShell open={settingsOpen} onOpenChange={setSettingsOpen} title="显示设置" className="widget-settings-dialog" contentClassName="widget-settings-content"
       footer={!api.preview?<span className="mr-auto muted text-xs" role="status">{canSave?(saveState==='saving'?'保存中…':saveState==='failed'?'未保存':'修改自动保存'):'当前无法保存卡片设置'}</span>:undefined}>

@@ -189,3 +189,32 @@
 }
 
 .docker-metrics {margin:8px 0 18px;--fh-metric-size:clamp(14px,2.5vw,20px)}
+
+/* Docker's table keeps its own horizontal scroll container. */
+:root[data-fh-detail] .docker-navigation-sidebar {
+  background: var(--detail-bar);
+  border-color: var(--fh-card-line);
+  padding-block: 12px;
+}
+:root[data-fh-detail] .docker-brand { font-size: var(--fh-size-title); min-height: 32px; }
+:root[data-fh-detail] .docker-environment { margin: 5px 6px 12px; padding: 0 4px; border: 0; }
+:root[data-fh-detail] .docker-scope-nav button { min-height: 36px; gap: 7px; padding: 6px 9px; white-space: nowrap; }
+:root[data-fh-detail] .docker-main { padding: 0 var(--detail-gutter) var(--detail-gutter); }
+:root[data-fh-detail] .docker-header { margin: 0 calc(-1 * var(--detail-gutter)) 12px; gap: 8px; flex-wrap: wrap; }
+:root[data-fh-detail] .docker-header-actions { max-width: 100%; }
+:root[data-fh-detail] .docker-browser :is(.fh-search-input input, .fh-select__trigger) { height: 32px; padding-block: 4px; }
+:root[data-fh-detail] .docker-resource-table :is(th,td) { padding: 9px 12px; }
+:root[data-fh-detail] .docker-detail-heading h2 { font-size: var(--fh-size-title); }
+:root[data-fh-detail] .docker-nav-footer:not(:has(button:not([hidden]))) { display: none; }
+@media (max-width: 620px) {
+  :root[data-fh-detail] .docker-shell { grid-template-rows: auto 1fr; }
+  :root[data-fh-detail] .docker-navigation-sidebar {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr);
+    gap: 6px;
+    padding-block: 8px;
+  }
+  :root[data-fh-detail] .docker-environment { margin: 0; justify-self: end; max-width: 100%; }
+  :root[data-fh-detail] :is(.docker-scope-nav,.docker-nav-footer) { grid-column: 1 / -1; }
+  :root[data-fh-detail] .docker-scope-nav button { min-height: 32px; }
+}

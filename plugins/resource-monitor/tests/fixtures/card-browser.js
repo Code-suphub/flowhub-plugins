@@ -1733,22 +1733,19 @@
       }
       if(width===380)assert(ownerDetails[1].getBoundingClientRect().top>ownerDetails[0].getBoundingClientRect().top,
         `${label}: multiple owner footprints did not wrap`);
-      if(width>560){
-        const headers=[...table.tHead.rows[0].cells].map(cell=>cell.getBoundingClientRect());
-        for(const row of rows)for(const [index,cell] of [...row.cells].entries()){
-          const box=cell.getBoundingClientRect(),header=headers[index];
-          assert(Math.abs(box.left-header.left)<.5&&Math.abs(box.right-header.right)<.5,`${label}: column ${index+1} edges differ`);
-        }
-      }else{
-        const header=table.tHead.getBoundingClientRect();
-        assert(header.height===1&&header.width===1,`${label}: table headings are visible in the card layout`);
-        for(const row of rows){
-          const [name,state,memory,action]=[...row.cells].map(cell=>cell.getBoundingClientRect());
-          const bounds=row.getBoundingClientRect();
-          assert(Math.max(name.bottom,action.bottom)<=Math.min(state.top,memory.top)
-            &&name.right<action.left&&state.right<memory.left&&memory.right<=bounds.right
-            &&row.querySelector('.codex-mobile-memory-label').getBoundingClientRect().height>0,`${label}: conversation card is clipped or misarranged`);
-        }
+      const headers=[...table.tHead.rows[0].cells].map(cell=>cell.getBoundingClientRect());
+      assert(headers.length===4&&headers.every(header=>header.height>1),`${label}: table headers missing`);
+      for(const row of rows)for(const [index,cell] of [...row.cells].entries()){
+        const box=cell.getBoundingClientRect(),header=headers[index];
+        assert(Math.abs(box.left-header.left)<.5&&Math.abs(box.right-header.right)<.5,`${label}: column ${index+1} edges differ`);
+      }
+      if(width<=560){
+        const frame=table.closest('.fh-table-wrap');
+        assert(frame.scrollWidth>frame.clientWidth,`${label}: expected a locally scrollable table`);
+        frame.scrollLeft=frame.scrollWidth;
+        assert(frame.scrollLeft>0&&table.getBoundingClientRect().right<=frame.getBoundingClientRect().right+1,
+          `${label}: action column unreachable`);
+        frame.scrollLeft=0;
       }
       const dot=workerButton().querySelector('.live-dot').getBoundingClientRect();
       const state=rows[0].cells[1].getBoundingClientRect();

@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import { ListAction, formatTimestamp, Button,Pagination,Select,StatusDot} from '@flowhub/plugin-common/react';
+import { TableFrame, ListAction, formatTimestamp, Button,Pagination,Select,StatusDot} from '@flowhub/plugin-common/react';
 import {CopyAction} from './CopyAction';
 import {InfoPopover} from './InfoPopover';
 import {SearchInput} from './SearchInput';
@@ -124,7 +124,7 @@ export function CodexContexts({contexts,rows,unassigned,busy,canOpen,read,inspec
       </div>
     </div>
     {contexts?<div>
-      <table className="codex-conversations" role="table" aria-label="Codex 对话">
+      <TableFrame className="codex-conversations" role="table" aria-label="Codex 对话">
         <colgroup>
           <col/><col className="codex-state-column"/><col className="codex-memory-column"/><col className="codex-action-column"/>
         </colgroup>
@@ -170,7 +170,6 @@ export function CodexContexts({contexts,rows,unassigned,busy,canOpen,read,inspec
                 </div>
               </td>
               <td className="codex-conversation-memory" role="cell">
-                <span className="codex-mobile-memory-label muted" aria-hidden="true">独立子进程足迹</span>
                 <span className="codex-worker-memory numeric" aria-label={`独立子进程足迹 ${bytes(row.footprint)}`}>
                   {bytes(row.footprint)}{row.incomplete&&row.footprint!=null?' *':''}
                 </span>
@@ -183,7 +182,7 @@ export function CodexContexts({contexts,rows,unassigned,busy,canOpen,read,inspec
             </tr>;
           })}
         </tbody>
-      </table>
+      </TableFrame>
       {!visible.length?<p className="codex-context-empty muted" role="status">
         {query.search?'没有匹配的对话':ownerScope?(writerServers?'暂未观察到后台持有的对话':'暂未取得 Codex 后台持有信息'):runtimeScope?'暂未观察到关联的工作进程':'此范围暂无对话'}
       </p>:null}

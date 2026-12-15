@@ -1,6 +1,6 @@
 /* FlowHub enables glass attributes only when transparency is allowed. Leave standalone previews,
    solid forms, touch sizing and validation/focus borders to the controls. */
-:root:is([data-fh-glass-card], [data-fh-glass-detail], [data-fh-glass-editor]) {
+:root:is([data-fh-glass-panel], [data-fh-glass-card], [data-fh-glass-detail], [data-fh-glass-editor]) {
   :is(.fh-input, .fh-textarea, .fh-select__trigger, .fh-combobox__control, button[data-fh-variant="secondary"]) {
     background-color: var(--fh-card-rest);
   }
@@ -25,15 +25,6 @@
   .fh-empty-state[data-appearance="surface"] {
     background: var(--fh-card-rest);
     border-color: var(--fh-card-line);
-  }
-
-  .fh-floating-surface {
-    background: var(--fh-panel-fill, var(--fh-canvas));
-    border-color: var(--fh-panel-edge, var(--fh-border));
-    border-radius: 12px;
-    box-shadow: var(--fh-panel-shadow, var(--fh-popover-shadow));
-    -webkit-backdrop-filter: var(--fh-panel-blur, none);
-    backdrop-filter: var(--fh-panel-blur, none);
   }
 
   .fh-combobox__option[aria-selected="true"] {

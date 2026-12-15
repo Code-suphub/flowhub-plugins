@@ -1,6 +1,6 @@
 import { JobStatus } from '../history/JobStatus';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import {
+import { ListAction,
   useNotice, isComposingKey,
   formatTimestamp,
   Button,
@@ -134,7 +134,7 @@ function TargetRail({ hosts, selected, disabled, onChange, actions, confirmation
     </div>
     <div className="command-react__machine-list">{[...new Set(hosts.map(host => host.group || '未分组'))].map(group => <section key={group}><h3>{group}</h3>{hosts.filter(host => (host.group || '未分组') === group).map(host => <div key={host.id} className="command-react__machine-row" data-selected={selected.has(host.id)}>
       <Checkbox checked={selected.has(host.id)} disabled={disabled || (!selected.has(host.id) && selected.size >= 16)} label="" aria-label={`批量选择 ${host.name}`} onChange={checked => { const next = new Set(selected); checked ? next.add(host.id) : next.delete(host.id); onChange(next); }} />
-      <button type="button" data-task-target={host.id} disabled={disabled} aria-pressed={selected.size === 1 && selected.has(host.id)} onClick={() => onChange(new Set([host.id]))}><strong>{host.name}</strong><small>{host.alias}{host.readOnly ? ' · 仅查询' : ''}</small></button>
+      <ListAction appearance="row" data-task-target={host.id} disabled={disabled} aria-pressed={selected.size === 1 && selected.has(host.id)} onClick={() => onChange(new Set([host.id]))}><strong>{host.name}</strong><small>{host.alias}{host.readOnly ? ' · 仅查询' : ''}</small></ListAction>
     </div>)}</section>)}</div>
     {actions ? <div className="command-react__actionbar" aria-label="堡垒机会话操作">{actions}</div> : null}
     {confirmation}

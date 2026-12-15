@@ -206,3 +206,11 @@ input {
   .widget-editor__metric-grid { grid-template-columns: minmax(0,1fr); }
   .machine-selection small { max-width: 45%; }
 }
+
+:root[data-fh-glass-editor] .fh-widget-editor-layout :is(.presets button:not([aria-pressed=true]), .preview-toolbar) {
+  background: var(--fh-card-rest);
+}
+:root[data-fh-glass-editor] .fh-widget-editor-layout .preview-toolbar button[aria-pressed=true] {
+  background: var(--fh-glass-chip);
+  box-shadow: inset 0 0 0 1px var(--fh-card-line);
+}

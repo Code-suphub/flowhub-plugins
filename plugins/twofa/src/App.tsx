@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent} from 'react';
-import { useDraftClose, NoMatches, NoticeBanner, useNotice, InlineNotice, Button, Icon, ConfirmDialog, DialogActions, DialogShell, DropdownMenu, EmptyState, Field, HelpPopover, Input, SearchInput, Tabs} from '@flowhub/plugin-common/react';
+import { PageHeader, useDraftClose, NoMatches, NoticeBanner, useNotice, InlineNotice, Button, Icon, ConfirmDialog, DialogActions, DialogShell, DropdownMenu, EmptyState, Field, HelpPopover, Input, SearchInput, Tabs} from '@flowhub/plugin-common/react';
 import type {Account, TwofaApi} from './api';
 import {CodeCache, filterAccounts,formatCode} from './codes';
 import {ImportAccount} from './ImportAccount';
@@ -135,11 +135,11 @@ function Authenticator({api}: {api: TwofaApi}) {
     finally { setDeleting(false); }
   }
   return <>
-    <header className="twofa-toolbar">
+    <PageHeader className="twofa-toolbar">
       <span className="muted text-xs">{accounts.length} 个账户</span>
       <HelpPopover label="验证码说明">输入名称或发行方过滤账户。验证码到期自动刷新；密钥保存在本机加密文件中。</HelpPopover>
       <div className="twofa-toolbar-actions"><Button size="xs" onClick={()=>setImporting(true)}>导入账户</Button><Button size="xs" variant="primary" onClick={() => setEditor({account: null})}>＋ 添加账户</Button></div>
-    </header>
+    </PageHeader>
     {api.preview ? <p className="twofa-preview" role="status">只读预览 · 示例验证码，不连接真实账户</p> : null}
     <div className="twofa-search"><SearchInput searchShortcut ref={searchRef} type="search" aria-label="搜索账户" placeholder="搜索名称或发行方" value={query} onChange={event => setQuery(event.target.value)} onClear={() => setQuery('')}/>
       {query ? <span className="muted shrink-0 text-xs" role="status">{visible.length} 个匹配账户</span> : null}</div>
@@ -160,7 +160,7 @@ function Authenticator({api}: {api: TwofaApi}) {
 
 export function App({api}: {api: TwofaApi}) {
   const [tab,setTab]=useState('authenticator');
-  return <main className="twofa">
+  return <main className="twofa fh-workspace">
     <Tabs value={tab} onValueChange={setTab}>
       <Tabs.List className="verification-tabs" aria-label="验证码来源">
         <Tabs.Trigger value="authenticator">验证器</Tabs.Trigger>

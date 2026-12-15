@@ -1,4 +1,5 @@
 import "./control-surfaces.css";
+import "./detail-surfaces.css";
 export { pollWhileVisible } from "./visible-poll";
 export { LoadFeedback } from "./LoadFeedback";
 export { formatElapsed, formatNumber, formatBytes, formatPercent, formatGiB, formatRate, formatTimestamp, formatUptime } from "./format";
@@ -18,6 +19,7 @@ export {
 export { FormSection, type FormSectionProps } from "./FormSection";
 export {
   DataTable,
+  TableFrame,
   type DataTableColumn,
   type DataTableProps,
 } from "./DataTable";

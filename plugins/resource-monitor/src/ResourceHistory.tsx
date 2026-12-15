@@ -107,7 +107,7 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
    headerClassName="system-history-header" header={<>
     <div><h1>{systemView.label}</h1><p className="muted">{describeMetric}</p></div>
     {retentionButton}
-   </>} summary={<MetricSummary className="system-history-stats" label="所选范围摘要"
+   </>} summary={<MetricSummary className="system-history-stats fh-detail-tile" label="所选范围摘要"
     items={statistics.map(item=>({...item,value:format(item.value)}))}/>}>
    {retentionEditor}
    <Tabs className="system-history-body" value={metric} onValueChange={value=>setMetric(value as ResourceMetric)}>
@@ -116,8 +116,8 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
      {rangeControl}
     </TrendToolbar>
     {errorNotice}
-    {startupDisk?metrics.map(([key])=><TabsPanel key={key} value={key} className="system-history-panel">{key===metric?plot:null}</TabsPanel>)
-     :<div className="system-history-panel">{plot}</div>}
+    {startupDisk?metrics.map(([key])=><TabsPanel key={key} value={key} className="system-history-panel fh-detail-tile">{key===metric?plot:null}</TabsPanel>)
+     :<div className="system-history-panel fh-detail-tile">{plot}</div>}
    </Tabs>
    <footer className="system-history-footer muted">
     <span className="flex items-center gap-1">每 {report?.intervalSeconds??60} 秒采样

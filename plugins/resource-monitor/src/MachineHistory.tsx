@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import { LoadFeedback, pollWhileVisible, formatPercent, Icon, Sparkline} from '@flowhub/plugin-common/react';
+import { ListAction, LoadFeedback, pollWhileVisible, formatPercent, Icon, Sparkline} from '@flowhub/plugin-common/react';
 import {ResourceHistory} from './ResourceHistory';
 import {systemHistoryViews,type ResourcePoint,type ResourceReport,type SystemHistoryView} from './history-model';
 import type {Api} from './types';
@@ -49,10 +49,10 @@ export function MetricStrip({api,active,select}:{api:Api;active?:SystemHistoryVi
     const last=points.at(-1),value=last?.[fields[key]];
     const total=(last?.diskAvailable??0)+(last?.diskUsed??0);
     const text=value==null?'—':key==='cpu'?formatPercent(value):key==='disk'&&total?formatPercent(value/total*100,0):bytes(value);
-    return <button key={key} type="button" data-metric={key} title={titles[key]+' · 近 2 小时'} aria-pressed={active===key} onClick={()=>select(key)}>
+    return <ListAction key={key} appearance="row" data-metric={key} title={titles[key]+' · 近 2 小时'} aria-pressed={active===key} onClick={()=>select(key)}>
       <span><Icon name={key}/>{titles[key]}</span>
       <strong>{text}</strong><Spark metric={key} points={points}/>
-    </button>;
+    </ListAction>;
   })}</div></>;
 }
 

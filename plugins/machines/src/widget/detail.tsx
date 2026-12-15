@@ -44,7 +44,7 @@ function Chart({ metric, result, from, to, onZoom }: {
     return () => observer.disconnect();
   }, []);
   const reading = (value: number) => <>{value.toFixed(2)}{unit && <span className="chart-unit">{unit}</span>}</>;
-  return <section className="chart-card" data-metric={metric} data-level={level}>
+  return <section className="chart-card fh-detail-tile" data-metric={metric} data-level={level}>
     <div className="chart-head">
       {onZoom && <h2><Icon name={metric}/>{label}</h2>}
       {latest !== undefined && <>

@@ -12,18 +12,8 @@ function* sources(dir) {
   }
 }
 
-// Some controls are entire layout regions, file pickers or manual copy targets.
-// Keep exceptions tied to a single element, not an entire file or plugin.
+// File pickers stay native. All visible controls use the shared API or antd.
 const native = [
-  ['docker/src/App.tsx', /^<button .*className="docker-group-drag"/],
-  ['machines/src/command/CommandWorkspace.tsx', /^<button .*data-task-target=/],
-  ['machines/src/widget/CardContent.tsx', /^<button .*className="traffic-metric traffic-auth"/],
-  ['resource-monitor/src/App.tsx', /^<button .*className="(?:text-link )?process-tag"/],
-  ['resource-monitor/src/Card.tsx', /^<button .*className="(?:widget-sort|widget-row widget-grid|text-link)"/],
-  ['resource-monitor/src/CodexContexts.tsx', /^<table className="codex-conversations"/],
-  ['resource-monitor/src/MachineHistory.tsx', /^<button key=\{key\} type="button" data-metric=/],
-  ['resource-monitor/src/SystemSummary.tsx', /^<button .*widget-history-trigger/],
-  ['resource-monitor/src/RequestDetails.tsx', /^<textarea .*readOnly.*request-report/],
   ['twofa/src/ImportAccount.tsx', /^<input .*type="file"/],
 ];
 
@@ -47,7 +37,9 @@ export function audit(files) {
     }
     if(file.startsWith('common/')) continue;
     if (/\.[jt]sx$/.test(file)) {
-      for(const m of source.matchAll(/<(button|dialog|select|table|input|textarea)\b[^\n>]{0,300}/g)) {
+      for(const m of source.matchAll(/\bfh-workspace\b[^>]*>\s*<header\b/g))
+        report(m.index,'页面标题应复用 PageHeader 或 DetailLayout');
+      for(const m of source.matchAll(/<(button|dialog|select|table|input|textarea)\b[^>]{0,300}/g)) {
         if(!native.some(([path,re])=>file===path && re.test(m[0]))) report(m.index,'请复用公共控件或 antd · '+m[1]);
       }
     }

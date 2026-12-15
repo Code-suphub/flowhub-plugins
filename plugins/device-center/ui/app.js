@@ -27,7 +27,7 @@ function layoutControl(quick){
   const options=Object.entries(layouts).map(([value,label])=>
     `<label><input type="radio" name="deviceLayout" value="${value}" ${selected===value?'checked':''}><span>${label}</span></label>`
   ).join('');
-  return `<fieldset class="device-layout${quick?' quick':''}" aria-label="设备排列" ${quick&&(!widgetContext.canSaveConfig||savingLayout||preview)?'disabled':''}>${options}</fieldset>`;
+  return `<fieldset ${quick?'data-fh-card-control ':''}class="device-layout${quick?' quick':''}" aria-label="设备排列" ${quick&&(!widgetContext.canSaveConfig||savingLayout||preview)?'disabled':''}>${options}</fieldset>`;
 }
 async function changeLayout(event){
   const deviceLayout=event.target.value;
@@ -259,7 +259,7 @@ function widgetView(){
   const reading=powerValues(w),flow=powerFlow(w);
   const powerError=w.telemetryError?`<p class="warning-message" role="status">当前功率读取失败：${safe(w.telemetryError)}</p>`:'';
   const counts=[['全部',devices.length,'overview'],['蓝牙',devices.filter(d=>d.category==='bluetooth').length,'bluetooth'],['USB',devices.filter(d=>d.category==='usb').length,'usb'],['显示器',devices.filter(d=>d.category==='display').length,'display'],['ADB',devices.filter(d=>d.category==='adb').length,'adb']];
-  const filters=counts.map(([title,value,key])=>`<button type="button" class="widget-metric" data-widget-category="${key}" aria-pressed="${widgetCategory===key}" aria-label="查看${title}设备">${svg(key)}<span>${safe(title)}</span><strong>${value}</strong></button>`).join('');
+  const filters=counts.map(([title,value,key])=>`<button type="button" data-fh-card-control class="widget-metric" data-widget-category="${key}" aria-pressed="${widgetCategory===key}" aria-label="查看${title}设备">${svg(key)}<span>${safe(title)}</span><strong>${value}</strong></button>`).join('');
   const deviceById=new Map(devices.map(device=>[device.id,device]));
   const items=s.length?s.map((d,index)=>row(d,index+1,s.length,deviceById.get(d.usb?.parentId))).join(''):`<p class="empty">${widgetCategory==='overview'?'当前没有检测到已连接设备':'当前分类没有检测到已连接设备'}</p>`;
   const issue=orderError||data.widgetOrder?.error;
@@ -269,12 +269,12 @@ function widgetView(){
     <button type="button" data-page="1" aria-label="下一组设备">${svg('chevron')}</button>
   </span>`;
   const content={
-    power:`<section data-widget-card="power" aria-label="供电概览"><button type="button" class="widget-power" id="widgetPower" aria-label="查看供电详情" title="${safe(w.powerUnavailableReason||w.note||'查看输入功率、电池充放电与适配器详情')}"><span class="widget-power-metric"><span>整机耗电</span><strong>${reading.system}</strong></span><span class="widget-power-metric"><span>供电来源</span><span class="widget-source-value" title="${safe(flow.state)}"><strong>${flow.source}</strong>${flow.detail?`<small>${safe(flow.detail)}</small>`:''}</span></span></button>${powerError}</section>`,
+    power:`<section data-widget-card="power" aria-label="供电概览"><button type="button" data-fh-card-control class="widget-power" id="widgetPower" aria-label="查看供电详情" title="${safe(w.powerUnavailableReason||w.note||'查看输入功率、电池充放电与适配器详情')}"><span class="widget-power-metric"><span>整机耗电</span><strong>${reading.system}</strong></span><span class="widget-power-metric"><span>供电来源</span><span class="widget-source-value" title="${safe(flow.state)}"><strong>${flow.source}</strong>${flow.detail?`<small>${safe(flow.detail)}</small>`:''}</span></span></button>${powerError}</section>`,
     devices:`<section class="widget-devices" data-widget-card="devices" aria-label="设备列表">${status}<div class="widget-counts">${filters}</div><div class="widget-section"><span>${heading}${shown}</span><span class="widget-order-notice" role="status">${safe(orderNotice)}</span>${pager}</div>${orderStatus}<div class="widget-device-list" data-axis="${deviceAxis(config)}" data-widget-list-category="${widgetCategory}" role="list" aria-label="设备列表">${items}</div></section>`,
     keyboard:`<section class="widget-keyboard" data-widget-card="keyboard" aria-label="K75 键位模式">${svg('keyboard')}<span>K75 键位</span><strong id="widgetKeyboardMode" role="status">${modeText()}</strong></section>`
   };
   const visible=cards(config).filter(card=>card.visible);
-  return `<main class="widget"><header class="widget-head"><span class="brand-mark">${svg('overview')}</span><strong>${safe(title)}</strong>${visible.some(card=>card.id==='devices')?layoutControl(true):''}<button class="icon-control more" id="widgetOpen" type="button" aria-label="打开外设中心">${svg('dots')}</button></header>${layoutError?'<div class="widget-order-error" role="alert">'+layoutError+'</div>':''}<div class="widget-cards">${visible.map(card=>content[card.id]).join('')||'<p class="empty">可在组件编辑中选择要显示的卡片</p>'}</div></main>${preview?'<span class="preview-tag">演示数据</span>':''}`;
+  return `<main class="widget fh-widget-card"><header class="widget-head fh-widget-card-head"><span class="brand-mark">${svg('overview')}</span><strong>${safe(title)}</strong>${visible.some(card=>card.id==='devices')?layoutControl(true):''}<button class="icon-control more" id="widgetOpen" type="button" aria-label="打开外设中心">${svg('dots')}</button></header>${layoutError?'<div class="widget-order-error" role="alert">'+layoutError+'</div>':''}<div class="widget-cards fh-widget-card-body">${visible.map(card=>content[card.id]).join('')||'<p class="empty">可在组件编辑中选择要显示的卡片</p>'}</div></main>${preview?'<span class="preview-tag">演示数据</span>':''}`;
 }
 function editorView(){
   const conf=widgetContext?.config||{};
@@ -287,13 +287,13 @@ function editorView(){
       <button class="device-order-handle" type="button" data-order-handle="${id}" aria-label="调整${label}的顺序" aria-description="拖动排序，也可使用上下方向键移动，Home 和 End 移到首尾" title="拖动排序，或用上下方向键移动">${svg('grip')}</button>
     </div>`;
   }).join('');
-  return `<main class="editor"><section aria-labelledby="widget-cards-heading"><h2 id="widget-cards-heading">展示内容 <small id="editor-count"></small></h2><p>拖动或点击箭头调整顺序，至少保留一项。</p><div class="editor-cards" role="list" aria-labelledby="widget-cards-heading">${rows}</div></section>
+  return `<main class="editor fh-widget-editor"><section aria-labelledby="widget-cards-heading"><h2 id="widget-cards-heading">展示内容 <small id="editor-count"></small></h2><p>拖动或点击箭头调整顺序，至少保留一项。</p><div class="editor-cards" role="list" aria-labelledby="widget-cards-heading">${rows}</div></section>
     <section class="layout-field" aria-labelledby="layout-title">
       <h2 id="layout-title">设备排列</h2>
       ${layoutControl(false)}
       <p>自动模式下，宽卡片横排，窄卡片纵排。</p>
     </section>
-    <label class="editor-field">功率采样间隔<select id="widget-interval">${powerIntervals.map(n=>`<option value="${n}" ${powerInterval()===n?'selected':''}>${n} 秒</option>`).join('')}</select></label></main>`;
+    <div class="editor-field"><label for="widget-interval">功率采样间隔</label><select id="widget-interval">${powerIntervals.map(n=>`<option value="${n}" ${powerInterval()===n?'selected':''}>${n} 秒</option>`).join('')}</select></div></main>`;
 }
 function editorConfig(){
   const interval=Number(node.querySelector('#widget-interval')?.value||5);
@@ -362,7 +362,18 @@ function redraw(focusId,ensureVisible=false){
   bindOrder(node.querySelector('.editor-cards'),moveCard,()=>false);
   if(surface==='editor'){
     updateEditor();
-    node.querySelector('.editor')?.addEventListener('change',updateEditor);
+    const editor=node.querySelector('.editor');
+    if(editor){
+      // Scope the shared DOM adapter to this render so old listeners go away with the editor.
+      const fields=window.FlowHubCommon?.selects?.mount(editor);
+      const trigger=editor.querySelector('.fh-select-trigger');
+      if(trigger){
+        trigger.id='widget-interval-trigger';
+        editor.querySelector('label[for="widget-interval"]').htmlFor=trigger.id;
+        editor.querySelector('.fh-select-menu').classList.add('fh-floating-surface');
+      }
+      editor.addEventListener('change',()=>{fields?.sync();updateEditor();});
+    }
     node.querySelectorAll('[data-shift]').forEach(button=>button.addEventListener('click',()=>{
       const row=button.closest('[data-order-item]');
       const down=button.dataset.shift==='1';

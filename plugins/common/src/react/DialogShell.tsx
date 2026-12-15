@@ -227,7 +227,7 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
               ) : null}
             </div>
             <IconButton ref={closeButtonRef} label={closeLabel} disabled={closeDisabled}
-              className="text-lg [--fh-icon-button-size:36px]" onClick={() => onOpenChange(false)}>
+              className="fh-panel-close text-lg [--fh-icon-button-size:36px]" onClick={() => onOpenChange(false)}>
               <Icon name="close" />
             </IconButton>
           </header>

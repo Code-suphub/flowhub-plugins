@@ -1,5 +1,5 @@
 import './card-content.css';
-import { formatNumber, formatTimestamp, formatRate, formatUptime,  WidgetCard, WidgetCardBody, StatusLabel } from '@flowhub/plugin-common/react';
+import { ListAction, formatNumber, formatTimestamp, formatRate, formatUptime,  WidgetCard, WidgetCardBody, StatusLabel } from '@flowhub/plugin-common/react';
 import { Trends } from './Trends';
 import { details, orderedKeys, type DetailKey } from './order';
 import { useEffect, useState } from 'react';
@@ -36,10 +36,10 @@ function MachineMetrics({ row, metrics, order, expiryInfo, now, preview }: { row
   const tx = metrics.includes('tx') && <span aria-label={`上传速率 ${rate('tx')}`}>↑ {rate('tx')}</span>;
   const rx = metrics.includes('rx') && <span aria-label={`下载速率 ${rate('rx')}`}>↓ {rate('rx')}</span>;
   const usage = trafficInfo && (trafficInfo.zgoCloudAuth && !preview
-    ? <button type="button" className="traffic-metric traffic-auth" disabled={opening} aria-label={`流量需认证 · ${openError ? '重试打开' : '打开'} ZgoCloud 控制面板`}
+    ? <ListAction appearance="row" className="traffic-metric traffic-auth" disabled={opening} aria-label={`流量需认证 · ${openError ? '重试打开' : '打开'} ZgoCloud 控制面板`}
         title={openError ? '打开失败，请重试或在浏览器访问 server.zgocloud.cc/login' : trafficInfo.hint} onClick={() => void openPanel()}>
         {opening ? '正在打开…' : openError ? '打开失败 · 重试' : trafficInfo.label}
-      </button>
+      </ListAction>
     : <div className="traffic-metric" data-kind={trafficInfo.kind} title={[trafficInfo.title, trafficInfo.hint].filter(Boolean).join(" · ")} aria-label={[trafficInfo.kind === 'usage' ? '流量采集结果' : '', trafficInfo.label, trafficInfo.title, trafficInfo.hint].filter(Boolean).join(" · ")}><b>{metricText(trafficInfo.label)}</b></div>);
   const countdown = expiryInfo && <span className={`expiry ${expiryInfo.expired ? 'expired' : expiryInfo.urgent ? 'urgent' : ''}`} aria-label={expiryInfo.text} title={`到期时间：${formatTimestamp(row.expiresAt!, 'full')}`}>{metricText(expiryInfo.text.replace(/^剩余/, '余'))}</span>;
   const nodes: Record<DetailKey, React.ReactNode> = { traffic: usage, load, uptime, tx, rx, expiry: countdown };

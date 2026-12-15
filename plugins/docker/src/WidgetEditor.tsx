@@ -27,7 +27,7 @@ export function WidgetEditor({context}: {context: HostContext}) {
   if (config.project !== '*' && !projects.includes(config.project)) projects.push(config.project);
   const groups = [{value:'*', label:'全部项目'}, ...projects.filter(Boolean).map(value => ({value, label:value}))];
   if (config.type === 'all') groups.push({value:'',label:'独立容器'});
-  return <main className="docker-widget-editor">
+  return <main className="docker-widget-editor fh-widget-editor">
     <FormSection appearance="plain" legend="容器类型">
       <SegmentedControl label="容器类型" options={types} value={config.type} onChange={type =>
         setConfig({...config,type,project:type==='standalone'||(type==='compose'&&!config.project)?'*':config.project})}/>

@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react';
 import {InfoPopover} from './InfoPopover';
-import { formatGiB, FormSection,SegmentedControl} from '@flowhub/plugin-common/react';
+import { ListAction, formatGiB, FormSection,SegmentedControl} from '@flowhub/plugin-common/react';
 import {summaryLayouts} from './card-preferences';
 import {systemHistoryViews,type SystemHistoryView} from './history-model';
 import {bytes,cpu,startupDiskDisplay} from './model';
@@ -29,8 +29,8 @@ type OpenHistory=(view:SystemHistoryView)=>void;
 function HistoryLabel({view,onOpenHistory,className,title,children}:{view:SystemHistoryView;onOpenHistory?:OpenHistory;className?:string;title?:string;children:ReactNode}) {
   if(!onOpenHistory)return <span className={className} title={title}>{children}</span>;
   const label=`查看${systemHistoryViews[view].label}历史曲线`;
-  return <button type="button" className={className?`widget-history-trigger ${className}`:'widget-history-trigger'} aria-label={label}
-    title={title?`${title} · ${label}`:label} onClick={()=>onOpenHistory(view)}>{children}</button>;
+  return <ListAction appearance="row" className={className?`widget-history-trigger ${className}`:'widget-history-trigger'} aria-label={label}
+    title={title?`${title} · ${label}`:label} onClick={()=>onOpenHistory(view)}>{children}</ListAction>;
 }
 
 export function SystemSummary({system,layout,onOpenHistory}:{system?:SystemInfo;layout:SummaryLayout;onOpenHistory?:OpenHistory}) {

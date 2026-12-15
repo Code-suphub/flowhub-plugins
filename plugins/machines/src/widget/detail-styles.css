@@ -4,3 +4,19 @@
 @import "./palette.css";
 @import "../../ui/widget/detail.css";
 @source "../../../common/src/react";
+
+:root[data-fh-glass-detail] .machine-detail {
+  --fh-divider: color-mix(in srgb, var(--fh-text) 16%, transparent);
+  --fh-border: var(--fh-divider);
+}
+@media (max-width: 560px) {
+  :root[data-fh-glass-detail] .history-toolbar {
+    margin-inline: -12px;
+    padding-inline: 12px;
+    background: var(--fh-panel-fill);
+    -webkit-backdrop-filter: var(--fh-panel-blur);
+    backdrop-filter: var(--fh-panel-blur);
+  }
+}
+:root[data-fh-glass-detail] .chart-head button { background: var(--detail-control); }
+:root[data-fh-glass-detail] .chart-head button:hover { background: var(--fh-card-hover); }

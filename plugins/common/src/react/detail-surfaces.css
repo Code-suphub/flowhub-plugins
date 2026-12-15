@@ -1,0 +1,86 @@
+/* Public detail slots. Layout, filtering and chart scales belong to each page. */
+:root[data-fh-detail] .fh-page-header {
+  box-sizing: border-box;
+  min-height: 56px;
+  height: auto;
+  padding: 11px var(--detail-gutter);
+  background: var(--detail-bar);
+  border-bottom: 1px solid var(--fh-card-line);
+  align-items: center;
+}
+:root[data-fh-detail] :is(.fh-page-header h1, .fh-page-title) {
+  font: 650 var(--fh-size-title)/1.3 var(--fh-font);
+  letter-spacing: -.018em;
+  margin: 0;
+}
+:root[data-fh-detail] .fh-page-header :is(button[data-fh-variant], .fh-icon-button, .fh-detail-actions > a) {
+  min-height: 32px;
+  border-radius: 9px;
+  font-size: var(--fh-size-caption);
+  font-weight: 550;
+}
+:root[data-fh-detail] .fh-page-header :is(button[data-fh-variant="secondary"], .fh-icon-button, .fh-detail-actions > a) {
+  background: var(--detail-control);
+  border: 1px solid var(--fh-card-line);
+  color: var(--fh-text);
+}
+:root[data-fh-detail] .fh-page-header :is(button[data-fh-variant="secondary"], .fh-icon-button):enabled:hover,
+:root[data-fh-detail] .fh-page-header .fh-detail-actions > a:hover { background: var(--fh-card-hover); }
+:root[data-fh-detail] :is(.fh-page-header .fh-tabs__list, .fh-trend-toolbar .fh-tabs__list, .fh-segments) {
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--detail-control);
+  height: auto;
+}
+:root[data-fh-detail] :is(.fh-page-header, .fh-trend-toolbar, .fh-segments) :is(.fh-tabs__trigger, label span, button[aria-pressed]) {
+  border-radius: 7px;
+  font-size: var(--fh-size-caption);
+  min-height: 26px;
+}
+:root[data-fh-detail] :is(.fh-page-header, .fh-trend-toolbar, .fh-segments)
+  :is(.fh-tabs__trigger[aria-selected=true], input:checked + span, button[aria-pressed=true]) {
+  background: var(--fh-card-pressed);
+  box-shadow: inset 0 0 0 1px var(--fh-card-line);
+  color: var(--fh-text);
+  font-weight: 650;
+}
+:root[data-fh-detail] :is(.fh-search-input > input, .fh-toolbar--plain .fh-select__trigger) {
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--detail-control);
+  min-height: 32px;
+  font-size: var(--fh-size-caption);
+}
+:root[data-fh-detail] :is(.fh-section-title, .fh-trend-toolbar h2) {
+  font-size: var(--fh-size-body);
+  color: var(--fh-text);
+}
+:root[data-fh-detail] .fh-detail-tile {
+  background: var(--detail-tile);
+  border: 1px solid var(--detail-edge);
+  border-radius: 12px;
+}
+:root[data-fh-detail] .fh-detail-tile:enabled:hover {
+  background: var(--fh-card-hover);
+  border-color: var(--fh-card-line);
+}
+:root[data-fh-detail] :is(.fh-segments button, .fh-tabs__trigger):focus-visible {
+  outline: 2px solid var(--fh-accent);
+  outline-offset: -2px;
+}
+:root[data-fh-detail] .fh-toolbar--plain {
+  gap: 8px 12px;
+  font-size: var(--fh-size-body);
+}
+:root[data-fh-detail] .fh-table-wrap {
+  --fh-grid-header: var(--detail-control);
+  --fh-grid-hover: var(--fh-card-hover);
+  --fh-grid-line: var(--fh-card-line);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-fh-detail] .fh-table-wrap tbody tr:hover { background: var(--fh-grid-hover); }
+:root[data-fh-glass-detail] .fh-table-wrap {
+  background: var(--detail-tile);
+  border-color: var(--detail-edge);
+}
+:root[data-fh-glass-detail] .fh-table-wrap thead { background: var(--fh-grid-header); }
