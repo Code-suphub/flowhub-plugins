@@ -159,8 +159,8 @@ test('copying a log command quotes the context and target without running it',as
   assert.equal(s.copies[0],"docker --context 'team'\\''s local' logs --tail 300 --timestamps '"+'a'.repeat(64)+"'");
   await wait(()=>s.button('已复制'));
   assert.equal(s.doc.querySelector('.docker-notice'),null);
-  await delay(1550);
-  assert.ok(s.button('复制日志命令'));
+  await delay(1500);
+  await wait(()=>s.button('复制日志命令'));
   assert.equal(s.calls.some(call=>/operate|terminal_open/.test(call.method)),false);
 });
 

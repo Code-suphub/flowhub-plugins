@@ -1,3 +1,4 @@
+import { formatBytes, formatPercent } from '@flowhub/plugin-common/format';
 import type {ApplicationState,CodexContextQuery,Config,ContextEntry,Group,GroupDetail,GroupSummary,Identity,PageContexts,Process,RankingOrder,RankingSnapshot,RankingSort,ScriptActivity,Snapshot,StatusSnapshot,Sort,SortOrder,SystemInfo} from './types';
 import {cardRowLimit} from './card-preferences';
 
@@ -73,10 +74,7 @@ export function sampleContexts(kind:'arc'|'codex',snapshot=sampleSnapshot(),requ
   return {kind,mapping:'process-linked',at:snapshot.at,unmappedProcesses:2,diagnostics:{state:'ready',at:snapshot.at,writerServers:kind==='codex'?1:undefined,hint:kind==='codex'?'模拟对话子进程关联，不包含共享界面内存。':'模拟任务管理器映射，同一 PID 不重复相加。'},hint:'只读模拟关联数据；未关联不代表零占用。',entries,
     codexPage:kind==='codex'?{scope,offset:0,search,previousOffset:null,nextOffset:null}:null};
 }
-export const bytes = (value:number|null|undefined) => {
-  if (value == null || !Number.isFinite(value)) return '—';
-  return value >= 1073741824 ? `${(value/1073741824).toFixed(2)} GiB` : `${(value/1048576).toFixed(0)} MiB`;
-};
+export const bytes = (value:number|null|undefined) => formatBytes(value,'memory');
 export function startupDiskDisplay(disk:SystemInfo['startupDisk']) {
   if(!disk)return undefined;
   const {totalBytes,availableBytes}=disk;
@@ -93,7 +91,7 @@ export function accountingDisplay(group:Pick<Partial<Group>,'appPath'|'origin'|'
   if(group.systemAccounting)return {available:false,text:'暂不可读',hint:'已找到应用资源组，但本次未能读取完整记账；稍后采样会重试。'};
   return {available:false,text:'未获取',hint:'尚未取得运行中主程序的资源组；可能仅有后台组件，或应用主程序无法核验。'};
 }
-export const cpu = (value:number|null|undefined) => value == null || !Number.isFinite(value) ? '采样中' : `${value.toFixed(1)}%`;
+export const cpu = (value:number|null|undefined) => formatPercent(value,1,'采样中');
 export const processName = (p:Process) => p.displayName || p.name;
 export function matchesProcess(p:Process,q:string) {
   return [p.name,p.displayName??'',p.executable,p.launchExecutable??'',p.terminalOwner?.executable??'',p.cwd,p.parentName,String(p.pid),String(p.ppid),p.avd,p.runtimeProject?.name??'',p.runtimeProject?.root??'',p.runtimeProject?.entry??''].some(s=>s.toLocaleLowerCase().includes(q));

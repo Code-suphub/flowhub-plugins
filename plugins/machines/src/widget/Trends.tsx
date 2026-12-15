@@ -1,6 +1,6 @@
 import { usageLevel } from './level';
 import { previewHistory } from './preview-history';
-import { Sparkline } from '@flowhub/plugin-common/react';
+import { formatPercent, Sparkline } from '@flowhub/plugin-common/react';
 import { useEffect, useState } from 'react';
 import { gauges, orderedKeys, type GaugeKey } from './order';
 import type { WidgetRow } from './types';
@@ -12,7 +12,7 @@ function Trend({ row, metric, read, minute, preview }: { row: WidgetRow; metric:
   const [points, setPoints] = useState<Sample[]>([]);
   const sample = row.values?.[metric];
   const value = sample != null && Number.isFinite(sample) ? sample : null;
-  const label = value != null ? Math.round(value) + '%' : '—';
+  const label = formatPercent(value, 0);
   const level = usageLevel(value);
   const status = { missing: '暂无数据', normal: '正常', warning: '占用偏高', critical: '占用过高' }[level];
   // One request per visible series per minute, regardless of canvas snapshot refreshes.

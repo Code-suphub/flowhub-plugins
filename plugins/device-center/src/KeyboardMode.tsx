@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import { DetailActions, Disclosure,InlineNotice,Button,HelpPopover,Input} from '@flowhub/plugin-common/react';
+import { pollWhileVisible, DetailActions, Disclosure,InlineNotice,Button,HelpPopover,Input} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 
 type Mode='mac'|'windows';
@@ -33,9 +33,13 @@ export function KeyboardMode({api,id}:{api:Api;id:string}) {
    }catch{if(alive&&revision===generation.current)setReading({status:'unavailable'});}
    finally{busy=false;}
   }
-  void read(true);
-  const timer=setInterval(()=>void read(),3000);
-  return ()=>{alive=false;clearInterval(timer);clearTimeout(retry);};
+  let first=true;
+  const stop=pollWhileVisible(3000,()=>{
+   const followUp=first;
+   first=false;
+   return read(followUp);
+  });
+  return ()=>{alive=false;stop();clearTimeout(retry);};
  },[api,id]);
 
  async function run(operation:()=>Promise<void>){

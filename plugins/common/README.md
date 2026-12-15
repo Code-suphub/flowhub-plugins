@@ -259,3 +259,12 @@ pnpm --filter @flowhub/plugin-common run test
 `Icon` 包含 cpu、memory、disk、load、swap、rx、tx 等监控图标，默认 16px。请为外层图标按钮提供可访问名称。
 
 `Select` 和 `Combobox` 使用共同的列表定位逻辑。优先在滚动容器中展示，空间不足时借助原生 popover 保持弹窗内部的焦点与主题。操作菜单和帮助提示共享视口边界计算。四者都使用 `fh-floating-surface` 读取宿主面板材质，在资源监控的「控件与浮层」预览里可以切换明暗主题、材质和窗口宽度。
+
+### 自动刷新、读取状态与弹窗
+
+- 在 effect 里 `return pollWhileVisible(3000, read)`。隐藏时停止定时器，重新显示立即读取，慢请求期间跳过定时触发，恢复可见时最多补读一次。传 `{immediate:false}` 可跳过首次读取。业务层负责捕获读取错误、忽略过期响应、协调手动刷新。倒计时与有副作用的操作不使用它。
+- `<LoadFeedback loading={pending} initialLabel="正在读取…" hasData={!!result} error={error} retry={reload}/>` 只展示提示，数据视图由调用方保持挂载。刷新同一对象失败时保留旧数据并明确标注。切换对象时先核对标识，避免串用前一条结果。
+- 纯数据模块从 `@flowhub/plugin-common/format` 引入 `formatPercent`、`formatBytes` 等。百分比传实际百分数，保留零和多核 CPU 超过 100% 的读数。内存使用二进制 MiB/GiB，镜像大小使用十进制 MB/GB。
+- `DialogShell` 的 Escape 只向父级请求关闭。保存中传 `closeDisabled`，有未保存内容时可先确认再更新 `open`。关闭后回到原入口，避免重新打开时被上一次的回焦打断。
+
+可在资源监控公共组件预览的「表格与弹层 → 反馈与详情」切换加载、过期和失败状态，并点击「重新读取」。

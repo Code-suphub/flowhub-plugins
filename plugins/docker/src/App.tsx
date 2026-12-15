@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent} from 'react';
 import {
+  pollWhileVisible,
   Button, Icon, RefreshButton, Checkbox, ConfirmDialog, IconButton, EmptyState, Field, FormSection, HelpPopover, Input,
   DetailList, MetricSummary, InlineNotice, SideNavigation, DisclosureButton, ListAction, DetailActions, StatusDot, StatusLabel, PageHeader, SearchInput, Select, Tabs,
 } from '@flowhub/plugin-common/react';
@@ -256,7 +257,7 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
     finally {inFlight.current = false; setLoading(false);if(refreshQueued.current){refreshQueued.current=false;setListReload(value=>value+1);}}
   }, [activeApi, data.context, operationBusy, scope, notify]);
 
-  useEffect(() => {void refresh(); const timer = window.setInterval(() => {if (!document.hidden) void refresh();}, settings.refreshSeconds * 1000); return () => window.clearInterval(timer);}, [refresh, settings.refreshSeconds,listReload]);
+  useEffect(() => pollWhileVisible(settings.refreshSeconds * 1000, refresh), [refresh, settings.refreshSeconds, listReload]);
   useEffect(() => {try {localStorage.setItem(groupOrderKey, JSON.stringify(groupOrders));} catch { /* sorting remains available for this session */ }}, [groupOrders]);
   useEffect(() => {
     if (appliedInitial.current || !data.context) return;

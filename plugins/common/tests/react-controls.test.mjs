@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { DetailActions, DisclosureButton, ListAction, SideNavigation, formatGiB, formatTimestamp, formatUptime, formatRate, Combobox, HistoryChart, historyAxis, Icon, DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { pollWhileVisible, LoadFeedback, DialogShell, formatBytes, formatPercent, DetailActions, DisclosureButton, ListAction, SideNavigation, formatGiB, formatTimestamp, formatUptime, formatRate, Combobox, HistoryChart, historyAxis, Icon, DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -901,4 +901,92 @@ test("列表按钮转发焦点，分组展开和详情操作不提交外层表�
   assert.ok(group.querySelector("button").disabled);
   await click(toggle);
   assert.ok(group.hidden);
+});
+
+test("自动刷新在隐藏时停表，恢复时合并请求，卸载后不补发", async () => {
+  const timers = new Map();
+  let id = 0;
+  window.setInterval = callback => { timers.set(++id, callback); return id; };
+  window.clearInterval = key => timers.delete(key);
+  function hide(hidden) {
+    Object.defineProperty(document,"hidden",{configurable:true,value:hidden});
+    document.dispatchEvent(new window.Event("visibilitychange"));
+  }
+  hide(true);
+  const reads = [];
+  const stop = pollWhileVisible(1000, () => new Promise(resolve => reads.push(resolve)));
+  assert.equal(timers.size,0);
+  assert.equal(reads.length,0);
+  hide(false);
+  assert.equal(timers.size,1);
+  timers.get(id)();
+  assert.equal(reads.length,1);
+  hide(true);
+  assert.equal(timers.size,0);
+  hide(false);
+  hide(true);
+  hide(false);
+  assert.equal(reads.length,1);
+  reads[0]();
+  await Promise.resolve();
+  assert.equal(reads.length,2);
+  hide(true);
+  hide(false);
+  stop();
+  reads[1]();
+  await Promise.resolve();
+  hide(false);
+  assert.equal(timers.size,0);
+  assert.equal(reads.length,2);
+});
+
+test("首次读取、已有内容刷新与失败重试使用相同状态提示", async () => {
+  let retries=0;
+  const view=(loading,hasData,error)=>h(LoadFeedback,{loading,hasData,error,initialLabel:"正在读取…",retry:()=>retries++});
+  await render(view(true,false));
+  assert.equal(query('[role="status"]').textContent,"正在读取…");
+  await render(view(true,true));
+  assert.equal(query(".fh-notice"),null);
+  await render(view(false,true,"读取失败"));
+  assert.match(query('[role="status"]').textContent,/上次成功/);
+  await click(query("button"));
+  assert.equal(retries,1);
+  await render(view(true,false,"读取失败"));
+  assert.ok(query("button").disabled);
+  assert.equal(query('[role="alert"]').textContent,"读取失败");
+});
+
+test("弹窗取消只发关闭请求，父组件可先确认草稿，再关闭并回焦", async () => {
+  window.HTMLDialogElement.prototype.showModal = function() { this.open=true; this.querySelector("button").focus(); };
+  window.HTMLDialogElement.prototype.close = function() { this.open=false; };
+  let requests=0;
+  const view=open=>h("main",null,h("button",{id:"owner"},"编辑"),
+    h(DialogShell,{open,title:"编辑内容",onOpenChange:next=>{assert.equal(next,false);requests++;}},h("input")));
+  await render(view(false));
+  const owner=query("#owner");
+  owner.focus();
+  await render(view(true));
+  await frame();
+  const dialog=query("dialog");
+  const cancel=new window.Event("cancel",{cancelable:true});
+  await act(()=>dialog.dispatchEvent(cancel));
+  assert.equal(cancel.defaultPrevented,true);
+  assert.equal(requests,1);
+  assert.ok(dialog.open);
+  await render(view(false));
+  await frame();
+  assert.equal(document.activeElement,owner);
+  assert.equal(requests,1);
+});
+
+test("百分比允许多核读数，内存和镜像分别使用二进制和十进制", () => {
+  assert.equal(formatPercent(0),"0.0%");
+  assert.equal(formatPercent(182.57),"182.6%");
+  assert.equal(formatPercent(99.9,0),"100%");
+  assert.equal(formatPercent(null,1,"采样中"),"采样中");
+  assert.equal(formatPercent(-1),"—");
+  assert.equal(formatBytes(0,"memory"),"0 MiB");
+  assert.equal(formatBytes(1024**3,"memory"),"1.00 GiB");
+  assert.equal(formatBytes(10**9,"decimal"),"1.00 GB");
+  assert.equal(formatBytes(NaN,"decimal","未知"),"未知");
 });

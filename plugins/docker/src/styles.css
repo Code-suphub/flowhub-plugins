@@ -115,8 +115,7 @@
 .docker-log-tools .fh-search-input {flex:1 1 140px}
 .docker-copy-log-command {min-inline-size:100px;white-space:nowrap}
 .docker-log-status {display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:36px;margin-top:10px;color:var(--docker-muted);font-size:11px}
-.docker-log-error {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:8px;color:var(--docker-danger);font-size:12px;line-height:1.7}
-.docker-log-error > button {flex-shrink:0}
+.docker-log-error {margin-top:8px}
 .docker-log-output {height:300px; min-height:260px; margin-top:13px; resize:vertical; background:var(--docker-panel)!important; color:var(--docker-ink)!important; font:11px/1.8 ui-monospace, SFMono-Regular, Menlo, monospace!important}
 .docker-terminal {min-width:0; padding-top:12px}
 .docker-terminal-toolbar {display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px}

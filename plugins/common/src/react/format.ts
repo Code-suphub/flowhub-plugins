@@ -20,6 +20,24 @@ export function formatTimestamp(at: number | undefined | null, style: TimeStyle 
   return formatter.format(at);
 }
 
+/** Machine memory uses binary units. Docker reports image sizes in decimal units. */
+export function formatBytes(bytes: number | null | undefined, scale: "memory" | "decimal", fallback = "—") {
+  if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return fallback;
+  if (scale === "memory") {
+    return bytes >= 1024 ** 3 ? formatGiB(bytes, "B", 2) + " GiB" : (bytes / 1024 ** 2).toFixed(0) + " MiB";
+  }
+  const units = ["B", "kB", "MB", "GB", "TB"];
+  let unit = 0;
+  while (unit < units.length - 1 && bytes >= 1000 ** (unit + 1)) unit++;
+  return (bytes / 1000 ** unit).toFixed(unit ? 2 : 0) + " " + units[unit];
+}
+
+/** Values are already percentages. Per-process CPU can exceed 100% on multi-core machines. */
+export function formatPercent(value: number | null | undefined, digits: 0 | 1 | 2 = 1, fallback = "—") {
+  if (value == null || !Number.isFinite(value) || value < 0) return fallback;
+  return value.toFixed(digits) + "%";
+}
+
 /** Return just the number so the caller can place a single GiB label after a ratio. */
 export function formatGiB(value: number | null | undefined, source: "B" | "KiB", digits: 0 | 1 | 2 = 1) {
   if (value == null || !Number.isFinite(value) || value < 0) return "—";

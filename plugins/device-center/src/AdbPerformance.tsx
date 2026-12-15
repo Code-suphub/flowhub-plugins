@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import { formatGiB, Button} from '@flowhub/plugin-common/react';
+import { formatPercent, formatGiB, Button} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {time} from './model';
 import {AdbPerformanceHistory} from './AdbPerformanceHistory';
@@ -45,7 +45,7 @@ export function AdbPerformance({api,id,online=true}:{api:Api;id:string;online?:b
    </Button>
   </div>
   {sample?<dl className="dc-telemetry-readings">
-   <div><dt>CPU 使用率</dt><dd>{sample.cpuPercent==null?'—':sample.cpuPercent+'%'}</dd></div>
+   <div><dt>CPU 使用率</dt><dd>{formatPercent(sample.cpuPercent)}</dd></div>
    <div><dt>内存占用</dt><dd>{memory?<>{formatGiB(memory.usedKiB,'KiB')} <small>GiB</small></>:'—'}</dd>{memory?<dd className="dc-telemetry-reading-note">共 {formatGiB(memory.totalKiB,'KiB')} GiB</dd>:null}</div>
    <div><dt>内部存储</dt><dd>{storage?<>{formatGiB(storage.usedKiB,'KiB')} <small>GiB</small></>:'—'}</dd>{storage?<dd className="dc-telemetry-reading-note">共 {formatGiB(storage.totalKiB,'KiB')} GiB{storage.totalKiB>0?` · ${(100*storage.usedKiB/storage.totalKiB).toFixed(1)}%`:null}<br/>可用 {formatGiB(storage.availableKiB,'KiB')} GiB</dd>:null}</div>
   </dl>:<p className="dc-telemetry-status" role={online&&!busy?'alert':'status'}>{reply.status==='unavailable'?reply.error:'正在读取 CPU、内存和存储…'}</p>}

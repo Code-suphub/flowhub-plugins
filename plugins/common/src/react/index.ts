@@ -1,5 +1,7 @@
 import "./control-surfaces.css";
-export { formatGiB, formatRate, formatTimestamp, formatUptime } from "./format";
+export { pollWhileVisible } from "./visible-poll";
+export { LoadFeedback } from "./LoadFeedback";
+export { formatBytes, formatPercent, formatGiB, formatRate, formatTimestamp, formatUptime } from "./format";
 
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { DialogActions, type DialogActionsProps } from "./DialogActions";

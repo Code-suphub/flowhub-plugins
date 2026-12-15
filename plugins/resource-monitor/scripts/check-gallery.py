@@ -39,6 +39,12 @@ def check_panel(page, width, theme, material, reduced=False):
     check_fill(button(dialog, "保存"), False)
     page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
+    expect(button(sample, "对话框")).to_be_focused()
+    button(sample, "对话框").press("Enter")
+    expect(field).to_be_focused()
+    button(dialog, "取消").click()
+    expect(dialog).to_have_count(0)
+    expect(button(sample, "对话框")).to_be_focused()
 
     button(sample, "显示设置").click()
     combo = sample.locator("#preview-app")
@@ -56,7 +62,7 @@ def check_panel(page, width, theme, material, reduced=False):
     expect(combo).to_be_hidden()
 
     button(sample, "反馈与详情").click()
-    expect(sample.locator('.fh-notice [role="alert"]')).to_contain_text("读取失败")
+    expect(sample.locator('.fh-notice[data-tone="warning"] [role="status"]')).to_contain_text("读取失败（仍显示上次成功读取的结果）")
     button(sample, "重新读取").click()
     expect(sample.locator('.fh-notice [role="status"]')).to_have_text("已获取最新数据")
     expect(sample.get_by_text("1.3 MB/s", exact=True)).to_be_visible()

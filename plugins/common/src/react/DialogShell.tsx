@@ -76,6 +76,7 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
     const bodyRef = useRef<HTMLDivElement | null>(null);
     const previousActiveElement = useRef<HTMLElement | null>(null);
     const wasOpen = useRef(false);
+    const focusCycle = useRef(0);
     const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
     useEffect(() => () => {
@@ -83,7 +84,7 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
       const previous = previousActiveElement.current;
       if (!wasOpen.current) return;
       window.requestAnimationFrame(() => {
-        if (document.activeElement === document.body && previous?.isConnected) previous.focus();
+        if (document.activeElement === document.body && previous?.isConnected) previous.focus({ preventScroll: true });
       });
     }, []);
 
@@ -95,13 +96,16 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
         previousActiveElement.current = document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null;
+        const cycle = ++focusCycle.current;
         dialog.showModal();
         // A mounted dialog keeps its scroll offset between openings. Reset it
         // once, before initial focus can scroll a specific control into view.
         if (bodyRef.current) bodyRef.current.scrollTop = 0;
         wasOpen.current = true;
         window.requestAnimationFrame(() => {
-          if (!dialog.open) return;
+          if (cycle !== focusCycle.current || !dialog.open || !dialog.isConnected) return;
+          // Do not steal focus from another modal opened in the same frame.
+          if (document.activeElement?.closest("dialog[open]") !== dialog && document.activeElement !== document.body) return;
           const target =
             (initialFocusRef && "current" in initialFocusRef
               ? initialFocusRef.current
@@ -118,10 +122,12 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
 
       if (!open && wasOpen.current) {
         wasOpen.current = false;
+        const cycle = ++focusCycle.current;
+        const previous = previousActiveElement.current;
         window.requestAnimationFrame(() => {
           // Do not steal focus from a menu/dialog opened immediately after closing.
-          if (document.activeElement === document.body || dialog.contains(document.activeElement)) {
-            if (previousActiveElement.current?.isConnected) previousActiveElement.current.focus();
+          if (cycle === focusCycle.current && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
+            if (previous?.isConnected) previous.focus({ preventScroll: true });
           }
         });
       }
@@ -141,7 +147,10 @@ export const DialogShell = forwardRef<HTMLDialogElement, DialogShellProps>(
       event.stopPropagation();
       if (closeDisabled) event.preventDefault();
       onCancel?.(event);
-      if (!event.defaultPrevented) onOpenChange(false);
+      if (event.defaultPrevented) return;
+      // Native Escape must not bypass the owner's pending/unsaved-change decision.
+      event.preventDefault();
+      onOpenChange(false);
     }
 
     function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>): void {

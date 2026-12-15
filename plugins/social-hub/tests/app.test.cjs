@@ -15,6 +15,39 @@ before(async () => {
   bundle = result.output.find(file => file.fileName === 'social-hub.js').code;
 });
 
+test('message retry preserves the current thread and never shows it for another contact', async t => {
+  const ui = setup(t);
+  await ui.ready();
+  const items = [conversation('a','甲'),conversation('b','乙')];
+  ui.response(ui.calls('connectors')[0],connectors);
+  ui.response(ui.calls('conversations')[0],items);
+  await wait(()=>ui.calls('messages').length===1);
+  const reply=text=>({conversationId:'a',items:[{id:'demo',author:'甲',direction:'in',text}]});
+  ui.response(ui.calls('messages')[0],reply('先前内容'));
+  const body=()=>ui.document.querySelector('.social-hub__thread-body').textContent;
+  await wait(()=>body().includes('先前内容'));
+  const refresh = [...ui.document.querySelectorAll('.social-hub__header-actions button')].find(button => button.textContent.trim() === '刷新');
+  assert.ok(refresh && !refresh.disabled);
+  refresh.click();
+  await wait(()=>ui.calls('messages').length===2);
+  assert.match(body(),/先前内容/);
+  ui.response(ui.calls('connectors')[1],connectors);
+  ui.response(ui.calls('conversations')[1],items);
+  ui.response(ui.calls('messages')[1],null,'暂时离线');
+  await wait(()=>body().includes('重试读取消息'));
+  assert.match(body(),/先前内容/);
+  ui.document.querySelector('.social-hub__thread-body button').click();
+  await wait(()=>ui.calls('messages').length===3);
+  assert.equal(ui.calls('conversations').length,2);
+  ui.document.querySelectorAll('.social-hub__conversation')[1].click();
+  await wait(()=>ui.calls('messages').length===4);
+  assert.doesNotMatch(body(),/先前内容/);
+  ui.response(ui.calls('messages')[2],reply('迟到的回复'));
+  ui.response(ui.calls('messages')[3],{conversationId:'b',items:[]});
+  await wait(()=>body().includes('暂无消息'));
+  assert.doesNotMatch(body(),/迟到的回复/);
+});
+
 const connectors = {items: [{id:'douyin', name:'抖音', mode:'待配置 Client Key', available:true}]};
 function conversation(id, contact) {
   return {id, platform:'douyin', platformName:'抖音', account:'演示账号', title:'商品咨询',

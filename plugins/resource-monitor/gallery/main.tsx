@@ -1,7 +1,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Modal, Table, Switch} from 'antd';
-import { Checkbox, Select, DropdownMenu, HelpPopover, SideNavigation, DisclosureButton, ListAction, DetailActions, formatTimestamp, formatRate, formatUptime, Button, Combobox, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import { LoadFeedback, Checkbox, Select, DropdownMenu, HelpPopover, SideNavigation, DisclosureButton, ListAction, DetailActions, formatTimestamp, formatRate, formatUptime, Button, Combobox, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
 import {LayoutSample} from './LayoutSample';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
@@ -187,14 +187,12 @@ function FeedbackSample() {
         options={[{value:'loading',label:'加载中'},{value:'empty',label:'无数据'},
           {value:'error',label:'失败'},{value:'stale',label:'过期'},{value:'success',label:'正常'}]}/>
     </FormSection>
-    {state==='loading'?<InlineNotice tone="progress" appearance="plain">正在读取设备…</InlineNotice>:
+    {state==='loading'?<LoadFeedback loading hasData={false} initialLabel="正在读取设备…"/>:
       state==='empty'?<EmptyState size="compact" appearance="plain" title="暂无连接事件" description="设备连接发生变化后会在这里记录。"/>:
       <>
         {state==='success'?<InlineNotice tone="success">已获取最新数据</InlineNotice>:
-          <InlineNotice tone={state==='error'?'error':'warning'}
-            action={<Button size="xs" onClick={()=>setState('success')}>重新读取</Button>}>
-            {state==='error'?'读取失败，以下为上次采集结果。':'数据已过期，建议重新读取。'}
-          </InlineNotice>}
+          <LoadFeedback loading={false} hasData initialLabel="正在读取设备…"
+            error={state==='error'?'读取失败':'数据已过期'} retryLabel="重新读取" retry={()=>setState('success')}/>}
         {state==='error'&&<RequestDetails error={sampleError}/>}
         <FormSection appearance="plain" legend="详情布局">
           <SegmentedControl label="详情布局" value={layout} onChange={setLayout}

@@ -15,7 +15,11 @@ function load(name, globals = {}) {
   return exports;
 }
 
-const model = load('model');
+const format = load('../../common/src/react/format');
+const model = load('model', {require(name) {
+  assert.equal(name, '@flowhub/plugin-common/format');
+  return format;
+}});
 
 test('untagged images use their real digest or ID rather than a placeholder tag', () => {
   const id='sha256:'+'a'.repeat(64),digest='sha256:'+'b'.repeat(64);

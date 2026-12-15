@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import { formatTimestamp, Button,Checkbox,CopyButton,HelpPopover,SearchInput,Textarea} from '@flowhub/plugin-common/react';
+import { pollWhileVisible, LoadFeedback, formatTimestamp, Button,Checkbox,CopyButton,HelpPopover,SearchInput,Textarea} from '@flowhub/plugin-common/react';
 import type {ManagementApi} from './api';
 import {emptyLogs,type LogState} from './log-state';
 
@@ -25,12 +25,9 @@ export function ContainerLogs({api,context,id,available,busy,cached,onRemember}:
     alive.current=true;pending.current=false;setLoading(false);if(!document.hidden)void refresh();
     return()=>{alive.current=false;request.current++;onRemember(context,id,latest.current);};
   },[refresh,context,id,onRemember]);
-  useEffect(()=>{
-    const visible=()=>{if(!document.hidden && (auto || !latest.current.updatedAt))void refresh();};
-    document.addEventListener('visibilitychange',visible);
-    const timer=auto?window.setInterval(()=>{if(!document.hidden)void refresh();},3000):undefined;
-    return()=>{document.removeEventListener('visibilitychange',visible);if(timer!==undefined)window.clearInterval(timer);};
-  },[auto,refresh]);
+  useEffect(()=>pollWhileVisible(auto ? 3000 : 0, async()=>{
+    if(auto || !latest.current.updatedAt) await refresh();
+  },{immediate:false}),[auto,refresh]);
   useLayoutEffect(()=>{
     const node=output.current;if(!node)return;
     if(tail)node.scrollTop=node.scrollHeight;else node.scrollTop=scroll.current;
@@ -42,8 +39,10 @@ export function ContainerLogs({api,context,id,available,busy,cached,onRemember}:
   const command='docker --context '+quote(context)+' logs --tail 300 --timestamps '+quote(id);
   return <div className="docker-logs">
     <div className="docker-log-tools"><SearchInput type="search" aria-label="过滤日志" placeholder="过滤日志内容" value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/><Checkbox checked={auto} onChange={setAuto} label="每 3 秒刷新" disabled={!available}/><Checkbox checked={tail} onChange={setTail} label="跟随最新"/><Button size="sm" disabled={loading || busy || !available} onClick={()=>void refresh()}>刷新日志</Button><CopyButton size="xs" variant="secondary" className="docker-copy-log-command" text={command} label="复制日志命令"/><HelpPopover label="日志范围说明">显示最近 300 行，stdout 与 stderr 分段展示，最多各读取 512 KiB。自动刷新为轮询；向上滚动会暂停跟随，原文和筛选留在当前页面内存中。</HelpPopover></div>
-    <div className="docker-log-status"><span role="status">{loading?'正在读取日志…':updatedAt?'更新于 '+formatTimestamp(updatedAt):'尚未读取日志'}{query?' · '+visible.split('\n').filter(Boolean).length+' 行匹配':''}</span>{!tail?<Button size="sm" onClick={()=>setTail(true)}>回到最新</Button>:null}</div>
-    {error || !available?<div className="docker-log-error" role="alert"><span>{!available?'容器已不在当前列表中。':error}{text?' 当前显示上次成功读取的日志。':''}</span>{available?<Button size="sm" disabled={loading || busy} onClick={()=>void refresh()}>重试日志</Button>:null}</div>:null}
-    <Textarea ref={output} readOnly aria-label="容器运行日志" value={visible} placeholder={loading?'正在读取日志…':query?'暂无匹配日志':'暂无日志'} className="docker-log-output" onScroll={event=>{const node=event.currentTarget;scroll.current=node.scrollTop;latest.current.scrollTop=node.scrollTop;const follows=node.scrollHeight-node.clientHeight-node.scrollTop<=12;setTail(previous=>previous===follows?previous:follows);onRemember(context,id,{...latest.current,tail:follows});}}/>
+    <div className="docker-log-status"><span role="status">{updatedAt?'更新于 '+formatTimestamp(updatedAt):loading||error?'':'尚未读取日志'}{query?' · '+visible.split('\n').filter(Boolean).length+' 行匹配':''}</span>{!tail?<Button size="sm" onClick={()=>setTail(true)}>回到最新</Button>:null}</div>
+    <LoadFeedback className="docker-log-error" initialLabel="正在读取日志…" hasData={!!updatedAt}
+      loading={loading || busy} error={available ? error : '容器已不在当前列表中。'}
+      retryLabel="重试日志" retry={available ? refresh : undefined}/>
+    <Textarea ref={output} readOnly aria-label="容器运行日志" value={visible} placeholder={loading||error||!available?'':query?'暂无匹配日志':'暂无日志'} className="docker-log-output" onScroll={event=>{const node=event.currentTarget;scroll.current=node.scrollTop;latest.current.scrollTop=node.scrollTop;const follows=node.scrollHeight-node.clientHeight-node.scrollTop<=12;setTail(previous=>previous===follows?previous:follows);onRemember(context,id,{...latest.current,tail:follows});}}/>
   </div>;
 }

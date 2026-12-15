@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import { DetailActions, InlineNotice, formatTimestamp, Button, ConfirmDialog, DialogActions, DialogShell,EmptyState,Field,HelpPopover,Input,Select} from '@flowhub/plugin-common/react';
+import { pollWhileVisible, LoadFeedback, DetailActions, InlineNotice, formatTimestamp, Button, ConfirmDialog, DialogActions, DialogShell,EmptyState,Field,HelpPopover,Input,Select} from '@flowhub/plugin-common/react';
 import type {MailAccount,MailProvider,MailStatus,TwofaApi} from './api';
 import {CodeCopyButton} from './CodeCopyButton';
 
@@ -72,20 +72,18 @@ export function MailCodes({api}:{api:TwofaApi}) {
   const [remove,setRemove]=useState<MailAccount>();
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const [loadError,setLoadError]=useState('');
+  const [reading,setReading]=useState(true);
   const [revision,refresh]=useState(0);
   useEffect(()=>{
-    let alive=true,reading=false;
+    let alive=true;
     async function tick(){
-      if(document.hidden||reading)return;
-      reading=true;
+      setReading(true);
       try{const next=await api.mailStatus();if(alive){setData(next);setLoadError('');}}
       catch(error){if(alive)setLoadError(message(error));}
-      finally{reading=false;}
+      finally{if(alive)setReading(false);}
     }
-    void tick();
-    const timer=setInterval(()=>void tick(),2000);
-    document.addEventListener('visibilitychange',tick);
-    return()=>{alive=false;clearInterval(timer);document.removeEventListener('visibilitychange',tick);};
+    const stop=pollWhileVisible(2000,tick);
+    return()=>{alive=false;stop();};
   },[api,revision]);
 
   async function disconnect() {
@@ -104,7 +102,9 @@ export function MailCodes({api}:{api:TwofaApi}) {
     </div>
     {api.preview?<p className="twofa-preview" role="status">只读预览 · 请在 FlowHub 中连接邮箱</p>:null}
     {data?.accounts.some(account=>account.credentialsMissing)?<InlineNotice tone="warning" className="mb-3">邮箱地址已保留。请点“更新授权”，补填一次客户端授权码；之后会自动收件。</InlineNotice>:null}
-    {loadError?<InlineNotice tone="error" className="mb-3">{loadError}</InlineNotice>:!data?<InlineNotice tone="progress" appearance="plain">正在读取邮箱连接…</InlineNotice>:null}
+    <LoadFeedback initialLabel="正在读取邮箱连接…" hasData={!!data} className="mb-3"
+      error={loadError} loading={reading} retryLabel="重试读取邮箱"
+      retry={()=>refresh(value=>value+1)}/>
     {data?.accounts.length?<ul className="mail-list" aria-label="已连接邮箱">
       {data.accounts.map(account=><li className="mail-row" key={account.address}>
         <div className="mail-label"><strong>{account.address}</strong><span className="muted">{account.credentialsMissing?'请补填客户端授权码':statusLabels[account.status]}</span></div>

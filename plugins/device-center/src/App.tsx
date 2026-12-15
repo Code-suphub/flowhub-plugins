@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
-import {InlineNotice,MetricSummary,DetailList,Button,DialogShell,EmptyState,HelpPopover,ItemCount,PageHeader,FilterBar,RefreshButton,useCopyAction,writeClipboard,Tabs} from '@flowhub/plugin-common/react';
+import { pollWhileVisible, InlineNotice,MetricSummary,DetailList,Button,DialogShell,EmptyState,HelpPopover,ItemCount,PageHeader,FilterBar,RefreshButton,useCopyAction,writeClipboard,Tabs} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {DeviceArt,Icon} from './Icons';
 import {AdbPreferenceEditor} from './AdbPreferenceEditor';
@@ -106,7 +106,7 @@ export function App({api}:{api:Api}) {
  const scrollRef=useRef<HTMLDivElement>(null),scrolls=useRef<Record<Page,number>>({devices:0,power:0,events:0});
  const stale=isStale(snapshot,clock);
  useEffect(()=>{
-  let alive=true,inflight=false,timer:ReturnType<typeof setInterval>|undefined;
+  let alive=true,inflight=false,stopPolling:(()=>void)|undefined;
   async function load(force=false,seconds=5,adbOnly=false) {
    if(inflight||!alive)return;inflight=true;setBusy(true);
    try {
@@ -129,11 +129,11 @@ export function App({api}:{api:Api}) {
    if(['power','events'].includes(target||''))setPage(target as Page);
    else if(['bluetooth','usb','display','adb'].includes(target||'')){setPage('devices');setFilter(target as Category);}
    requestedDevice.current=selection.deviceId;
-   void load(false,seconds);
+   stopPolling?.();
+   stopPolling=pollWhileVisible(seconds*1000,()=>{setClock(Date.now());return load(false,seconds);});
    void api.request<Artwork>('device_icons').then(value=>{if(alive&&value?.icons&&typeof value.icons==='object')setArtwork(value);}).catch(()=>{});
-   clearInterval(timer);timer=setInterval(()=>{setClock(Date.now());if(!document.hidden)void load(false,seconds);},seconds*1000);
   });
-  return ()=>{alive=false;clearInterval(timer);unsubscribe();reload.current=()=>{};};
+  return ()=>{alive=false;stopPolling?.();unsubscribe();reload.current=()=>{};};
  },[api]);
  useEffect(()=>{if(scrollRef.current)scrollRef.current.scrollTop=scrolls.current[page];},[page]);
  useEffect(()=>{

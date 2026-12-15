@@ -418,7 +418,7 @@ try{
  await parent('window.__qa.performanceReply={status:"read",sampledAt:Date.now(),cpuPercent:0,memory:null,storage:null}');
  await click('[aria-label="设备性能"] .dc-button');
  await wait('document.querySelector(\'[aria-label="设备性能"]\').textContent.includes("—")');
- await check('document.querySelector(\'[aria-label="设备性能"] dd\').textContent==="0%"','ADB resample preserves real zero and partial data');
+ await check('document.querySelector(\'[aria-label="设备性能"] dd\').textContent==="0.0%"','ADB resample preserves real zero and partial data');
  await check('[...document.querySelectorAll(\'[aria-label="设备性能"] dd\')].slice(1).every(e=>e.textContent==="—")','missing memory and storage remain unknown instead of showing zero');
  await parent('window.__qa.performanceReply={status:"read",sampledAt:Date.now(),cpuPercent:null,memory:null,storage:{usedKiB:50331648,totalKiB:134217728,availableKiB:83886080,mountPoint:"/data/user/0"}}');
  await click('[aria-label="设备性能"] .dc-button');

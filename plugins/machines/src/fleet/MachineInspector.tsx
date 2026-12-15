@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DetailActions, formatTimestamp, InlineNotice, StatusLabel, Button, EmptyState, Select, Tabs } from '@flowhub/plugin-common/react';
+import { formatUptime, DetailActions, formatTimestamp, InlineNotice, StatusLabel, Button, EmptyState, Select, Tabs } from '@flowhub/plugin-common/react';
 import type { MachinesApi } from '../api/machines';
 import type { HistoryJob } from '../history/types';
 import { TimeSeriesChart } from '../monitoring/TimeSeriesChart';
@@ -76,7 +76,7 @@ export function MachineInspector({ host, metric, interval, now, api, active, job
           <dl className="machine-inspector__facts"><div><dt>最近采集</dt><dd data-status={status}><StatusLabel tone={collectionTone[status]}>{labels[status]}</StatusLabel>{metric?.at ? ` · ${formatTimestamp(metric.at)}` : ''}</dd></div><div><dt>连接状态</dt><dd>在任务与会话中查看</dd></div></dl>
           {metric?.error ? <p className="machine-inspector__error" role="alert">{metric.error}</p> : null}
           <div className="machine-inspector__metrics">{([['cpu', 'CPU'], ['memory', '内存'], ['disk', '根磁盘']] as const).map(([key, label]) => <div key={key}><span>{label}</span><strong>{Number.isFinite(values?.[key]) ? values![key].toFixed(1) : '—'}{Number.isFinite(values?.[key]) ? <small>%</small> : null}</strong><div className="machine-inspector__track"><span style={{ width: `${Math.min(100, Math.max(0, values?.[key] ?? 0))}%` }} /></div></div>)}</div>
-          <dl className="machine-inspector__facts"><div><dt>运行时长</dt><dd>{Number.isFinite(values?.uptime) ? `${Math.floor(values!.uptime / 86400)} 天 ${Math.floor(values!.uptime % 86400 / 3600)} 时` : '—'}</dd></div><div><dt>系统负载</dt><dd>{Number.isFinite(values?.load) ? values!.load.toFixed(2) : '—'}</dd></div></dl>
+          <dl className="machine-inspector__facts"><div><dt>运行时长</dt><dd>{formatUptime(values?.uptime)}</dd></div><div><dt>系统负载</dt><dd>{Number.isFinite(values?.load) ? values!.load.toFixed(2) : '—'}</dd></div></dl>
           <InspectorHistory api={api} hostId={host.id} active={active && tab === 'overview'} />
         </Tabs.Panel>
         <Tabs.Panel value="connection" forceMount><dl className="machine-inspector__facts"><div><dt>连接标识</dt><dd>{host.alias}</dd></div><div><dt>方式</dt><dd>{host.bastion ? '堡垒机 / 共享会话' : 'SSH'}</dd></div><div><dt>权限</dt><dd>{host.readOnly ? '仅查询' : '按配置授权'}</dd></div></dl><p>查看详情不会建立连接；可打开现有配置查看和测试。</p><Button size="sm" disabled={disabled} onClick={() => onAction('connection')}>管理连接配置</Button></Tabs.Panel>

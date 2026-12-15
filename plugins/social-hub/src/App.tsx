@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState, type FormEvent} from "react";
-import { ListAction, InlineNotice, Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
+import { LoadFeedback, ListAction, InlineNotice, Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
 import type {AuthorizeParams, Connector, Conversation, Message, SocialHubApi} from "./api";
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "操作失败，请重试";
@@ -115,7 +115,9 @@ export function App({api}: {api: SocialHubApi}) {
   const [connectors, setConnectors] = useState<Connector[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [thread, setThread] = useState<{id:string; messages:Message[]}>();
+  const [retryList, setRetryList] = useState(0);
+  const [retryThread, setRetryThread] = useState(0);
   const [query, setQuery] = useState("");
   const [connectorsLoading, setConnectorsLoading] = useState(true);
   const [conversationsLoading, setConversationsLoading] = useState(true);
@@ -144,6 +146,7 @@ export function App({api}: {api: SocialHubApi}) {
 
   useEffect(() => {
     let active = true;
+    setConversationsLoading(true);
     setLoadError("");
     async function loadConversations() {
       try {
@@ -161,7 +164,7 @@ export function App({api}: {api: SocialHubApi}) {
     const timer = search ? setTimeout(() => void loadConversations(), searchDelay) : undefined;
     if (!search) void loadConversations();
     return () => {active = false; clearTimeout(timer);};
-  }, [api, search, refreshKey]);
+  }, [api, search, refreshKey, retryList]);
 
   useEffect(() => {
     if (!notice) return;
@@ -174,7 +177,7 @@ export function App({api}: {api: SocialHubApi}) {
   const sendError = selectedId ? sendErrors[selectedId] ?? "" : "";
 
   useEffect(() => {
-    setMessages([]);
+    setThread(current => current?.id === selectedId ? current : undefined);
     setThreadError("");
     setMessagesLoading(Boolean(selectedId));
     if (!selectedId) {
@@ -182,11 +185,11 @@ export function App({api}: {api: SocialHubApi}) {
     }
     let active = true;
     api.listMessages(selectedId)
-      .then(result => {if (active) setMessages(result.items);})
+      .then(result => {if (active) setThread({id:selectedId,messages:result.items});})
       .catch(error => {if (active) setThreadError(errorMessage(error));})
       .finally(() => {if (active) setMessagesLoading(false);});
     return () => {active = false;};
-  }, [api, selectedId, refreshKey]);
+  }, [api, selectedId, refreshKey, retryThread]);
 
   async function send(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -238,9 +241,9 @@ export function App({api}: {api: SocialHubApi}) {
         </div>
         <SearchInput type="search" aria-label="搜索会话" placeholder="搜索联系人或内容" value={query}
           onChange={event => setQuery(event.target.value)} onClear={() => setQuery("")}/>
-        {conversationsLoading ? <InlineNotice tone="progress" appearance="plain">正在读取会话…</InlineNotice> : null}
-        {loadError ? <InlineNotice tone="error">{loadError}</InlineNotice> : null}
-        {!conversationsLoading && (!loadError || conversations.length > 0)
+        <LoadFeedback loading={conversationsLoading} hasData={conversations.length>0} error={loadError}
+          initialLabel="正在读取会话…" retryLabel="重试读取会话" retry={()=>setRetryList(v=>v+1)}/>
+        {conversations.length > 0 || (!conversationsLoading && !loadError)
           ? <ConversationList items={conversations} selectedId={selectedId} onSelect={id => {setSelectedId(id); setSendErrors(current => ({...current, [id]: ""}));}}/>
           : null}
       </section>
@@ -251,7 +254,9 @@ export function App({api}: {api: SocialHubApi}) {
             <div className="min-w-0"><h2 id="thread-heading">{selected.title}</h2><p className="social-hub__muted">{selected.platformName} · {selected.contact}</p></div>
           </div>
           <div className="social-hub__thread-body">
-            {messagesLoading ? <InlineNotice tone="progress" appearance="plain">正在读取消息…</InlineNotice> : threadError ? <InlineNotice tone="error">{threadError}</InlineNotice> : <MessageThread messages={messages}/>}
+            <LoadFeedback loading={messagesLoading} hasData={thread?.id===selectedId} error={threadError}
+              initialLabel="正在读取消息…" retryLabel="重试读取消息" retry={()=>setRetryThread(v=>v+1)}/>
+            {thread?.id===selectedId && <MessageThread messages={thread.messages}/>}
           </div>
           <form className="social-hub__composer" onSubmit={send}>
             <Field label="回复草稿" htmlFor="social-reply">

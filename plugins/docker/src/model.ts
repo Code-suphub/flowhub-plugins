@@ -1,8 +1,9 @@
+import {formatBytes, formatTimestamp} from '@flowhub/plugin-common/format';
 import type {Container, ImageSummary, Scope} from './api';
 
 export function formatDate(value?: string | null, fallback = '尚未启动'): string {
   const timestamp = value ? Date.parse(value) : NaN;
-  return Number.isFinite(timestamp) && timestamp > 0 ? new Date(timestamp).toLocaleString() : fallback;
+  return Number.isFinite(timestamp) && timestamp > 0 ? formatTimestamp(timestamp, 'full', fallback) : fallback;
 }
 
 export const statusLabels: Record<string, string> = {
@@ -30,9 +31,7 @@ export function imageDeleteLabel(reference: string): string {
 }
 
 export function formatImageBytes(bytes: number | null): string {
-  if (bytes === null || !Number.isFinite(bytes) || bytes < 0) return '未知';
-  const unit = Math.min(4, Math.max(0, Math.floor(Math.log10(bytes || 1) / 3)));
-  return (bytes / 1000 ** unit).toFixed(unit ? 2 : 0) + ' ' + ['B', 'kB', 'MB', 'GB', 'TB'][unit];
+  return formatBytes(bytes, 'decimal', '未知');
 }
 
 export function filterContainers(containers: Container[], scope: Scope, query: string, onlyIssues: boolean): Container[] {
