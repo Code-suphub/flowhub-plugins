@@ -79,6 +79,4 @@
   .social-hub__message {max-width:90%}
 }
 
-@media not (prefers-reduced-transparency: reduce) {
-  :root[data-fh-glass-detail] .social-hub { background: transparent; }
-}
+:root[data-fh-glass-detail] .social-hub { background: transparent; }
