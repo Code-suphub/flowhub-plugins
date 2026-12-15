@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import { formatTimestamp, Button,Pagination,Select,StatusDot} from '@flowhub/plugin-common/react';
+import { ListAction, formatTimestamp, Button,Pagination,Select,StatusDot} from '@flowhub/plugin-common/react';
 import {CopyAction} from './CopyAction';
 import {InfoPopover} from './InfoPopover';
 import {SearchInput} from './SearchInput';
@@ -142,7 +142,7 @@ export function CodexContexts({contexts,rows,unassigned,busy,canOpen,read,inspec
             return <tr key={row.id} className="codex-conversation" role="row">
               <td className="codex-conversation-name" role="cell">
                 {row.liveProcesses.length||liveOwners.length
-                  ? <button type="button" className="name-link context-title" title={row.title} aria-haspopup="dialog" onClick={()=>inspect(row.id)}>{row.title}</button>
+                  ? <ListAction className="name-link context-title" title={row.title} aria-haspopup="dialog" onClick={()=>inspect(row.id)}>{row.title}</ListAction>
                   : <span className="context-title" title={row.title}>{row.title}</span>}
                 {row.detail?<div className="codex-conversation-directory">
                   <span className="muted codex-conversation-path" title={row.detail}>{row.detail}</span>

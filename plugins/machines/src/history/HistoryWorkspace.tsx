@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { formatTimestamp, Button, DataTable, EmptyState, Pagination, Combobox, SearchInput, Select, Toolbar } from '@flowhub/plugin-common/react';
+import { ListAction, formatTimestamp, Button, DataTable, EmptyState, Pagination, Combobox, SearchInput, Select, Toolbar } from '@flowhub/plugin-common/react';
 import type { DataTableColumn } from '@flowhub/plugin-common/react';
 import type { HistoryHost, HistoryJob, HistoryResponse, HistoryWorkspaceProps } from './types';
 import { HistoryInspector, historyIdentity } from './HistoryInspector';
@@ -74,7 +74,7 @@ export function HistoryWorkspace({ api, active = true, onOpenMachine, onRefillCo
     finally { setCancelling(false); }
   }, [api, busy, key]);
   const columns = useMemo<DataTableColumn<HistoryJob>[]>(() => [
-    { key: 'command', header: '命令', className: 'history-react__command-cell', render: job => <button type="button" className="history-react__inspect" data-history-job={job.id} aria-pressed={job.id === selectedId} onClick={event => inspect(job, event.currentTarget)}>{job.commandPreview || (job.kind === 'collect' ? '指标采集' : '远程命令')}<small>查看输出</small></button> },
+    { key: 'command', header: '命令', className: 'history-react__command-cell', render: job => <ListAction appearance="row" className="history-react__inspect" data-history-job={job.id} aria-pressed={job.id === selectedId} onClick={event => inspect(job, event.currentTarget)}>{job.commandPreview || (job.kind === 'collect' ? '指标采集' : '远程命令')}<small>查看输出</small></ListAction> },
     { key: 'target', header: '目标', render: job => <span className="history-react__target"><strong>{hosts.find(host => host.id === job.hostId)?.name ?? job.alias}</strong><small>{job.alias}</small></span> },
     { key: 'status', header: '结果', render: job => <JobStatus className="history-react__status" status={job.status}/> },
     { key: 'started', header: '开始时间', render: job => <time>{formatTimestamp(job.startedAt, 'full')}</time> },

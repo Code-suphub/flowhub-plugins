@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Empty,Tag} from 'antd';
-import { formatTimestamp, Disclosure} from '@flowhub/plugin-common/react';
+import { DisclosureButton, formatTimestamp, Disclosure} from '@flowhub/plugin-common/react';
 import {RequestDetails} from './RequestDetails';
 import {applicationIdentity,useApplications} from './applications';
 import {displayError,errorText,RequestError} from './errors';
@@ -89,7 +89,7 @@ export function AuthorizationRecords({api,observations,selectedEventId,stale,ena
   return <div className="script-records">
     {!observations.length?<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="尚未观察到系统认证窗口"/>:null}
     {observations.map(item=><section className="script-record" key={item.id}>
-      <button className="script-record-toggle" aria-expanded={id===item.id} onClick={()=>setId(id===item.id?undefined:item.id)}><span className="script-record-summary"><strong>{item.requestApp?'钥匙串访问 · '+item.requestApp:item.administratorName?`管理员认证 · ${item.launcherName?`${item.launcherName} → `:''}${item.administratorName}`:'系统认证窗口 · 来源待核实'}</strong><span className="muted text-xs">{formatTimestamp(item.firstSeen)} · 窗口 {item.windowId}{item.launcherName?'':` · ${item.candidateCount} 条同时段脚本线索`}</span></span><span className="script-record-state"><Tag color={item.visible&&!stale?'blue':undefined}>{stale?'待核实':item.visible?'可见':'最近未见'}</Tag><span className="muted text-xs">{id===item.id?'收起':'详情'}</span></span></button>
+      <DisclosureButton className="script-record-toggle" expanded={id===item.id} onClick={()=>setId(id===item.id?undefined:item.id)}><span className="script-record-summary"><strong>{item.requestApp?'钥匙串访问 · '+item.requestApp:item.administratorName?`管理员认证 · ${item.launcherName?`${item.launcherName} → `:''}${item.administratorName}`:'系统认证窗口 · 来源待核实'}</strong><span className="muted text-xs">{formatTimestamp(item.firstSeen)} · 窗口 {item.windowId}{item.launcherName?'':` · ${item.candidateCount} 条同时段脚本线索`}</span></span><span className="script-record-state"><Tag color={item.visible&&!stale?'blue':undefined}>{stale?'待核实':item.visible?'可见':'最近未见'}</Tag><span className="muted text-xs">{id===item.id?'收起':'详情'}</span></span></DisclosureButton>
       {id===item.id?<div className="script-record-detail">
         {item.administratorName&&!item.requestApp?<AdministratorDetails name={item.administratorName} authorization={event?.id===item.id?event.administrator:undefined}/>
           :<p className="muted text-xs mb-2">{item.requestApp?'应用名取自系统钥匙串弹窗。脚本线索单独列出。':'窗口由系统 SecurityAgent 展示。下面仅为当时的脚本线索，不是已确认的发起方。'}</p>}

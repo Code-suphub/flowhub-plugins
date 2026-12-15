@@ -4,7 +4,7 @@ import {AuthorizationRecords,useScriptObserver} from './ScriptObservation';
 import {RequestDetails} from './RequestDetails';
 import {displayError,errorText,RequestError} from './errors';
 import type {DisplayError} from './errors';
-import { formatTimestamp, Toolbar,Button,RefreshButton} from '@flowhub/plugin-common/react';
+import { DisclosureButton, formatTimestamp, Toolbar,Button,RefreshButton} from '@flowhub/plugin-common/react';
 import {AppMark,applicationIdentity,useApplications} from './applications';
 import type {Api,ScriptActivity,ScriptNode} from './types';
 
@@ -57,11 +57,11 @@ export function ScriptDrawer({api,onClose,selectedEventId}:{api:Api;onClose:()=>
         const sourceName=record.source?applicationIdentity(record.source,applications).name:'来源未确认';
         const open=expanded===record.id;
         return <section key={record.id} className="script-record">
-          <button className="script-record-toggle" aria-expanded={open} aria-label={`${sourceName} · ${record.process.name} · PID ${record.process.pid}`} onClick={()=>setExpanded(open?undefined:record.id)}>
+          <DisclosureButton className="script-record-toggle" expanded={open} aria-label={`${sourceName} · ${record.process.name} · PID ${record.process.pid}`} onClick={()=>setExpanded(open?undefined:record.id)}>
             <AppMark name={record.source?sourceName:'?'} application={record.source?.appPath?applications[record.source.appPath]:undefined}/>
             <span className="script-record-summary"><strong>{sourceName}</strong><span className="muted text-xs">{record.process.name} · PID {record.process.pid} · {date(record.process.started/1000)} 启动</span></span>
             <span className="script-record-state"><Tag color={record.running&&!stale?'blue':undefined}>{stale?'待核实':record.running?'运行中':'最近未见'}</Tag><span className="muted text-xs">{open?'收起':'详情'}</span></span>
-          </button>
+          </DisclosureButton>
           <p className="muted text-xs mt-2">{record.source?.evidence??'父链或应用来源不足以确认'} · 最近采集 {date(record.lastSeen)}</p>
           {open?<div className="script-record-detail">
             <h3 className="text-xs mb-2">采集到的启动链</h3>

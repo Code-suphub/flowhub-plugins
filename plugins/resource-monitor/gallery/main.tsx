@@ -1,7 +1,7 @@
 import {Fragment,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Modal, Table} from 'antd';
-import {formatTimestamp, formatRate, formatUptime, Button, Combobox, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
+import { SideNavigation, DisclosureButton, ListAction, DetailActions, formatTimestamp, formatRate, formatUptime, Button, Combobox, Icon, HistoryChart, historyAxis, DetailList, EmptyState, FormSection, InlineNotice, DataTable, DialogActions, Field, Input, DialogShell, ItemCount, StatusLabel, SettingRow, PageHeader, ConfirmDialog, SortableSettingsList, FilterBar, CopyButton, SegmentedControl, Toolbar} from '@flowhub/plugin-common/react';
 import {LayoutSample} from './LayoutSample';
 import {Theme} from '../src/App';
 import {ResourceDrawer} from '../src/ResourceDrawer';
@@ -48,16 +48,55 @@ function Gallery() {
       </Toolbar>
     </PageHeader>
     <SegmentedControl label="预览页面" value={page} onChange={setPage} options={[
-      {value:'table',label:'表格与弹层'},{value:'history',label:'整机趋势'},{value:'series',label:'采样曲线'},{value:'editor',label:'组件设置'},
+      {value:'table',label:'表格与弹层'},{value:'browse',label:'列表与详情'},{value:'history',label:'整机趋势'},{value:'series',label:'采样曲线'},{value:'editor',label:'组件设置'},
     ]}/>
     <div className="stage" data-mode={mode}>
       <iframe ref={frame} onLoad={syncMaterial} title="正式组件交互示例" src={src.href} style={{width}}/>
     </div>
     <p>模拟数据 · {page==='history'?'切换整机指标和时间范围，聚焦曲线后可用方向键查看采样。':
+      page==='browse'?'切换分组、收起列表或选择应用，标记只在本次预览中保留。':
       page==='series'?'用方向键或悬停查看读数。清空与恢复只影响本页的模拟记录。':
       page==='editor'?'调整显示指标和顺序，卡片随草稿更新。切换页面将重置草稿。':
       '点击列名排序，窄窗内可横向滚动，按 Esc 关闭弹层。'}</p>
   </main>;
+}
+
+function BrowseSample() {
+  const [filter,setFilter]=useState('all');
+  const [expanded,setExpanded]=useState(true);
+  const [selected,setSelected]=useState(rows[0]);
+  const [marked,setMarked]=useState<string[]>([]);
+  const active=rows.filter(row=>row.cpu>=2);
+  const visible=filter==='all'?rows:active;
+  const pinned=marked.includes(selected.name);
+  return <Theme>
+    <PageHeader title="应用列表" className="sample-header"><ItemCount value={visible.length}/></PageHeader>
+    <section className="sample-body browse-sample">
+      <SideNavigation mode="pages" label="应用范围" value={filter} onChange={next=>{
+        setFilter(next);
+        setExpanded(true);
+        setSelected((next==='all'?rows:active)[0]);
+      }} items={[{value:'all',label:'全部应用',count:rows.length},{value:'active',label:'CPU ≥ 2%',count:active.length}]}/>
+      <section>
+        <DisclosureButton expanded={expanded} aria-controls="apps" onClick={()=>setExpanded(!expanded)}>运行中的应用</DisclosureButton>
+        <div id="apps" hidden={!expanded}>
+          {visible.map(row=><ListAction appearance="row" key={row.name} aria-pressed={row===selected} onClick={()=>setSelected(row)}>
+            {row.name}<span>{row.cpu}%</span>
+          </ListAction>)}
+        </div>
+      </section>
+      <section aria-label="应用详情">
+        <strong>{selected.name}</strong>
+        <DetailList>{metrics.map(m=><Fragment key={m.key}><dt>{m.label}</dt><dd>{selected[m.key]}{m.unit}</dd></Fragment>)}</DetailList>
+        <DetailActions label="应用操作">
+          <Button size="sm" aria-pressed={pinned} onClick={()=>setMarked(pinned?marked.filter(name=>name!==selected.name):[...marked,selected.name])}>
+            {pinned?'取消关注':'关注应用'}
+          </Button>
+          <Button size="sm" variant="danger" disabled={!marked.length} onClick={()=>setMarked([])}>清空关注</Button>
+        </DetailActions>
+      </section>
+    </section>
+  </Theme>;
 }
 
 function SeriesSample() {
@@ -256,4 +295,4 @@ if (sample) {
 }
 const page=params.get('page');
 createRoot(document.getElementById('root')!).render(!sample?<Gallery/>:
-  page==='series'?<SeriesSample/>:page==='history'||page==='editor'?<Theme><LayoutSample editor={page==='editor'}/></Theme>:<Sample/>);
+  page==='browse'?<BrowseSample/>:page==='series'?<SeriesSample/>:page==='history'||page==='editor'?<Theme><LayoutSample editor={page==='editor'}/></Theme>:<Sample/>);

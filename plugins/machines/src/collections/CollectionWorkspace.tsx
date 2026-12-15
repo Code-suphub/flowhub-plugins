@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { formatTimestamp, Button, DialogShell, EmptyState, HelpPopover } from '@flowhub/plugin-common/react';
+import { DisclosureButton, formatTimestamp, Button, DialogShell, EmptyState, HelpPopover } from '@flowhub/plugin-common/react';
 import type { MachinesApi } from '../api/machines';
 import type { HistoryHost, HistoryJob, HistoryJobDetail } from '../history/types';
 import { JobStatus } from '../history/JobStatus';
@@ -26,11 +26,10 @@ function CollectionRow({ job, api }: { job: HistoryJob; api: MachinesApi | null 
 
   const unsupported = /仅支持 Linux|基础指标采集当前/i.test(detail?.stderr ?? '');
   return <li className="collections__row">
-    <button type="button" className="collections__toggle" aria-expanded={expanded} aria-controls={outputId} onClick={() => setExpanded(value => !value)}>
+    <DisclosureButton className="collections__toggle" expanded={expanded} aria-controls={outputId} onClick={() => setExpanded(value => !value)}>
       <JobStatus className="collections__status" status={job.status}/>
       <time dateTime={new Date(job.startedAt).toISOString()}>{formatTimestamp(job.startedAt, 'full')}</time>
-      <span aria-hidden="true">{expanded ? '−' : '+'}</span>
-    </button>
+    </DisclosureButton>
     <div id={outputId} hidden={!expanded} className="collections__output">
       {!job.finishedAt ? <p role="status">{job.status === 'queued' ? '等待采集…' : '正在采集…'}</p>
         : !api ? <p>当前环境无法读取采集详情。</p>

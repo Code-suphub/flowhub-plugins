@@ -45,6 +45,16 @@ function setup(t,{narrow=false,preview=false,widget=false}={}){
   return {w,doc,state,calls,copies,intervals,sample,button,click,fill,type,nav,select,heading,ready,logs};
 }
 
+test('navigation reflects the current page and resource counts', async t=>{
+  const s=setup(t);
+  await s.ready();
+  const images=s.nav('镜像');
+  assert.ok(images.querySelector('.fh-side-nav__count'));
+  s.click(images);
+  await wait(()=>images.getAttribute('aria-current')==='page');
+  assert.equal(s.doc.querySelectorAll('.docker-scope-nav [aria-current="page"]').length,1);
+});
+
 test('image pull keeps draft on failure, guards IME and duplicate start, and can continue behind resource navigation',async t=>{
   const s=setup(t);s.state.handlers.image_pull_status=async()=>({job:null});await s.ready();s.click(s.nav('镜像'));await wait(()=>s.button('＋ 拉取镜像') && !s.button('＋ 拉取镜像').disabled);s.click(s.button('＋ 拉取镜像'));
   await wait(()=>s.doc.querySelector('#docker-pull-reference'));s.type('#docker-pull-reference','nginx:stable');let finish;

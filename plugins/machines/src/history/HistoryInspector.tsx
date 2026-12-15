@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { formatTimestamp, Button, CopyButton, Tabs } from '@flowhub/plugin-common/react';
+import { DetailActions, formatTimestamp, Button, CopyButton, Tabs } from '@flowhub/plugin-common/react';
 import type { MachinesApi } from '../api/machines';
 import type { HistoryJob, HistoryJobDetail } from './types';
 
@@ -52,7 +52,7 @@ export function HistoryInspector({ api, job, active, onClose, onOpenMachine, onR
       {state?.loading || !detail.finishedAt ? <p role="status">{detail.finishedAt ? '正在刷新输出…' : '任务执行中，正在等待结果…'}</p> : null}
       <Tabs value={channel} onValueChange={setChannel}><Tabs.List aria-label="输出通道"><Tabs.Trigger value="stdout">标准输出</Tabs.Trigger><Tabs.Trigger value="stderr">标准错误{detail.stderr ? ' · 有内容' : ''}</Tabs.Trigger></Tabs.List><Tabs.Panel value="stdout"><pre className="history-inspector__output">{detail.stdout || '（无标准输出）'}</pre></Tabs.Panel><Tabs.Panel value="stderr"><pre className="history-inspector__output">{detail.stderr || '（无标准错误）'}</pre></Tabs.Panel></Tabs>
     </>}
-    <div className="history-inspector__actions"><CopyButton key={channel} text={output ?? ''} label="复制输出" size="sm" variant="secondary" disabled={!detail} />{onOpenMachine ? <Button size="sm" onClick={() => onOpenMachine(job.hostId)}>打开机器</Button> : null}{onRefillCommand ? <Button size="sm" variant="primary" disabled={!detail?.command} onClick={() => { if (detail?.command) onRefillCommand(detail); }}>重新填入命令</Button> : null}</div>
+    <DetailActions label="执行记录操作" className="history-inspector__actions"><CopyButton key={channel} text={output ?? ''} label="复制输出" size="sm" variant="secondary" disabled={!detail} />{onOpenMachine ? <Button size="sm" onClick={() => onOpenMachine(job.hostId)}>打开机器</Button> : null}{onRefillCommand ? <Button size="sm" variant="primary" disabled={!detail?.command} onClick={() => { if (detail?.command) onRefillCommand(detail); }}>重新填入命令</Button> : null}</DetailActions>
     {detail?.command?.includes('[已隐藏]') ? <p className="history-inspector__muted">命令含隐藏字段，回填后请补全并确认目标再执行。</p> : null}
   </aside>;
 }

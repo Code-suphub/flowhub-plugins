@@ -4,8 +4,7 @@ dialog.collections { width: min(660px, calc(100vw - 24px)); max-height: calc(100
 .collections__list { list-style: none; margin: 10px 0 0; padding: 0; }
 .collections__row { border-bottom: 1px solid var(--fh-border,#294336); }
 .collections__row:last-child { border-bottom: 0; }
-.collections__toggle { display: flex; align-items: center; width: 100%; gap: 12px; padding: 12px 0; background: transparent; border: 0; border-radius: 0; color: var(--fh-text,#dce9e0); text-align: left; font: inherit; cursor: pointer; }
-.collections__toggle:focus-visible { outline: 1px solid var(--fh-accent,#a9e0b8); outline-offset: 2px; }
+.collections__toggle { display: flex; width: 100%; gap: 12px; padding: 12px 0; }
 .collections__toggle time { flex: 1; min-width: 0; color: var(--fh-muted,#91a99a); font-size: 12px; overflow-wrap: anywhere; }
 .collections__status { min-width: 4em; font-size: 12px; }
 .collections__output { padding-bottom: 12px; color: var(--fh-muted,#91a99a); font-size: 12px; }

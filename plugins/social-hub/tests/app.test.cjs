@@ -127,7 +127,7 @@ test('connector failures leave conversations usable, with one persistent demo ma
   const main = ui.document.querySelector('main');
   assert.equal([...main.textContent.matchAll(/演示数据|未授权/g)].length, 2);
   assert.equal(main.querySelector('.social-hub__demo-pill').textContent.trim(), '● 演示数据 · 未授权');
-  assert.equal(main.querySelector('.social-hub__conversation').getAttribute('aria-pressed'), 'true');
+  assert.equal(main.querySelector('.social-hub__conversation.fh-list-action').getAttribute('aria-pressed'), 'true');
   main.querySelector('.social-hub__error-banner button').click();
   await wait(() => ui.calls('connectors').length === 2 && ui.calls('conversations').length === 2);
 });

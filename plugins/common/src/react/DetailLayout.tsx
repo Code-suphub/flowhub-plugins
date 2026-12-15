@@ -11,6 +11,15 @@ export interface DetailLayoutProps extends ComponentPropsWithoutRef<"section"> {
   footer?: ReactNode;
 }
 
+export interface DetailActionsProps extends Omit<ComponentPropsWithoutRef<"div">, "role" | "aria-label"> {
+  label: string;
+}
+
+/** Preserve DOM and tab order, including the caller's menus and confirmation triggers. */
+export function DetailActions({ label, className, ...props }: DetailActionsProps) {
+  return <div {...props} className={cx("fh-detail-actions", className)} role="group" aria-label={label} />;
+}
+
 /** The chart or table stays in the page's own scroll container. */
 export function DetailLayout({ header, headerClassName, summary, children, footer, className, ...props }: DetailLayoutProps) {
   return <section {...props} className={cx("fh-detail-layout", className)}>

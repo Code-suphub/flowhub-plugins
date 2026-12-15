@@ -18,3 +18,13 @@
   }
   .fh-trend-toolbar > * { min-width: 0; max-width: 100%; }
 }
+
+.fh-detail-actions:where(:not([hidden])) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.fh-detail-actions > :is(button,a) { max-width: 100%; }
+.fh-detail-actions > [data-fh-variant=danger]:not(:first-child) { margin-inline-start: auto; }

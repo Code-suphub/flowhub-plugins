@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { formatUptime, formatTimestamp, StatusLabel, Button, Checkbox, DataTable, ConfirmDialog, DropdownMenu, Combobox, SearchInput, cx } from '@flowhub/plugin-common/react';
+import { ListAction, formatUptime, formatTimestamp, StatusLabel, Button, Checkbox, DataTable, ConfirmDialog, DropdownMenu, Combobox, SearchInput, cx } from '@flowhub/plugin-common/react';
 import { collectionTone } from './status';
 import { MachineInspector } from './MachineInspector';
 import './inspector.css';
@@ -91,7 +91,7 @@ function MetricValue({ value, unit, muted = false }: MetricValueProps) {
 
 function HostIdentity({ host, inspected, onInspect }: { host: FleetHost; inspected: boolean; onInspect: (button: HTMLButtonElement) => void }) {
   return (
-    <button type="button" className="fleet__inspect" data-inspect-host={host.id} aria-pressed={inspected} aria-label={`查看 ${host.name} 的详情`} onClick={event => onInspect(event.currentTarget)}>
+    <ListAction appearance="row" className="fleet__inspect" data-inspect-host={host.id} aria-pressed={inspected} aria-label={`查看 ${host.name} 的详情`} onClick={event => onInspect(event.currentTarget)}>
     <span className="fleet__identity" title={host.alias ? `连接标识：${host.alias}` : undefined}>
       <strong>
         {host.name}
@@ -99,7 +99,7 @@ function HostIdentity({ host, inspected, onInspect }: { host: FleetHost; inspect
       </strong>
       <small><span data-host-group>{host.group}</span>{host.group ? ' · ' : ''}<code>{host.alias}</code></small>
     </span>
-    </button>
+    </ListAction>
   );
 }
 

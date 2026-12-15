@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState, type FormEvent} from "react";
-import { InlineNotice, Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
+import { ListAction, InlineNotice, Button, DialogActions, DialogShell, EmptyState, Field, HelpPopover, Input, SearchInput, Textarea} from "@flowhub/plugin-common/react";
 import type {AuthorizeParams, Connector, Conversation, Message, SocialHubApi} from "./api";
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "操作失败，请重试";
@@ -23,9 +23,8 @@ function ConnectorStatus({connectors, onAuthorize}: {connectors: Connector[]; on
 
 function ConversationList({items, selectedId, onSelect}: {items: Conversation[]; selectedId: string | null; onSelect(id: string): void}) {
   return <div className="social-hub__conversation-list" aria-label="会话列表">
-    {items.length ? items.map(conversation => <button
-      type="button"
-      className={`social-hub__conversation ${selectedId === conversation.id ? "is-selected" : ""}`}
+    {items.length ? items.map(conversation => <ListAction appearance="row"
+      className="social-hub__conversation"
       key={conversation.id}
       aria-pressed={selectedId === conversation.id}
       onClick={() => onSelect(conversation.id)}
@@ -36,7 +35,7 @@ function ConversationList({items, selectedId, onSelect}: {items: Conversation[];
       </span>
       <span className="social-hub__conversation-title">{conversation.platformName} · {conversation.title}</span>
       <span className="social-hub__conversation-preview">{conversation.preview}</span>
-    </button>) : <EmptyState size="compact" title="暂无匹配会话" description="可以换一个联系人或内容关键词。"/>}
+    </ListAction>) : <EmptyState size="compact" title="暂无匹配会话" description="可以换一个联系人或内容关键词。"/>}
   </div>;
 }
 

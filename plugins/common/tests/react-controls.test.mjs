@@ -17,7 +17,7 @@ function createDocument() {
 // 初始化 React DOM 时需要可用的 document，才能注册原生 input 事件。
 createDocument();
 const { createRoot } = await import("react-dom/client");
-const { formatGiB, formatTimestamp, formatUptime, formatRate, Combobox, HistoryChart, historyAxis, Icon, DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
+const { DetailActions, DisclosureButton, ListAction, SideNavigation, formatGiB, formatTimestamp, formatUptime, formatRate, Combobox, HistoryChart, historyAxis, Icon, DialogActions, Field, Disclosure, WidgetCard, WidgetCardBody, SettingRow, StatusLabel, Sparkline, DetailLayout, MetricSummary, TrendToolbar, WidgetEditorLayout, WidgetPreviewCard, ConfirmDialog, SearchToolbar, SortableSettingsList, InlineNotice, DetailList, FormSection, EmptyState, ItemCount, StatusDot, PageHeader, SegmentedControl, Toolbar, Button, CopyButton, useCopyAction, RefreshButton, FilterBar, DataTable, DropdownMenu, HelpPopover, Pagination, SearchInput, Select, StatItem, Tabs } =
   await import("../dist/index.js");
 window.close();
 let root;
@@ -811,4 +811,53 @@ test("嵌套 Disclosure 只切换自身，可指定初始展开并省略提示",
   assert.ok(inner.open && outer.open);
   await click(outer.querySelector("summary"));
   assert.ok(!outer.open && inner.open);
+});
+
+test("页面导航区分未知、空列表和无计数，禁用项不触发选择", async () => {
+  const choices = [];
+  await render(h(SideNavigation, { mode: "pages", label: "范围", value: "a", onChange: v => choices.push(v),
+    items: [{value:"a",label:"容器",count:0},{value:"b",label:"镜像",count:null,disabled:true},{value:"c",label:"设置"}] }));
+  const [active, disabled, settings] = query('nav[aria-label="范围"]').querySelectorAll("button");
+  assert.equal(active.getAttribute("aria-current"), "page");
+  assert.equal(active.textContent, "容器0");
+  assert.equal(disabled.textContent, "镜像—");
+  assert.equal(settings.textContent, "设置");
+  await click(disabled);
+  await click(settings);
+  assert.deepEqual(choices, ["c"]);
+});
+
+test("侧栏标签沿用 Tabs 的纵向键盘导航和面板关联", async () => {
+  await render(h(Tabs, {defaultValue:"one",orientation:"vertical"},
+    h(SideNavigation, {mode:"tabs",label:"编辑分区",items:[{value:"one",label:"基础"},{value:"two",label:"连接"}]}),
+    h(Tabs.Panel, {value:"one"}, "名称"), h(Tabs.Panel, {value:"two"}, "地址")));
+  await press(query('[role="tab"]'), "ArrowDown");
+  assert.equal(document.activeElement.textContent, "连接");
+  assert.equal(document.activeElement.getAttribute("aria-selected"), "true");
+  assert.equal(document.activeElement.getAttribute("aria-controls"), query('[role="tabpanel"]').id);
+});
+
+test("列表按钮转发焦点，分组展开和详情操作不提交外层表单", async () => {
+  const ref = createRef();
+  let trigger;
+  function Section() {
+    const [open, setOpen] = useState(false);
+    return h("form", {onSubmit: event => {event.preventDefault(); assert.fail("意外提交");}},
+      h(ListAction, {ref,appearance:"row","aria-pressed":true,onClick:e=>{trigger=e.currentTarget;}}, "查看"),
+      h(DisclosureButton, {expanded:open,"aria-controls":"content",onClick:()=>setOpen(!open)}, "分组"),
+      h(DetailActions, {label:"详情操作",id:"content",hidden:!open}, h(Button,{disabled:true},"执行")));
+  }
+  await render(h(Section));
+  await click(ref.current);
+  assert.equal(trigger, ref.current);
+  const toggle = query('[aria-controls="content"]');
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  await click(toggle);
+  assert.equal(toggle.getAttribute("aria-expanded"), "true");
+  assert.ok(toggle.querySelector(".fh-disclosure-chevron"));
+  const group = query('[role="group"][aria-label="详情操作"]');
+  assert.equal(group.hidden, false);
+  assert.ok(group.querySelector("button").disabled);
+  await click(toggle);
+  assert.ok(group.hidden);
 });

@@ -36,10 +36,7 @@
   .social-hub__inbox {display:flex;flex-direction:column;gap:10px;min-height:520px}
   .social-hub__count {color:var(--fh-muted);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
   .social-hub__conversation-list {display:grid;gap:4px;content-visibility:auto}
-  .social-hub__conversation {display:grid;gap:3px;width:100%;border:1px solid transparent;border-radius:9px;padding:10px;text-align:left;background:transparent;color:var(--fh-text);transition:background-color 140ms,border-color 140ms;}
-  .social-hub__conversation:hover {border-color:var(--fh-border);background:var(--fh-surface-soft)}
-  .social-hub__conversation.is-selected {border-color:var(--fh-accent);background:color-mix(in srgb,var(--fh-accent) 10%,var(--fh-surface))}
-  .social-hub__conversation:focus-visible {outline:2px solid var(--fh-accent);outline-offset:-2px}
+  .social-hub__conversation {display:grid;gap:3px;padding:10px}
   .social-hub__conversation-topline {display:flex;align-items:center;justify-content:space-between;gap:8px}
   .social-hub__conversation-topline strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:650}
   .social-hub__conversation-title,.social-hub__conversation-preview {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

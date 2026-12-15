@@ -401,7 +401,7 @@ dialog.fleet__remove-dialog { width: min(420px, calc(100vw - 24px)); }
   text-transform: none;
 }
 
-dialog.fh-dialog-shell .fh-tabs__trigger {
+dialog.fh-dialog-shell :where(.fh-tabs__list:not(.fh-side-nav)) > .fh-tabs__trigger {
   min-height: 44px;
   padding: 0 2px;
   border: 0;
@@ -414,9 +414,9 @@ dialog.fh-dialog-shell .fh-tabs__trigger {
   text-transform: none;
 }
 
-dialog.fh-dialog-shell .fh-tabs__list { gap: 20px; }
-dialog.fh-dialog-shell .fh-tabs__trigger:hover { color: var(--fh-text,#dcebe1); }
-dialog.fh-dialog-shell .fh-tabs__trigger[aria-selected="true"] {
+dialog.fh-dialog-shell .fh-tabs__list:where(:not(.fh-side-nav)) { gap: 20px; }
+dialog.fh-dialog-shell :where(.fh-tabs__list:not(.fh-side-nav)) > .fh-tabs__trigger:hover { color: var(--fh-text,#dcebe1); }
+dialog.fh-dialog-shell :where(.fh-tabs__list:not(.fh-side-nav)) > .fh-tabs__trigger[aria-selected="true"] {
   border-bottom-color: var(--fh-accent,#b9efc9);
   color: var(--fh-accent,#b9efc9);
 }

@@ -110,6 +110,10 @@ const VIEWS = [
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       const connection = [...document.querySelectorAll('dialog.host-editor [role="tab"]')].find(el => el.textContent === '连接配置');
       if (!connection) throw Error('连接配置页签缺失');
+      const navigation = connection.closest('.fh-side-nav');
+      const tabStyle = getComputedStyle(connection);
+      if (!navigation || parseFloat(tabStyle.borderTopLeftRadius) === 0 || parseFloat(tabStyle.borderBottomWidth) !== 0)
+        throw Error('机器编辑分区被普通对话框页签样式覆盖');
       connection.click();
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       if (!document.querySelector('#host-editor-connection-type')) throw Error('连接方式分段选择缺失');

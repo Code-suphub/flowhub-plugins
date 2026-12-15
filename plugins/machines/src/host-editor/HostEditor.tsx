@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
+  SideNavigation,
   Button,
   Checkbox,
   Combobox,
@@ -435,13 +436,11 @@ export function HostEditor({
       <div className="host-editor__body">
         <Tabs value={activeTab} orientation={narrow ? 'horizontal' : 'vertical'} onValueChange={(next) => actions.onTabChange(next as HostEditorTab)}>
           <Sidebar value={value} jump={usesJumpHost}>
-            <Tabs.List aria-label="机器编辑器分区" className="host-editor__tabs-list">
-              {(Object.keys(TAB_LABELS) as HostEditorTab[]).map((tab) =>
-                <Tabs.Trigger key={tab} value={tab} className="host-editor__tab-trigger">
-                  <EditorIcon name={icons[tab]} />{TAB_LABELS[tab]}
-                </Tabs.Trigger>
-              )}
-            </Tabs.List>
+            <SideNavigation mode="tabs" label="机器编辑器分区" className="host-editor__tabs-list"
+              itemClassName="host-editor__tab-trigger"
+              items={(Object.keys(TAB_LABELS) as HostEditorTab[]).map(tab => ({
+                value: tab, label: TAB_LABELS[tab], icon: <EditorIcon name={icons[tab]} />,
+              }))} />
           </Sidebar>
           <Tabs.Panel value="basic" className="host-editor__tab-panel">
             <BasicPanel value={value} groups={groups} countryOptions={countryOptions} errors={errors} change={change} nameRef={initialFocusRef} />

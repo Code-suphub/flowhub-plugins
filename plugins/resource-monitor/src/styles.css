@@ -61,7 +61,6 @@
   .codex-conversation td {height:42px;padding:5px 8px;border-bottom:1px solid var(--fh-border);vertical-align:middle}
   .codex-conversation-name {min-width:0;font-weight:600;overflow-wrap:anywhere}
   .codex-conversation-name .name-link {max-width:100%;color:var(--fh-accent)}
-  .codex-conversation-name .name-link:hover {text-decoration:underline}
   .codex-conversation-directory {display:flex;align-items:center;gap:4px;min-width:0}
   .codex-conversation-path {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:400}
   .codex-worker-state {display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px;font-size:11px;overflow-wrap:anywhere}
@@ -129,8 +128,6 @@
   .ranking-table .app-identity {gap:8px}
   .ranking-table :is(th,td):not(:first-child) {white-space:nowrap}
   .compact-button {min-height:28px;padding:5px 8px;font-size:12px;letter-spacing:0;box-shadow:none}
-  .name-link {border:0;border-radius:4px;background:transparent;color:var(--fh-text);font:inherit;font-weight:600;padding:2px 0;text-align:left;overflow-wrap:anywhere}
-  .name-link:hover {color:var(--fh-accent)}
   .context-row {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--fh-border)}
   .context-title {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .context-path {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -244,7 +241,6 @@
   .detail-list-table .ant-table-pagination {flex:none;margin-block:6px 0}
   .process-row-heading {display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
   .process-row-heading .name-link,.process-row-clue {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .process-row-heading .name-link:is(:hover,:focus-visible) {text-decoration:underline}
   .process-row-clue {font-size:11px}
   .process-tag {
     flex:none;padding:0 4px;border-radius:4px;font-size:10px;line-height:1.5;
@@ -342,7 +338,7 @@
   .row-detail-scroll {border-radius:6px}
   .row-detail-scroll .ant-descriptions-item-label {flex:none;width:84px;white-space:normal}
   .row-detail-scroll .ant-descriptions-item-content {min-width:0;overflow-wrap:anywhere;user-select:text}
-  .row-detail-status,.row-detail-actions {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .row-detail-status {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
   .row-detail-status {margin-bottom:10px}
   .row-detail-actions {justify-content:flex-end}
   .row-detail-actions .compact-button {min-height:32px;white-space:nowrap}
@@ -389,7 +385,7 @@
   @media(max-width:460px) {
     .resource-panel.ant-drawer-section {border:0;border-radius:0}
   }
-  .script-record-toggle {display:flex;align-items:center;gap:10px;width:100%;padding:0;border:0;background:transparent;color:var(--fh-text);text-align:left}
+  .script-record-toggle {display:flex;gap:10px;width:100%;padding:0}
   .script-record-summary {display:grid;gap:5px;min-width:0;flex:1;overflow-wrap:anywhere}
   .script-record-state {display:grid;gap:6px;justify-items:end;flex-shrink:0}
   .script-record-state .ant-tag {margin:0}

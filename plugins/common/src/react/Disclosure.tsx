@@ -1,4 +1,4 @@
-import { forwardRef, type DetailsHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type DetailsHTMLAttributes, type ReactNode } from "react";
 import { cx } from "./cx";
 import { DisclosureChevron } from "./DisclosureChevron";
 import "./disclosure.css";
@@ -21,4 +21,18 @@ export const Disclosure = forwardRef<HTMLDetailsElement, DisclosureProps>(functi
     </summary>
     {children}
   </details>;
+});
+
+export interface DisclosureButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "aria-expanded"> {
+  expanded: boolean;
+}
+
+/** Controlled expansion for async or exclusive sections. The owner decides whether to mount the body. */
+export const DisclosureButton = forwardRef<HTMLButtonElement, DisclosureButtonProps>(function DisclosureButton(
+  { expanded, children, className, ...props }, ref,
+) {
+  return <button {...props} ref={ref} type="button" aria-expanded={expanded} className={cx("fh-disclosure-button", className)}>
+    {children}
+    <DisclosureChevron />
+  </button>;
 });

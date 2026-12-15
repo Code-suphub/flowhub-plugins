@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { formatTimestamp, InlineNotice, StatusLabel, Button, EmptyState, Select, Tabs } from '@flowhub/plugin-common/react';
+import { DetailActions, formatTimestamp, InlineNotice, StatusLabel, Button, EmptyState, Select, Tabs } from '@flowhub/plugin-common/react';
 import type { MachinesApi } from '../api/machines';
 import type { HistoryJob } from '../history/types';
 import { TimeSeriesChart } from '../monitoring/TimeSeriesChart';
@@ -89,7 +89,7 @@ export function MachineInspector({ host, metric, interval, now, api, active, job
           <Button size="sm" variant="ghost" onClick={() => onAction('collections')}>查看采集输出</Button>
         </div></Tabs.Panel>
       </Tabs>
-      <footer className="machine-inspector__actions"><Button variant="primary" disabled={disabled} onClick={() => onAction('command')}>执行命令</Button><Button disabled={disabled} onClick={() => onAction('edit')}>编辑配置</Button></footer>
+      <DetailActions label="机器操作" className="machine-inspector__actions"><Button variant="primary" disabled={disabled} onClick={() => onAction('command')}>执行命令</Button><Button disabled={disabled} onClick={() => onAction('edit')}>编辑配置</Button></DetailActions>
     </>}
   </aside>;
 }

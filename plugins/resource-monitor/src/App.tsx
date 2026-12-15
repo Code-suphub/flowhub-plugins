@@ -3,7 +3,7 @@ import {Alert,ConfigProvider,Descriptions,Drawer,Modal,Switch,Table,Tabs,Tag,the
 import type {TableColumnsType,TableProps,TabsProps} from 'antd';
 import {StyleProvider} from '@ant-design/cssinjs';
 import {createCommonAntdTheme} from '@local/common-components/react/antd';
-import { formatTimestamp, Button,RefreshButton,DropdownMenu,Select,PageHeader,Toolbar,StatusDot,ItemCount} from '@flowhub/plugin-common/react';
+import { DetailActions, ListAction, formatTimestamp, Button,RefreshButton,DropdownMenu,Select,PageHeader,Toolbar,StatusDot,ItemCount} from '@flowhub/plugin-common/react';
 import type {DropdownMenuItem} from '@flowhub/plugin-common/react';
 import {accountingDisplay,bytes,contextRows,cpu,defaultRankingOrder,detailControls,detailFrom,filterProcesses,filterRanking,instanceStopReason,matchesProcess,newerSnapshot,rankingFrom,processKey,processName,sortProcesses,updateDetail} from './model';
 import {AppMark,applicationIdentity,useApplications} from './applications';
@@ -583,7 +583,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
         const name=applicationIdentity(group,applications).name;
         return <div className="app-identity">
           <AppMark name={name} iconKey={group.iconKey} application={group.appPath?applications[group.appPath]:undefined}/>
-          <button type="button" className="name-link" aria-label={`查看 ${name} 进程`} onClick={()=>openDetail(group,query)}>{name}</button>
+          <ListAction className="name-link" aria-label={`查看 ${name} 进程`} onClick={()=>openDetail(group,query)}>{name}</ListAction>
         </div>;
       }
     },
@@ -723,9 +723,9 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
       const started=instance.root.started?`${shortStartTime.format(instance.root.started/1000)} 启动`:'启动时间不可读取';
       return <div>
         <div className="process-row-heading">
-          <button type="button" className="name-link" title={`${name} · 查看详情`} aria-haspopup="dialog" aria-expanded={instanceDetailsSelected(instance)}
+          <ListAction className="name-link" title={`${name} · 查看详情`} aria-haspopup="dialog" aria-expanded={instanceDetailsSelected(instance)}
             aria-controls={instanceDetailsSelected(instance)?rowDrawerId:undefined}
-            onClick={event=>openRowDetail({kind:'instance',instance},event.currentTarget)}>{name}</button>
+            onClick={event=>openRowDetail({kind:'instance',instance},event.currentTarget)}>{name}</ListAction>
           <span className="process-tag">PID {instance.root.pid}</span>
           {service?<button type="button" className="process-tag" title={service.restartHint}
             onClick={()=>openServices({ids:[service.id]})}>后台服务</button>:null}
@@ -782,7 +782,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     </>;
   }
 
-  const rowDrawerFooter=instanceInDrawer||processInDrawer?<div className="row-detail-actions">
+  const rowDrawerFooter=instanceInDrawer||processInDrawer?<DetailActions label="实例或进程操作" className="row-detail-actions">
     {processInDrawer&&controls.contextLabel?<Button size="sm" className="compact-button" onClick={()=>{
       closeRowDetail();setContextDetail(undefined);setSelectedInstance(undefined);setTab('pages');
     }}>{controls.contextLabel}</Button>:null}
@@ -792,7 +792,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     {processInDrawer?<Button size="sm" className="compact-button" disabled={processStopDisabled(processInDrawer)}
       title={drawerStatus==='运行中'?processInDrawer.protection||undefined:drawerStatus}
       onClick={()=>void prepare(processInDrawer)}>结束</Button>:null}
-  </div>:null;
+  </DetailActions>:null;
 
   function processTableOptions(related=false){
     const sortable=(key:ProcessSort)=>{
@@ -808,10 +808,10 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
         const clue=process.runtimeProject?.name||path.split('/').at(-1)||'';
         return <div className={process.exited?'exited':undefined}>
           <div className="process-row-heading">
-            <button type="button" className="name-link" title={`${processName(process)} · 查看详情`} aria-haspopup="dialog"
+            <ListAction className="name-link" title={`${processName(process)} · 查看详情`} aria-haspopup="dialog"
               aria-expanded={processDetailsSelected(process,related)}
               aria-controls={processDetailsSelected(process,related)?rowDrawerId:undefined}
-              onClick={event=>openRowDetail({kind:'process',process,related},event.currentTarget)}>{processName(process)}</button>
+              onClick={event=>openRowDetail({kind:'process',process,related},event.currentTarget)}>{processName(process)}</ListAction>
             {process.role&&process.role!=='进程'&&process.role!=='权限受限'&&(!service||process.role!=='后台服务')?<span className="process-tag">{process.role}</span>:null}
             {service?<button type="button" className="text-link process-tag" title={service.restartHint}
               onClick={()=>openServices({ids:[service.id]})}>后台服务</button>:null}
@@ -840,7 +840,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
   };
 
   const contextColumns:TableColumnsType<ContextRow>=[
-    {title:contexts?.kind==='codex'?'对话 / 工作进程':'标签 / 任务',key:'title',render:(_,row)=><div><button className="name-link context-title" onClick={()=>inspectContext(row.id)}>{row.title}</button><div className="muted text-xs mt-1 path context-path">{row.detail}</div><div className="muted text-xs mt-1">{row.processes.length?`${row.source} · PID ${row.processes.map(p=>p.pid).join('、')}`:'未发现可靠 PID 映射'}</div></div>},
+    {title:contexts?.kind==='codex'?'对话 / 工作进程':'标签 / 任务',key:'title',render:(_,row)=><div><ListAction className="name-link context-title" onClick={()=>inspectContext(row.id)}>{row.title}</ListAction><div className="muted text-xs mt-1 path context-path">{row.detail}</div><div className="muted text-xs mt-1">{row.processes.length?`${row.source} · PID ${row.processes.map(p=>p.pid).join('、')}`:'未发现可靠 PID 映射'}</div></div>},
     {title:contexts?.kind==='codex'?'子进程足迹':'进程足迹',key:'footprint',width:105,align:'right',render:(_,row)=><span className="numeric">{bytes(row.footprint)}{row.incomplete&&row.footprint!=null?' *':''}</span>},
     {title:'RSS',key:'rss',width:90,align:'right',render:(_,row)=><span className="numeric">{bytes(row.memory)}</span>},
     {title:'状态',key:'state',width:100,render:(_,row)=><Tag color={row.shared||row.ambiguous?'orange':row.liveProcesses.length?'blue':undefined}>{row.state}</Tag>},

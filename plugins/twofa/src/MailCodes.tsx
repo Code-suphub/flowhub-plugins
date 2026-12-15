@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import { InlineNotice, formatTimestamp, Button, ConfirmDialog, DialogActions, DialogShell,EmptyState,Field,HelpPopover,Input,Select} from '@flowhub/plugin-common/react';
+import { DetailActions, InlineNotice, formatTimestamp, Button, ConfirmDialog, DialogActions, DialogShell,EmptyState,Field,HelpPopover,Input,Select} from '@flowhub/plugin-common/react';
 import type {MailAccount,MailProvider,MailStatus,TwofaApi} from './api';
 import {CodeCopyButton} from './CodeCopyButton';
 
@@ -108,7 +108,7 @@ export function MailCodes({api}:{api:TwofaApi}) {
     {data?.accounts.length?<ul className="mail-list" aria-label="已连接邮箱">
       {data.accounts.map(account=><li className="mail-row" key={account.address}>
         <div className="mail-label"><strong>{account.address}</strong><span className="muted">{account.credentialsMissing?'请补填客户端授权码':statusLabels[account.status]}</span></div>
-        <div className="mail-actions"><Button size="xs" onClick={()=>setEditor({account})}>更新授权</Button><Button size="xs" onClick={()=>{setRemove(account);setError('');}}>断开</Button></div>
+        <DetailActions label="邮箱操作" className="mail-actions"><Button size="xs" onClick={()=>setEditor({account})}>更新授权</Button><Button size="xs" variant="danger" onClick={()=>{setRemove(account);setError('');}}>断开</Button></DetailActions>
       </li>)}
     </ul>:null}
     {data?.codes.length?<ul className="mail-list mt-4" aria-label="最近收到的验证码">

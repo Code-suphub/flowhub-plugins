@@ -108,7 +108,8 @@ test('production style guard rejects missing links and missing layout rules', as
   assert.match(css, /\.social-hub__dialog\s*\{[^}]*max-height:/);
   assert.doesNotMatch(css, /\.social-hub__dialog\s*\{[^}]*[;{]\s*height:/);
   assert.match(css, /\.social-hub__dialog-shell\s*\{[^}]*grid-template-rows:auto minmax\(0,1fr\) auto/);
-  assert.match(css, /\.social-hub__conversation:focus-visible\s*\{[^}]*outline:2px solid var\(--fh-accent\)/);
+  const actionCss = fs.readFileSync(path.join(__dirname, '../../common/src/react/list-action.css'), 'utf8');
+  assert.match(actionCss, /\.fh-list-action:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--fh-accent\)/);
   for (const selector of ['count', 'unread']) {
     assert.match(css, new RegExp(`\\.social-hub__${selector}\\s*\\{[^}]*font-variant-numeric:tabular-nums`));
   }

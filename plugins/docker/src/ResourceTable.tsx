@@ -1,5 +1,5 @@
 import {useMemo,useState,type ReactNode} from 'react';
-import {Toolbar,Checkbox,DataTable,Pagination,Select,type DataTableColumn} from '@flowhub/plugin-common/react';
+import { ListAction, Toolbar,Checkbox,DataTable,Pagination,Select,type DataTableColumn} from '@flowhub/plugin-common/react';
 import type {Container,ImageSummary,NetworkSummary,Scope,Selection,VolumeSummary} from './api';
 import {filterContainers,imageLabel,imageReference,statusLabels} from './model';
 import {resourceKey} from './useResourceNavigation';
@@ -17,9 +17,9 @@ export function ResourceTable({search,scope,containers,images,volumes,networks,q
     return rows.filter(row=>(!needle || [row.name,row.secondary,row.kind,row.project || ''].join(' ').toLowerCase().includes(needle)) && (!(scope==='volumes'||scope==='networks') || !unused || row.references===0)).sort((a,b)=>sort==='state'&&scope!=='images'?a.state.localeCompare(b.state) || a.name.localeCompare(b.name):a.name.localeCompare(b.name));
   },[scope,containers,images,volumes,networks,query,onlyIssues,sort,unused]);
   const key=JSON.stringify([scope,query,sort,unused,onlyIssues]),page=Math.min(pages[key] || 1,Math.max(1,Math.ceil(rows.length/25))),visible=rows.slice((page-1)*25,page*25);
-  const nameColumn:DataTableColumn<Row>={key:'name',header:'名称',render:row=><button type="button" className="docker-resource-row" data-docker-select={resourceKey(row.selection)} onClick={event=>onSelect(row.selection,event.currentTarget)}><span className="docker-resource-symbol"><ResourceIcon kind={scope}/></span><span className="docker-resource-copy"><strong>{row.name}</strong><small>{row.secondary}</small></span></button>};
+  const nameColumn:DataTableColumn<Row>={key:'name',header:'名称',render:row=><ListAction appearance="row" className="docker-resource-row" data-docker-select={resourceKey(row.selection)} onClick={event=>onSelect(row.selection,event.currentTarget)}><span className="docker-resource-symbol"><ResourceIcon kind={scope}/></span><span className="docker-resource-copy"><strong>{row.name}</strong><small>{row.secondary}</small></span></ListAction>};
   const columns:DataTableColumn<Row>[]=[nameColumn,{key:'kind',header:scope==='volumes'||scope==='networks'?'驱动':scope==='images'?'类型':'镜像',render:row=><span className="docker-table-text">{row.kind}</span>},{key:'state',header:scope==='images'?'大小':'状态',render:row=><span className={'docker-table-status'+(row.state==='运行中'||row.state==='已引用'?' is-active':['重启中','异常','健康检查失败'].includes(row.state)?' is-warning':'')}>{row.state}</span>}];
-  if(scope==='all'||scope==='standalone')columns.push({key:'project',header:'项目',render:row=>row.project?<button type="button" className="docker-table-project" data-docker-select={resourceKey({kind:'project',project:row.project})+':from:'+row.key} onClick={event=>onSelect({kind:'project',project:row.project!},event.currentTarget)}>{row.project}</button>:<span className="docker-muted">独立容器</span>});
+  if(scope==='all'||scope==='standalone')columns.push({key:'project',header:'项目',render:row=>row.project?<ListAction className="docker-table-project" data-docker-select={resourceKey({kind:'project',project:row.project})+':from:'+row.key} onClick={event=>onSelect({kind:'project',project:row.project!},event.currentTarget)}>{row.project}</ListAction>:<span className="docker-muted">独立容器</span>});
   if(scope==='images')columns.splice(1,1);
   columns.push({key:'detail',header:scope==='images'?'创建时间':scope==='volumes'?'引用':scope==='networks'?'子网 / 范围':'端口',render:row=><span className="docker-table-text">{row.detail}</span>});
   return <div className="docker-resource-list" aria-label={scope==='images'?'镜像列表':scope==='volumes'?'卷列表':scope==='networks'?'网络列表':'资源列表'}>

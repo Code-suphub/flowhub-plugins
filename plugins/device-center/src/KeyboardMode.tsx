@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Disclosure,InlineNotice,Button,HelpPopover,Input} from '@flowhub/plugin-common/react';
+import { DetailActions, Disclosure,InlineNotice,Button,HelpPopover,Input} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 
 type Mode='mac'|'windows';
@@ -81,18 +81,18 @@ export function KeyboardMode({api,id}:{api:Api;id:string}) {
   {reading.usbRelease?<small>USB 设备版本 <code>{reading.usbRelease}</code></small>:null}
   <div className="dc-keyboard-help"><HelpPopover label="键位模式说明">通过有线 USB 读取键盘当前的键位模式。键盘切换后，读数会在下一次采集时更新。</HelpPopover></div>
   {reading.configurationSupported?<Disclosure className="dc-keyboard-presets" label="有线配置与预设" onToggle={event=>{if(event.currentTarget.open)loadPresets();}}>
-   <div className="dc-keyboard-actions" aria-label="切换键位">
+   <DetailActions label="切换键位" className="dc-keyboard-actions">
     {(['mac','windows'] as const).map(mode=><Button key={mode} className="dc-button" disabled={!canConfigure||reading.mode===mode} onClick={()=>apply({mode})}>切换到 {modeLabels[mode]}</Button>)}
     <span>灯效 · {reading.lighting?lightLabels[reading.lighting]:'未识别'}</span>
-   </div>
-   <div className="dc-keyboard-actions">
+   </DetailActions>
+   <DetailActions label="记录键位预设" className="dc-keyboard-actions">
     <Input aria-label="预设名称" value={name} maxLength={36} placeholder="预设名称" disabled={busy}
       onChange={event=>setName(event.target.value)} onKeyDown={event=>{
        if(event.key!=='Enter'||event.nativeEvent.isComposing||!canConfigure||!name.trim())return;
        event.preventDefault();event.stopPropagation();record();
       }}/>
     <Button className="dc-button" disabled={!canConfigure||!name.trim()} onClick={record}>记录当前</Button>
-   </div>
+   </DetailActions>
    <small>记录当前键位和已识别的灯效，适用于 USB 版本 0x4023。</small>
    {presets?.length?<ul aria-label="已保存预设">{presets.map(preset=><li key={preset.name}>
     <span><strong>{preset.name}</strong><small>{modeLabels[preset.mode]}{preset.lighting?' · '+lightLabels[preset.lighting]:''}</small></span>

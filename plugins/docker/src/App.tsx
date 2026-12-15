@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent} from 'react';
 import {
   Button, Icon, RefreshButton, Checkbox, ConfirmDialog, IconButton, EmptyState, Field, FormSection, HelpPopover, Input,
-  DetailList, MetricSummary, InlineNotice, ItemCount, StatusDot, StatusLabel, PageHeader, SearchInput, Select, Tabs,
+  DetailList, MetricSummary, InlineNotice, SideNavigation, DisclosureButton, ListAction, DetailActions, StatusDot, StatusLabel, PageHeader, SearchInput, Select, Tabs,
 } from '@flowhub/plugin-common/react';
 import type {
   Container, ContainerDetail, HostContext, ImageDetail, ImageSummary, ListResult,
@@ -61,9 +61,11 @@ const scopeTabs = [
 ] as const;
 
 function ScopeNav({scope, counts, onChange, disabled}: {scope: Scope; counts: ScopeCounts; onChange(value: Scope): void; disabled: boolean}) {
-  return <nav className="docker-scope-nav" aria-label="资源类型">
-    {scopeTabs.map(([value, label]) => <button key={value} type="button" className={scope === value ? 'is-active' : ''} aria-current={scope===value?'page':undefined} aria-pressed={scope === value} disabled={disabled} onClick={() => onChange(value)}><span className="docker-nav-icon"><ResourceIcon kind={value}/></span><span>{label}</span>{value !== 'settings' ? <ItemCount className="docker-scope-nav__count" value={counts[value]}/> : null}</button>)}
-  </nav>;
+  return <SideNavigation<Scope> mode="pages" label="资源类型" className="docker-scope-nav"
+    value={scope} onChange={onChange} disabled={disabled}
+    items={scopeTabs.map(([value, label]) => ({
+      value, label, icon: <ResourceIcon kind={value}/>, count: value === 'settings' ? undefined : counts[value],
+    }))}/>;
 }
 
 function ImagePrunePreview({plan}: {plan: ImagePrunePlan}) {
@@ -117,15 +119,15 @@ function ResourceList({containers, images, scope, query, onlyIssues, selected, c
     const index = groups.findIndex(([name]) => name === project);
     return <div key={project ? 'project:' + project : 'standalone'} data-docker-project={project} className={'docker-resource-group' + (dropTarget === project ? ' is-drop-target' : '')}>
       <div className="docker-group-heading">
-        {project ? <><button type="button" className="docker-fold" aria-label={(isCollapsed ? '展开 ' : '收起 ') + project} aria-expanded={!isCollapsed} onClick={() => onToggleProject(project)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"/></svg></button><button type="button" className="docker-project-link" data-docker-select={resourceKey({kind:'project',project})} onClick={event => onSelect({kind: 'project', project},event.currentTarget)}>{project}</button></> : <span>独立容器</span>}
+        {project ? <><DisclosureButton className="docker-fold" aria-label={(isCollapsed ? '展开 ' : '收起 ') + project} expanded={!isCollapsed} onClick={() => onToggleProject(project)}/><ListAction className="docker-project-link" data-docker-select={resourceKey({kind:'project',project})} onClick={event => onSelect({kind: 'project', project},event.currentTarget)}>{project}</ListAction></> : <span>独立容器</span>}
         {groups.length > 1 ? <button type="button" className="docker-group-drag" aria-label={'拖动排序 ' + (project || '独立容器')} title="拖动排序；方向键也可调整，仅改变页面显示顺序" onPointerDown={(event) => startDrag(event, project)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => {dragging.current = null; setDropTarget(null);}} onKeyDown={(event) => {if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {const target = groups[index + (event.key === 'ArrowUp' ? -1 : 1)]; if (target) {event.preventDefault(); onReorderProject(project, target[0]);}}}}>⠿</button> : null}
         <small>{rows.filter((row) => row.state === 'running').length}/{rows.length} 运行</small>
       </div>
-      {!isCollapsed && rows.map((row) => <button type="button" key={row.id} data-docker-select={resourceKey({kind:'container',id:row.id})} className={'docker-resource-row ' + (selected?.kind === 'container' && selected.id === row.id ? 'is-selected' : '')} onClick={event => onSelect({kind: 'container', id: row.id},event.currentTarget)}>
+      {!isCollapsed && rows.map((row) => <ListAction appearance="row" key={row.id} data-docker-select={resourceKey({kind:'container',id:row.id})} className="docker-resource-row" aria-current={selected?.kind === 'container' && selected.id === row.id} onClick={event => onSelect({kind: 'container', id: row.id},event.currentTarget)}>
         <StatusDot tone={row.status.includes('unhealthy') || ['dead','restarting'].includes(row.state)
           ? 'warning' : row.state === 'running' ? 'positive' : 'neutral'}/>
         <span className="docker-resource-copy"><strong>{row.name}</strong><small>{statusLabels[row.state] || row.state} · {row.image}</small></span>
-      </button>)}
+      </ListAction>)}
     </div>;
   })}</div> : <EmptyState size="compact" title="没有匹配的容器"/>;
 }
@@ -134,7 +136,7 @@ function DetailOverview({selection, container, detail, imageDetail, imageSize, p
   selection: Selection; container: Container | null; detail: ContainerDetail | null; imageDetail: ImageDetail | null; imageSize?: string; projectRows: Container[]; onSelect(selection: Selection,origin?:HTMLElement): void;
 }) {
   if (selection.kind === 'project') {
-    return <div className="docker-overview-content"><p className="docker-project-note">{projectRows.length} 个成员容器 <HelpPopover label="项目成员说明">点击服务查看容器资源、日志与操作。</HelpPopover></p>{projectRows.map((row) => <button type="button" className="docker-member-row" key={row.id} data-docker-select={resourceKey({kind:'container',id:row.id})} onClick={event => onSelect({kind: 'container', id: row.id},event.currentTarget)}><span>{row.service || row.name}<small>{row.name} · {row.image}</small></span><small>{statusLabels[row.state] || row.state} ↗</small></button>)}</div>;
+    return <div className="docker-overview-content"><p className="docker-project-note">{projectRows.length} 个成员容器 <HelpPopover label="项目成员说明">点击服务查看容器资源、日志与操作。</HelpPopover></p>{projectRows.map((row) => <ListAction appearance="row" className="docker-member-row" key={row.id} data-docker-select={resourceKey({kind:'container',id:row.id})} onClick={event => onSelect({kind: 'container', id: row.id},event.currentTarget)}><span>{row.service || row.name}<small>{row.name} · {row.image}</small></span><small>{statusLabels[row.state] || row.state} ↗</small></ListAction>)}</div>;
   }
   if (selection.kind === 'image' && imageDetail) {
     return <div className="docker-overview-content"><DetailList>
@@ -143,7 +145,7 @@ function DetailOverview({selection, container, detail, imageDetail, imageSize, p
       <dt>大小</dt><dd>{imageSize || (typeof imageDetail.size === 'number' ? (imageDetail.size / 1048576).toFixed(1) + ' MiB' : '未知')}</dd>
       <dt>创建时间</dt><dd>{formatDate(imageDetail.created, '未提供创建时间')}</dd><dt>摘要</dt><dd>{imageDetail.digests?.join('\n') || '无'}</dd>
     </DetailList><h3>引用此镜像或其派生镜像的容器</h3>
-      {imageDetail.containers.length ? imageDetail.containers.map((row) => <button type="button" className="docker-member-row" key={row.id} data-docker-select={resourceKey({kind:'container',id:row.id})} onClick={event => onSelect({kind: 'container', id: row.id},event.currentTarget)}><span>{row.name}</span><small>{statusLabels[row.state] || row.state} ↗</small></button>) : <p className="docker-muted">暂无容器引用。</p>}
+      {imageDetail.containers.length ? imageDetail.containers.map((row) => <ListAction appearance="row" className="docker-member-row" key={row.id} data-docker-select={resourceKey({kind:'container',id:row.id})} onClick={event => onSelect({kind: 'container', id: row.id},event.currentTarget)}><span>{row.name}</span><small>{statusLabels[row.state] || row.state} ↗</small></ListAction>) : <p className="docker-muted">暂无容器引用。</p>}
     </div>;
   }
   if (!container || !detail) return <EmptyState size="compact" title="暂无可用详情"/>;
@@ -341,7 +343,7 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
   const resourcesPending=scope==='images'?images===null:scope==='volumes'?volumes===null:scope==='networks'?networks===null:!data.context;
   const detailTable = Boolean(window.FlowHubWidget) && scope!=='compose' && !resourcesPending;
   const selectionHidden=Boolean(current && (['images','volumes','networks'].includes(scope) || !filterContainers(data.containers,scope==='settings'?'all':scope,query,settings.onlyIssues).some(row=>row.id===current.id)));
-  const containerActions = actions ? <div className="docker-actions docker-actions--overview"><Button size="sm" disabled={!actions.start || actionsDisabled} onClick={() => prepareAction('start')}>启动</Button><Button size="sm" disabled={!actions.stop || actionsDisabled} onClick={() => prepareAction('stop')}>停止</Button><Button size="sm" disabled={!actions.restart || actionsDisabled} onClick={() => prepareAction('restart')}>重启</Button><Button size="sm" variant="danger" disabled={!actions.remove || actionsDisabled} onClick={() => prepareAction('container_remove')}>删除容器</Button></div> : null;
+  const containerActions = actions ? <DetailActions label="容器操作" className="docker-actions docker-actions--overview"><Button size="sm" disabled={!actions.start || actionsDisabled} onClick={() => prepareAction('start')}>启动</Button><Button size="sm" disabled={!actions.stop || actionsDisabled} onClick={() => prepareAction('stop')}>停止</Button><Button size="sm" disabled={!actions.restart || actionsDisabled} onClick={() => prepareAction('restart')}>重启</Button><Button size="sm" variant="danger" disabled={!actions.remove || actionsDisabled} onClick={() => prepareAction('container_remove')}>删除容器</Button></DetailActions> : null;
   const imageDetailReady = Boolean(selectedImage) && selection?.kind === 'image' && imageDetail?.id === selection.id;
   const imageDeleteReason = detailError ? '详情读取失败，请重试后核对删除条件。' : imageDetailReady && imageDetail.containers.length ? `被 ${imageDetail.containers.length} 个容器引用（包括已停止容器），请先处理下方关联容器。` : '';
   const overviewContent = detailLoading ? <InlineNotice tone="progress" appearance="plain">正在读取详情…</InlineNotice> : detailError ? <InlineNotice tone="error" action={<Button size="sm" onClick={() => setDetailReload(value => value + 1)}>重试读取详情</Button>}>详情读取失败：{detailError}</InlineNotice> : selection && (selection.kind==='volume'||selection.kind==='network') && resourceDetail?<ResourceDetails kind={selection.kind} info={resourceDetail} disabled={actionsDisabled} onSelect={select} onRemove={()=>prepareAction('resource_remove')}/>:selection ? <DetailOverview selection={selection} container={current} detail={detail} imageDetail={imageDetail} imageSize={selectedImage?.Size} projectRows={projectRows} onSelect={select}/> : null;
@@ -386,7 +388,7 @@ export function App({api, context}: {api: ManagementApi; context: HostContext}) 
           </nav>
           {selection?<><div className="docker-detail-heading"><div><h2 data-docker-detail-title tabIndex={-1}>{title}</h2>{current?<p>{current.image}</p>:null}</div><span className="docker-badge">{state}</span></div>
             {selectionHidden?<p className="docker-selection-note">当前容器不在原筛选结果中，详情保持原对象。</p>:selection.kind==='container'&&!current?<p className="docker-selection-note" role="status">容器已不在当前列表中，请刷新或重新选择资源。</p>:null}
-            {selection.kind==='project'?<div className="docker-actions"><Button size="sm" variant="danger" disabled={actionsDisabled || !projectRows.some(row=>['running','restarting','paused'].includes(row.state))} onClick={()=>prepareAction('project_stop')}>停止整个项目</Button></div>:selection.kind==='image'?<div className="docker-actions"><Button size="sm" variant="danger" disabled={actionsDisabled || !imageDetailReady || Boolean(imageDetail?.containers.length)} onClick={()=>prepareAction('image_remove')}>{imageDeleteLabel(selection.reference)}</Button>{imageDeleteReason?<p className="docker-image-delete-reason">{imageDeleteReason}</p>:null}</div>:null}
+            {selection.kind==='project'?<DetailActions label="项目操作" className="docker-actions"><Button size="sm" variant="danger" disabled={actionsDisabled || !projectRows.some(row=>['running','restarting','paused'].includes(row.state))} onClick={()=>prepareAction('project_stop')}>停止整个项目</Button></DetailActions>:selection.kind==='image'?<DetailActions label="镜像操作" className="docker-actions"><Button size="sm" variant="danger" disabled={actionsDisabled || !imageDetailReady || Boolean(imageDetail?.containers.length)} onClick={()=>prepareAction('image_remove')}>{imageDeleteLabel(selection.reference)}</Button>{imageDeleteReason?<p className="docker-image-delete-reason">{imageDeleteReason}</p>:null}</DetailActions>:null}
             {selection.kind==='container'?<Tabs value={tab} onValueChange={value=>setTab(value as DetailTab)}><Tabs.List aria-label="容器详情"><Tabs.Trigger value="overview">概览</Tabs.Trigger><Tabs.Trigger value="logs">运行日志</Tabs.Trigger><Tabs.Trigger value="terminal">终端</Tabs.Trigger></Tabs.List>
               <Tabs.Panel value="overview">{containerActions}{overviewContent}</Tabs.Panel>
               <Tabs.Panel value="logs"><ContainerLogs key={JSON.stringify([data.context,selection.id])} api={activeApi} context={data.context} id={selection.id} available={Boolean(current)} busy={operationBusy} cached={logSessions.current.read(data.context,selection.id)} onRemember={rememberLogs}/></Tabs.Panel>

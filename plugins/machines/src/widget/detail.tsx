@@ -4,7 +4,7 @@ import { flag } from './metadata.cjs';
 import { usageLevel } from './level';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { formatTimestamp, Disclosure, Icon, IconButton, RefreshButton, DialogShell, historyAxis, HistoryChart, InlineNotice, DetailLayout, SegmentedControl, StatusLabel, TrendToolbar } from '@flowhub/plugin-common/react';
+import { DetailActions, formatTimestamp, Disclosure, Icon, IconButton, RefreshButton, DialogShell, historyAxis, HistoryChart, InlineNotice, DetailLayout, SegmentedControl, StatusLabel, TrendToolbar } from '@flowhub/plugin-common/react';
 import type { FlowHubWidgetApi, WidgetContext, WidgetDetail } from './types';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from '../monitoring/history-metrics';
 
@@ -163,11 +163,11 @@ function Detail({ context }: { context: WidgetContext }) {
           <StatusLabel className="collection-status" data-status={statusKind}
             tone={statusKind==='healthy'?'positive':statusKind==='error'?'danger':statusKind==='stale'?'warning':'neutral'}>{status}</StatusLabel>
         </div>
-        <div className="machine-actions">
+        <DetailActions label="机器详情操作" className="machine-actions">
           <RefreshButton iconOnly label="刷新数据" icon={<Icon name="refresh"/>} loading={loading}
             onRefresh={() => Promise.all([load(), loadDetail()])}/>
           {editUrl && <a href={editUrl} className="machine-edit"><Icon name="edit"/>编辑机器</a>}
-        </div>
+        </DetailActions>
       </div>
       <div className="machine-detail-meta">
         <span>

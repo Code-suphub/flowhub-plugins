@@ -25,3 +25,12 @@
 .sample-body .fh-toolbar { justify-content: space-between; }
 .sample-body .fh-search-input { flex: 1 1 150px; max-width: 320px; }
 .sample-body .fh-segments button { padding-inline: 12px; }
+
+.sample-body.browse-sample { grid-template-columns: 150px minmax(0,1fr) minmax(230px,1fr); gap: 18px; }
+.browse-sample .fh-list-action { display: flex; justify-content: space-between; padding: 8px; }
+.browse-sample .fh-list-action > span { color: var(--fh-muted); font-variant-numeric: tabular-nums; }
+.browse-sample .fh-detail-list { margin: 12px 0; }
+@media (max-width: 670px) {
+  .sample-body.browse-sample { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .browse-sample .fh-side-nav { flex-direction: row; overflow-x: auto; }
+}

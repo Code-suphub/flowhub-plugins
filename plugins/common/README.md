@@ -231,3 +231,23 @@ pnpm --filter @flowhub/plugin-common run test
 ```
 
 默认收起，可传 `open` 指定初始展开。标题和提示放在同一行，长内容可以换行。请将按钮、链接和表单放在正文。展开状态由浏览器维护，默认保留正文节点，需要延迟加载时由调用方决定。资源监控预览的「表格与弹层 → 反馈与详情 → 失败」使用正式的排查信息组件，可用 Enter 和空格键开合。
+
+### 列表、侧栏和详情操作
+
+插件的轻量列表入口使用原生按钮语义。管理页的 Ant Design Table 继续负责列、滚动和排序。下例组合适用于插件的局部分区，不接管路由或引入第二套菜单键盘逻辑。
+
+```tsx
+<SideNavigation mode="pages" label="资源类型" items={sections} value={section} onChange={setSection} />
+<DisclosureButton expanded={open} aria-controls="resources" onClick={() => setOpen(!open)}>资源</DisclosureButton>
+<div id="resources" hidden={!open}>
+  <ListAction appearance="row" aria-pressed={selected} onClick={inspect}>查看资源</ListAction>
+</div>
+<DetailActions label="资源操作"><Button onClick={edit}>编辑</Button></DetailActions>
+```
+
+- `SideNavigation` 的条目包含 value、label，可传 icon、disabled 和 count。count 省略时隐藏，null 显示待加载，0 正常显示。在现有 `Tabs` 内使用 `mode="tabs"`，由父级控制选中值、方向和面板关联。
+- `ListAction` 默认是名称入口，整行用 `appearance="row"`。允许透传 ref 以便详情关闭后回焦，行内避免嵌套交互控件。
+- 常规展开用 `Disclosure`。独占展开、延迟加载或与拖动手柄并列时用受控的 `DisclosureButton`，仅图标入口需提供 aria-label。
+- `DetailActions` 提供带名称的操作组，保持 DOM 顺序并允许换行，权限、二次确认与请求由页面处理。对话框底部继续用 `DialogActions`。
+
+可运行示例见资源监控公共组件预览的「列表与详情」。

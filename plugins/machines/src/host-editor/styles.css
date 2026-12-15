@@ -120,33 +120,8 @@ dialog.host-editor {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-dialog.host-editor .host-editor__tabs-list {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  border: none;
-  padding: 0;
-}
-dialog.host-editor .host-editor__tab-trigger {
-  min-height: 39px;
-  padding: 0 13px;
-  gap: 10px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--fh-muted);
-  font-weight: 500;
-  font-size: 13px;
-  justify-content: flex-start;
-  letter-spacing: normal;
-  white-space: nowrap;
-}
-dialog.host-editor .host-editor__tab-trigger:hover { background: var(--fh-canvas); }
-dialog.host-editor .host-editor__tab-trigger[aria-selected=true] {
-  background: var(--editor-selection);
-  color: var(--fh-accent);
-  font-weight: 600;
-}
+dialog.host-editor .host-editor__tabs-list { gap: 5px; }
+dialog.host-editor .host-editor__tab-trigger { min-height: 39px; padding: 0 13px; }
 .host-editor__route {
   margin: auto 10px 0;
   padding-top: 17px;
@@ -464,7 +439,7 @@ dialog.host-editor .host-editor__tab-trigger[aria-selected=true] {
   .host-editor__shell > header { border-bottom: 0; }
 }
 @media(max-width:442px) {
-  .host-editor__tab-trigger svg { display: none; }
+  .host-editor__tab-trigger .fh-side-nav__icon { display: none; }
   .host-editor__grid { column-gap: 8px; }
   .host-editor__endpoint { grid-template-columns: minmax(0,1fr) 75px; }
   .host-editor__input-action .fh-input { font-size: 12px; }

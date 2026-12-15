@@ -10,8 +10,7 @@
 .history-react__list > .fh-table-wrap { border-radius: 0; border-inline: 0; }
 .history-react__list .fh-table { min-width: 660px; font-size: 12px; }
 .history-react__list .fh-table th { font-size: 11px; text-transform: none; letter-spacing: normal; }
-.history-react__layout tr:has(.history-react__inspect[aria-pressed="true"]) { background: color-mix(in srgb, var(--fh-accent) 10%, transparent); }
-.history-react__inspect { display: block; min-width: 140px; max-width: 260px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--fh-text); text-align: left; overflow-wrap: anywhere; font-size: 12px; white-space: normal; }
+.history-react__inspect { display: block; min-width: 140px; max-width: 260px; padding: 4px; font-size: 12px; white-space: normal; }
 .history-react__inspect small { display: block; margin-top: 5px; color: var(--fh-muted); font-size: 11px; font-family: inherit; }
 .history-react__status { min-height: 22px; font-size: var(--fh-size-micro, 11px); }
 .history-react__target { display: grid; gap: 3px; }
@@ -31,7 +30,7 @@
 .history-inspector [role="tablist"] { gap: 12px; }
 .history-inspector [role="tab"] { font-size: 12px; padding-inline: 3px; }
 .history-inspector__output { min-height: 200px; max-height: 50vh; overflow: auto; margin: 0; padding: 12px; background: var(--machine-console-bg); color: var(--machine-console-ink); border-radius: 6px; font: 12px/1.7 Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-.history-inspector__actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+.history-inspector__actions { margin-top: 14px; }
 .history-inspector__muted, .history-inspector > p { color: var(--fh-muted); font-size: 12px; }
 @media (max-width: 1100px) {
   .history-react__layout[data-detail-open="true"] { grid-template-columns: minmax(0, 1fr); }

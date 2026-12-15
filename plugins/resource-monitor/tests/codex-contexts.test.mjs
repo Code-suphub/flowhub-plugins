@@ -155,8 +155,7 @@ test('only linked titles inspect a conversation and long directories keep a sepa
   const title=row=>find(node=>node.props?.title===row.title&&node.props?.className?.includes('context-title'));
   for(const row of [worker,owner]){
     const button=title(row);
-    assert.equal(button.type,'button');
-    assert.equal(button.props.type,'button');
+    assert.match(renderToStaticMarkup(button), /^<button\b[^>]*\btype="button"/);
     button.props.onClick();
   }
   assert.deepEqual(inspect.mock.calls.map(call=>call.arguments),[[worker.id],[owner.id]]);

@@ -1,8 +1,7 @@
 .fleet__split { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--fleet-line); border-radius: 8px; background: var(--fh-surface); }
 .fleet--detail-open .fleet__split { grid-template-columns: minmax(0, 1fr) 330px; }
 .fleet__split .fleet__panel { min-width: 0; border: 0; background: transparent; }
-.fleet__inspect { display: block; width: 100%; padding: 0; border: 0; border-radius: 3px; background: transparent; text-align: left; }
-.fleet__split tr:has(.fleet__inspect[aria-pressed="true"]) { background: var(--fh-accent-soft, color-mix(in srgb, var(--fh-accent) 10%, transparent)); }
+.fleet__inspect { display: block; padding: 4px; }
 .machine-inspector { min-width: 0; padding: 14px 18px; border-left: 1px solid var(--fleet-line); overflow-wrap: anywhere; }
 .machine-inspector__header { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--fh-muted); font-size: 11px; }
 .machine-inspector__identity { display: flex; flex-wrap: wrap; gap: 5px 8px; margin: 14px 0; }
@@ -30,7 +29,7 @@
 .machine-inspector__records > section > div { display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .machine-inspector__records .machine-inspector__error { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
 .machine-inspector__records time { color: var(--fh-muted); font-size: 11px; }
-.machine-inspector__actions { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--fleet-line); padding-top: 16px; margin-top: 16px; }
+.machine-inspector__actions { border-top: 1px solid var(--fleet-line); padding-top: 16px; margin-top: 16px; }
 .machine-inspector__actions > button { flex: 1; }
 @media (min-width: 1101px) {
   .fleet--detail-open .fleet__table-wrap .fh-table { min-width: 650px; }

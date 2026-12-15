@@ -63,6 +63,33 @@ def check_panel(page, width, theme, material, reduced=False):
     expect(sample.locator('.fh-notice[data-tone="progress"]')).to_be_visible()
     assert root.evaluate("e => e.scrollWidth <= innerWidth + 1")
 
+    button(page, "列表与详情").click()
+    nav = sample.get_by_role("navigation", name="应用范围")
+    active = nav.get_by_role("button", name="CPU ≥ 2%")
+    active.click()
+    expect(active).to_have_attribute("aria-current", "page")
+    rows = sample.locator("#apps button")
+    expect(rows).to_have_count(2)
+    rows.last.press("Enter")
+    expect(rows.last).to_have_attribute("aria-pressed", "true")
+    expect(sample.get_by_role("region", name="应用详情")).to_contain_text("Safari")
+    assert rows.last.evaluate("""e => {
+        const s = getComputedStyle(e);
+        return s.outlineStyle !== 'none' && s.backgroundColor !== 'rgba(0, 0, 0, 0)'
+            && s.backgroundColor !== getComputedStyle(e.previousElementSibling).backgroundColor;
+    }""")
+    toggle = button(sample, "运行中的应用")
+    toggle.press("Space")
+    expect(rows.last).to_be_hidden()
+    toggle.press("Space")
+    expect(rows.last).to_be_visible()
+    actions = sample.get_by_role("group", name="应用操作")
+    expect(button(actions, "清空关注")).to_be_disabled()
+    button(actions, "关注应用").click()
+    button(actions, "清空关注").click()
+    expect(button(actions, "关注应用")).to_be_visible()
+    assert root.evaluate("e => e.scrollWidth <= innerWidth + 1")
+
     button(page, "采样曲线").click()
     graph = sample.get_by_role("img", name="网络速率")
     graph.focus()

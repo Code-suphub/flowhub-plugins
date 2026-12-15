@@ -39,7 +39,8 @@ test('missing and epoch image creation dates show an explicit placeholder', () =
 test('resource counts live beside scope tabs instead of in summary cards', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/App.tsx'), 'utf8');
   assert.doesNotMatch(source, /StatStrip|StatItem/);
-  assert.match(source, /docker-scope-nav__count/);
+  assert.match(source, /<SideNavigation<Scope> mode="pages"/);
+  assert.match(source, /count: value === 'settings' \? undefined : counts\[value\]/);
   assert.match(source, /compose: new Set\(data\.containers\.map\(\(row\) => row\.project\)\.filter\(Boolean\)\)\.size/);
   assert.match(source, /standalone: data\.containers\.filter\(\(row\) => !row\.project\)\.length/);
   assert.match(source, /images: images\?\.length \?\? null/);

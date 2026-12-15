@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type PointerEvent,type ReactNode} from 'react';
-import {InlineNotice,Button,DialogShell,HelpPopover,Input,Textarea} from '@flowhub/plugin-common/react';
+import { DetailActions, InlineNotice,Button,DialogShell,HelpPopover,Input,Textarea} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {PhoneRecovery} from './PhoneRecovery';
 
@@ -87,10 +87,10 @@ export function PhoneBridge({api,children}:{api:Api;children:(content:PhoneBridg
      {attached?null:<h3>{p.name}</h3>}
      <p className="dc-phone-status">{p.busy?'正在处理连接…':p.connected?'远控已连接':'远控未连接'}{p.connected&&p.route?' · '+p.route:''}{p.health?.version?' · Phone Bridge '+p.health.version:''}</p>
     </div>
-    <div className="dc-phone-actions">
+    <DetailActions label="已配对手机操作" className="dc-phone-actions">
      <Button className="dc-button" disabled={busy||api.preview} onClick={event=>{event.currentTarget.focus();setSelected(p);}}>连接与操控</Button>
      <Button variant="ghost" className="dc-button" disabled={busy||api.preview} onClick={()=>void remove(p)}>取消配对</Button>
-    </div>
+    </DetailActions>
    </header>
    <div className="dc-phone-health">
     {p.health?.accessibilityConnected===false?<InlineNotice className="dc-warning" tone="warning" role="none">请在手机开启无障碍</InlineNotice>:null}

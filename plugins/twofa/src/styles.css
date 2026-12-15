@@ -24,7 +24,7 @@
 .mail-label {flex:1 1 14rem;min-width:0;overflow-wrap:anywhere}
 .mail-label strong,.mail-label span {display:block}
 .mail-label span {font-size:12px;margin-top:3px}
-.mail-actions {display:flex;flex-wrap:wrap;gap:4px;margin-inline-start:auto}
+.mail-actions {gap:4px;margin-inline-start:auto}
 .mail-copy {min-width:6rem;margin-inline-start:auto}
 .copy-failure {grid-column:1/-1;flex-basis:100%;overflow-wrap:anywhere}
 .mail-address-field {position:relative}
