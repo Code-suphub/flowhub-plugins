@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Checkbox,Combobox,Field,FormSection,Input,SortableSettingsList,WidgetEditorFields,WidgetPreviewToolbar,WidgetEditorLayout,WidgetPreviewCard} from '@flowhub/plugin-common/react';
+import {publishWidgetDraft,Checkbox,Combobox,Field,FormSection,Input,SortableSettingsList,WidgetEditorFields,WidgetPreviewToolbar,WidgetEditorLayout,WidgetPreviewCard} from '@flowhub/plugin-common/react';
 import {SummaryLayoutPicker} from './SystemSummary';
 import {cardMetricFields,cardPreferences,cardRowLimit,cardSortOptions,visibleMetrics} from './card-preferences';
 import type {Api,Config,Context} from './types';
@@ -23,22 +23,30 @@ export function CardEditor({api,context}:{api:Api;context:Context}){
   </WidgetEditorLayout>;
 }
 
+function editorConfig(config:Config):Config {
+  return {
+    title:(config.title??'').trim().slice(0,40),
+    ...cardPreferences(config),
+    display:config.display==='top'?'top':'all',
+    limit:cardRowLimit(config.limit),
+    groupId:config.groupId??'',
+  };
+}
+
 export function Editor({api,context,onDraft}:{api:Api;context:Context;onDraft?:(config:Config)=>void}) {
   const [config,setConfig]=useState<Config>(context.config??{});const draft=useRef(config);draft.current=config;
-  // Register the save callback before announcing ready in main.tsx.
-  api.editor(()=>({
-    title:(draft.current.title??'').trim().slice(0,40),
-    ...cardPreferences(draft.current),
-    display:draft.current.display==='top'?'top':'all',
-    limit:cardRowLimit(draft.current.limit),
-    groupId:draft.current.groupId??'',
-  }));
-  useEffect(()=>{setConfig(context.config??{});},[context.config]);
+  // Compare the same normalized fields that will actually be persisted.
+  api.editor(()=>editorConfig(draft.current));
+  useEffect(()=>{
+    setConfig(context.config??{});
+    if(context.config)publishWidgetDraft(editorConfig(context.config));
+  },[context.config]);
   const change=(patch:Partial<Config>)=>{
     const next={...draft.current,...patch};
     draft.current=next;
     setConfig(next);
     onDraft?.(next);
+    publishWidgetDraft(editorConfig(next));
   };
   const preferences=cardPreferences(config);
   const visible=visibleMetrics(preferences);

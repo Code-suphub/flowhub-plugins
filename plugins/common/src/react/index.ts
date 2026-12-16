@@ -97,3 +97,5 @@ export { useDraftClose } from "./DraftClose";
 export { scheduleSearch } from "./search-delay";
 export { useExclusiveAction, isNarrow, useNarrow, useSearchShortcut, useListReturn, restoreListFocus, detailEscape } from './interaction';
 export {bindPointerOrder, type OrderBinding} from "./pointer-order.js";
+
+export { publishWidgetDraft } from './widgetDraft';

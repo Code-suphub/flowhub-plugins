@@ -61,7 +61,9 @@ export function HelpPopover({
       event.preventDefault();
       event.stopPropagation();
       // 回焦可能触发预览，最后关闭以免被回焦重新打开。
-      triggerRef.current?.focus({ preventScroll: true });
+      if (rootRef.current?.contains(document.activeElement) || panelRef.current?.contains(document.activeElement)) {
+        triggerRef.current?.focus({ preventScroll: true });
+      }
       setMode("closed");
     }
 

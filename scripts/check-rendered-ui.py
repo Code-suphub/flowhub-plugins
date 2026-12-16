@@ -586,6 +586,194 @@ def check_overview_order(page):
     print("Overview keyboard order, pointer drop and Escape cancellation passed")
 
 
+def check_editor_bridge(page):
+    page.evaluate("""() => {
+      window.addEventListener('message', e=>{
+        if (e.source!==document.querySelector('iframe').contentWindow || e.data?.token!=='fixture') return;
+        if (e.data.type==='flowhub:widget-draft') window.draft=e.data.config;
+        if (e.data.type==='flowhub:widget-editor-close') window.closeRequests++;
+      });
+    }""")
+    for name in ("device-center", "docker", "machines", "resource-monitor"):
+        page.evaluate("window.draft=null; window.closeRequests=0")
+        frame = open_frame(page, name, "editor", 820)
+        page.wait_for_function("window.draft !== null")
+        original = page.evaluate("window.draft")
+        if name == "resource-monitor":
+            title = frame.locator("#card-title")
+            title.fill("编辑中")
+            page.wait_for_function("window.draft.title==='编辑中'")
+            title.fill(original["title"])
+        elif name == "machines":
+            frame.get_by_text("精简", exact=True).first.click()
+            page.wait_for_function("window.draft.showExpiry===false")
+            post(page, "widget-editor-change", change={"reset": True})
+        elif name == "docker":
+            frame.get_by_text("Compose", exact=True).first.click()
+            page.wait_for_function("window.draft.type==='compose'")
+            frame.get_by_text("全部", exact=True).first.click()
+        else:
+            row = frame.locator("[data-order-item=devices] label")
+            row.click()
+            page.wait_for_function("window.draft.cards[1].visible===false")
+            row.click()
+        page.wait_for_function("v=>JSON.stringify(window.draft)===JSON.stringify(v)", arg=original)
+        frame.evaluate("""() => {
+          for (const attrs of [{isComposing:true},{repeat:true},{ctrlKey:true},{cancel:true},{}]) {
+            const e=new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true,...attrs});
+            if (attrs.cancel) e.preventDefault();
+            document.body.dispatchEvent(e);
+          }
+        }""")
+        page.wait_for_function("window.closeRequests>0")
+        assert page.evaluate("window.closeRequests") == 1, name
+    print("Four widget editors report normalized edits and reversions; only unhandled Escape requests close")
+
+
+def check_editor_safety(page):
+    page.set_viewport_size({"width": 940, "height": 770})
+    page.route("**/widget-preview.json", lambda route: route.fulfill(json={
+        "id":"builtin:local-overview", "builtin":"local-overview", "title":"本机概览"}))
+    page.goto("http://localhost/plugin-canvas.html?preview=http://localhost/overview/")
+    page.get_by_role("button", name="添加组件").click()
+    page.get_by_role("combobox", name="组件来源").click()
+    page.get_by_role("option", name="本机概览").click()
+    move = page.get_by_role("button", name="上移物理内存")
+    move.press("Enter")
+    page.wait_for_function("document.querySelector('.overview-options [data-source]')?.dataset.source==='memory'")
+    page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))")
+    assert move.evaluate("e=>document.activeElement===e && e.getAttribute('aria-disabled')==='true'")
+    page.keyboard.press("Escape")
+    keep = page.get_by_role("button",name="继续编辑")
+    keep.wait_for()
+    assert keep.evaluate("e=>e===document.activeElement")
+    keep.click()
+    page.locator(".canvas-editor-actions").get_by_text("取消",exact=True).click()
+    keep.click()
+    page.locator(".canvas-editor-dialog .fh-dialog-close").click()
+    page.keyboard.press("Escape")
+    keep.wait_for(state="hidden")
+    page.locator("#widgetForm").wait_for()
+    # Failure is isolated to this disposable preview. Retrying must add only one card.
+    page.evaluate("""() => {
+      const write=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){
+        if (k==='flowhub-canvas-preview') {
+          Storage.prototype.setItem=write;
+          throw new DOMException('Simulated write failure','QuotaExceededError');
+        }
+        return write.call(this,k,v);
+      };
+    }""")
+    submit = page.locator('button[form=widgetForm]')
+    submit.click()
+    page.locator(".canvas-editor-dialog [role=alert]").wait_for()
+    assert not page.locator(".canvas-card").count()
+    assert page.locator(".overview-options [data-source]").first.get_attribute("data-source")=="memory"
+    submit.click()
+    page.locator("#widgetForm").wait_for(state="detached")
+    page.reload()
+    page.locator(".canvas-card").first.wait_for()
+    assert page.locator(".canvas-card").count()==1
+    assert page.evaluate("JSON.parse(localStorage.getItem('flowhub-canvas-preview')).boards[0].cards[0].config.metricOrder[0]")=="memory"
+    page.evaluate("localStorage.removeItem('flowhub-canvas-preview')")
+    page.unroute("**/widget-preview.json")
+    print("Boundary focus, draft confirmation and retry after failed canvas write passed")
+
+
+def check_help_search(page):
+    page.goto("http://resource-monitor/index.html?preview=1")
+    search = page.locator('input[aria-label^="搜索应用"]').first
+    search.fill("Arc")
+    help_button = page.get_by_role("button", name="统计口径与监控范围")
+    help_button.hover()
+    page.locator(".fh-help__content").first.wait_for()
+    page.keyboard.press("Escape")
+    page.keyboard.type("123")
+    assert search.input_value()=="Arc123" and search.evaluate("e=>e===document.activeElement")
+    print("Hover help preserves search focus and input")
+
+
+def check_embedded_discard(page):
+    page.route("**/widget-preview.json", lambda route: route.fulfill(json={
+        "id":"resource-monitor", "title":"资源监控", "widget":MANIFESTS["resource-monitor"]["widget"]}))
+    page.goto("http://localhost/plugin-canvas.html?preview=http://resource-monitor/")
+    def start():
+        page.get_by_role("button", name="添加组件").click()
+        page.get_by_role("combobox", name="组件来源").click()
+        page.get_by_role("option", name="资源监控").click()
+        title = page.frame_locator("#widgetEditor").locator("#card-title")
+        title.wait_for()
+        return title
+    title = start()
+    title.fill("临时标题")
+    title.press("Escape")
+    page.get_by_role("button", name="继续编辑").click()
+    assert title.input_value()=="临时标题"
+    title.press("Escape")
+    page.get_by_role("button", name="放弃修改").click()
+    page.locator("#widgetForm").wait_for(state="detached")
+    assert not page.locator(".canvas-card").count()
+    title = start()
+    title.fill("新标题")
+    title.fill("")
+    title.press("Escape")
+    page.locator("#widgetForm").wait_for(state="detached")
+    assert not page.locator(".canvas-card").count()
+    page.unroute("**/widget-preview.json")
+    print("Embedded editor Escape protects unsaved changes, discards on request and accepts reverted drafts")
+
+
+def check_source_switch(page):
+    # Isolate the native API stub to this canvas fixture. No disk writes.
+    page.add_init_script("""if(location.search==='?source-test'){
+      window.__TAURI__={core:{invoke:async(command,args)=>{
+        if(command!=='plugin_canvas_api')return null;
+        if(args.action==='get')return {
+          layout:{active:'a',boards:[{id:'a',title:'测试',cards:[]}],pinned:false},
+          sources:['来源一','来源二'].map((title,i)=>({title,id:'overview-'+i,builtin:'local-overview'}))
+        };
+        if(args.action==='save')throw Error('unexpected save');
+        return {};
+      }}};
+    }""")
+    page.goto("http://localhost/plugin-canvas.html?source-test")
+    page.get_by_role("button", name="添加第一个组件").click()
+    source = page.get_by_role("combobox", name="组件来源")
+    source.click()
+    page.get_by_role("option", name="来源一").click()
+    page.get_by_role("button", name="上移物理内存").click()
+    page.locator('[aria-controls="cardFields"]').click()
+    for discard in [False, True]:
+        source.click()
+        page.get_by_role("option", name="来源二").click()
+        page.get_by_role("button", name="放弃修改" if discard else "继续编辑").click()
+        expected = "cpu" if discard else "memory"
+        page.wait_for_function("v=>document.querySelector('.overview-options [data-source]')?.dataset.source===v",arg=expected)
+        assert ("来源二" if discard else "来源一") in source.inner_text()
+    page.keyboard.press("Escape")
+    page.locator("#widgetForm").wait_for(state="detached")
+    print("Source switching waits for a discard decision")
+
+
+def check_single_action(page):
+    # Stub native reads only. No native picker or installation should be attempted.
+    page.add_init_script("""if(location.pathname==='/plugin-market.html'){
+      window.__TAURI__={core:{invoke:async(command,args)=>{
+        if(command!=='plugin_api')throw Error(command);
+        if(args.action==='sources'||args.action==='list') return [];
+        throw Error(args.action);
+      }}};
+    }""")
+    page.goto("http://localhost/plugin-market.html")
+    page.get_by_role("button", name="安装本地插件", exact=True).wait_for()
+    assert not page.get_by_role("button", name="插件市场更多操作").count()
+    for width in (320, 375, 600):
+        page.set_viewport_size({"width":width,"height":620})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    print("Single market action shown directly")
+
+
 def check_host_menu(page):
     if not (HOST / "react/host.js").is_file():
         raise RuntimeError("Build the host first with pnpm --dir app run build:ui")
@@ -688,6 +876,7 @@ with sync_playwright() as pw:
         "window.addEventListener('message',e=>{if(e.data.type==='flowhub:widget-config')window.saved=e.data.config})"
     )
     check_editor(page)
+    check_editor_bridge(page)
     check_surfaces(page)
     check_card_title(page)
     check_navigation(page)
@@ -700,6 +889,11 @@ with sync_playwright() as pw:
     check_active_search(page)
     check_help(page)
     check_overview_order(page)
+    check_help_search(page)
+    check_editor_safety(page)
+    check_embedded_discard(page)
+    check_source_switch(page)
+    check_single_action(page)
     assert not errors, errors
     browser.close()
     print("Hosted surfaces, glass round trip, keyboard sorting and dialog focus passed")

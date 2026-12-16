@@ -522,11 +522,26 @@ test("Select 在缺少原生 popover 时把菜单限制在较矮的滚动区域�
   assert.equal(list.style.top, "0px");
 });
 
+test("DropdownMenu 无操作隐藏，单项直接操作并保留禁用状态", async () => {
+  let count = 0;
+  const item = {id:"edit", label:"编辑", onSelect:()=>count++};
+  const menu = items => h(DropdownMenu, {label:"更多", ariaLabel:"更多操作", items});
+  await render(menu([]));
+  assert(!query("button"));
+  await render(menu([{...item,disabled:true}]));
+  assert(query("button").disabled);
+  await render(menu([item]));
+  assert.equal(query("button").textContent, "编辑");
+  assert(!query("[aria-haspopup]"));
+  await click(query("button"));
+  assert.equal(count,1);
+});
+
 test("DropdownMenu 由菜单项接收焦点，选择操作或 Escape 后返回触发器", async () => {
   let selected = false;
   await render(h(DropdownMenu, {
     label: "操作", ariaLabel: "机器操作",
-    items: [{ id: "copy", label: "复制", onSelect: () => { selected = true; } }],
+    items: [{ id: "copy", label: "复制", onSelect: () => { selected = true; } }, { id:"edit", label:"编辑", onSelect:()=>{} }],
   }));
   const trigger = query('[aria-haspopup="menu"]');
   trigger.getBoundingClientRect = () => ({ width: 32, left: 0, right: 32, top: 0, bottom: 32 });

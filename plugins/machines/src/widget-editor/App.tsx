@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatUptime, formatRate, InlineNotice, Button, SettingRow, Combobox, DisclosureChevron, Field, Tabs, WidgetEditorFields, WidgetPreviewToolbar, WidgetEditorLayout, WidgetPreviewCard } from '@flowhub/plugin-common/react';
+import { publishWidgetDraft, formatUptime, formatRate, InlineNotice, Button, SettingRow, Combobox, DisclosureChevron, Field, Tabs, WidgetEditorFields, WidgetPreviewToolbar, WidgetEditorLayout, WidgetPreviewCard } from '@flowhub/plugin-common/react';
 import { Card } from '../widget/CardContent';
 import { expiry, flag, traffic } from '../widget/metadata.cjs';
 import { displayOrder } from '../widget/order';
@@ -98,6 +98,13 @@ export function App() {
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
   }, []);
+
+  useEffect(() => {
+    if (!state.initialized) return;
+    // Selection is a set. Only displayOrder determines placement on the card.
+    const config = widgetConfig(state);
+    publishWidgetDraft({ ...config, metrics: [...config.metrics].sort(), displayOrder: displayOrder(state.order) });
+  }, [state]);
 
   function reset() {
     setCompare(false);

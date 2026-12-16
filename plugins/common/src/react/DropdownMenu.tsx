@@ -23,8 +23,17 @@ export interface DropdownMenuProps {
   showChevron?: boolean;
 }
 
+export function DropdownMenu(props: DropdownMenuProps) {
+  const { items, className } = props;
+  if (!items.length) return null;
+  if (items.length > 1) return <MultiActionMenu {...props} />;
+  const [item] = items;
+  return <Button size="sm" variant={item.danger ? "danger" : "ghost"} className={className}
+    disabled={item.disabled} onClick={() => item.onSelect()}>{item.label}</Button>;
+}
+
 /** 打开后聚焦可用操作，支持点击外部关闭，并在键盘退出时回焦。 */
-export function DropdownMenu({ label, ariaLabel, items, className, showChevron = false }: DropdownMenuProps) {
+function MultiActionMenu({ label, ariaLabel, items, className, showChevron = false }: DropdownMenuProps) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const trigger = useRef<HTMLButtonElement>(null);
