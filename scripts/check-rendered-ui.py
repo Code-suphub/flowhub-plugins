@@ -111,7 +111,7 @@ def open_frame(page, name, mode, width, context=None):
 
 
 MEASURE = """() => {
-  const result = {};
+  const result = [];
   for (const [name,selector] of Object.entries({
     title:".fh-page-header h1,.fh-page-title",
     search:".fh-workspace .fh-search-input > input",
@@ -120,10 +120,12 @@ MEASURE = """() => {
     tool:".fh-widget-card-head button[data-fh-card-control]",
 
   })) {
-    const item=[...document.querySelectorAll(selector)].find(e=>e.getBoundingClientRect().width);
-    if (!item) continue;
-    const s=getComputedStyle(item);
-    result[name]=[Math.round(item.getBoundingClientRect().height),s.fontSize,s.borderRadius,s.backgroundColor];
+    for(const item of document.querySelectorAll(selector)) {
+      const box=item.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const s=getComputedStyle(item);
+      result.push([name,[Math.round(box.height),s.fontSize,s.borderRadius,s.backgroundColor]]);
+    }
   }
   return {metrics:result,overflow:document.documentElement.scrollWidth-innerWidth};
 }"""
@@ -131,13 +133,20 @@ MEASURE = """() => {
 
 def check_surfaces(page):
     counts = {}
+    assert set(IDS)=={p.parent.name for p in PLUGINS.glob("*/flowhub-plugin.json")}
+    surfaces=0
     for name in IDS:
         for mode in (
             ["panel", "editor", "card", "detail"]
             if MANIFESTS[name].get("widget")
             else ["panel"]
         ):
+            surfaces+=1
             frame = open_frame(page, name, mode, 340 if mode == "card" else 820)
+            page.locator("iframe").evaluate("(e,w)=>e.width=w",320 if mode=="card" else 375)
+            frame.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))")
+            assert frame.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), (name,mode,"narrow")
+            page.locator("iframe").evaluate("(e,w)=>e.width=w",340 if mode=="card" else 820)
             for theme in ["light", "dark"]:
                 frame.evaluate(
                     "theme=>{document.documentElement.dataset.theme=theme;window.dispatchEvent(new Event('flowhub-theme-change'))}",
@@ -160,7 +169,7 @@ def check_surfaces(page):
                     report = frame.evaluate(MEASURE)
                     state = (name, mode, theme, glass)
                     assert report["overflow"] <= 1, (state, report)
-                    for key, reading in report["metrics"].items():
+                    for key, reading in report["metrics"]:
                         counts[key] = counts.get(key, 0) + 1
                         if key == "title":
                             assert reading[1] == "17px", (state, key, reading)
@@ -186,7 +195,7 @@ def check_surfaces(page):
         "tool": 16,
     }.items():
         assert counts.get(key, 0) >= minimum, (key, counts)
-    print("Hosted control samples", counts)
+    print(f"{surfaces} hosted surfaces, all visible matching controls", counts)
 
 
 def check_navigation(page):
@@ -374,6 +383,14 @@ def check_menu_keys(frame, trigger):
         frame.wait_for_function(
             "el=>document.activeElement===el", arg=trigger.element_handle()
         )
+
+
+    for key in ("Tab","Shift+Tab"):
+        trigger.press("ArrowDown")
+        frame.locator("[role=menu]").first.wait_for()
+        frame.page.keyboard.press(key)
+        frame.locator("[role=menu]").first.wait_for(state="hidden")
+        assert frame.evaluate("!document.activeElement?.closest('[role=menu]')")
 
 
 def check_resource_controls(page):
@@ -756,6 +773,119 @@ def check_source_switch(page):
     print("Source switching waits for a discard decision")
 
 
+def check_host_entries(page):
+    # The redirect-only index is not an application surface. New pages must
+    # mount, paint and respond to live theme changes in both viewport sizes.
+    entries = sorted(p.stem for p in HOST.glob("*.html") if p.name != "index.html")
+    assert entries
+    for name in entries:
+        page.goto(f"http://localhost/{name}.html?preview=demo")
+        page.wait_for_function("document.body.innerText.trim().length > 0")
+        for width in (375, 980):
+            page.set_viewport_size({"width":width, "height":720})
+            for theme in ("dark","light"):
+                error = page.evaluate("""async theme=>{
+                    window.FlowHubTheme.set(theme);
+                    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+                    if(document.documentElement.dataset.theme!==theme)return 'theme';
+                    if(document.documentElement.scrollWidth>innerWidth+1)return 'overflow';
+                    return '';
+                }""", theme)
+                assert not error, (name,width,theme,error)
+    page.evaluate("window.FlowHubTheme.set('system')")
+    print(f"{len(entries)} host pages mounted at two widths with live theme transitions")
+
+
+def check_board_transactions(page):
+    page.goto("http://localhost/plugin-canvas.html")
+    more = page.locator("#canvasMore")
+    def choose(action):
+        more.click()
+        page.locator("#"+action).click()
+    def failed_write():
+        page.evaluate("""() => {
+          const write=Storage.prototype.setItem;
+          Storage.prototype.setItem=function(k,v){
+            if (k==='flowhub-canvas-preview') {
+              Storage.prototype.setItem=write;
+              throw new DOMException('Simulated write failure','QuotaExceededError');
+            }
+            return write.call(this,k,v);
+          };
+        }""")
+    def titles():
+        return page.evaluate("JSON.parse(localStorage.getItem('flowhub-canvas-preview'))?.boards.map(b=>b.title) ?? []")
+    def discard():
+        keep=page.get_by_role("button",name="继续编辑")
+        keep.wait_for()
+        assert keep.evaluate("e=>e===document.activeElement")
+        page.get_by_role("button",name="放弃修改").click()
+        page.locator("#nameForm").wait_for(state="detached")
+    choose("newBoard")
+    field=page.locator("#boardName")
+    save=page.locator("#nameForm button[type=submit]")
+    error=page.locator(".canvas-board-dialog [role=alert]")
+    field.fill("不应写入")
+    failed_write()
+    save.click()
+    error.wait_for()
+    assert field.input_value()=="不应写入" and titles()==[]
+    page.keyboard.press("Escape")
+    discard()
+    choose("newBoard")
+    field.fill("第二个布局")
+    save.click()
+    field.wait_for(state="detached")
+    assert titles()==["默认布局","第二个布局"]
+    choose("rename")
+    field.fill("改名")
+    failed_write()
+    save.click()
+    error.wait_for()
+    assert titles()==["默认布局","第二个布局"] and field.input_value()=="改名"
+    save.click()
+    field.wait_for(state="detached")
+    choose("removeBoard")
+    failed_write()
+    page.locator("#confirmDelete").click()
+    error.wait_for()
+    assert titles()==["默认布局","改名"]
+    page.locator("#confirmDelete").click()
+    error.wait_for(state="detached")
+    page.reload()
+    assert titles()==["默认布局"]
+    page.evaluate("localStorage.removeItem('flowhub-canvas-preview')")
+    more.click()
+    page.get_by_role("menuitem",name="紧凑状态条").click()
+    enabled=page.get_by_role("switch",name="启用紧凑入口")
+    enabled.click()
+    page.keyboard.press("Escape")
+    page.get_by_role("button",name="继续编辑").click()
+    assert enabled.get_attribute("aria-checked")=="true"
+    enabled.click()
+    page.keyboard.press("Escape")
+    enabled.wait_for(state="detached")
+    print("Board writes stay isolated after failure and compact preferences survive cancel")
+
+
+def check_import_draft(page):
+    page.goto("http://localhost/frame")
+    frame=open_frame(page,"twofa","panel",375)
+    frame.get_by_role("button",name="导入账户").click()
+    field=frame.locator("#twofa-import-uri")
+    field.fill("fixture-unsaved")
+    field.press("Escape")
+    keep=frame.get_by_role("button",name="继续编辑")
+    keep.wait_for()
+    assert keep.evaluate("e=>document.activeElement===e")
+    keep.click()
+    assert field.input_value()=="fixture-unsaved"
+    field.press("Escape")
+    frame.get_by_role("button",name="放弃修改").click()
+    field.wait_for(state="detached")
+    print("Import editor keeps typed changes until explicit discard")
+
+
 def check_single_action(page):
     # Stub native reads only. No native picker or installation should be attempted.
     page.add_init_script("""if(location.pathname==='/plugin-market.html'){
@@ -771,7 +901,19 @@ def check_single_action(page):
     for width in (320, 375, 600):
         page.set_viewport_size({"width":width,"height":620})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    print("Single market action shown directly")
+    page.get_by_role("button",name="来源设置").first.click()
+    field=page.locator("#source-name")
+    field.fill("测试来源")
+    field.press("Escape")
+    page.get_by_role("button",name="继续编辑").click()
+    assert field.input_value()=="测试来源"
+    page.locator(".market-sources-dialog").get_by_role("button",name="取消").click()
+    page.get_by_role("button",name="放弃修改").click()
+    field.wait_for(state="detached")
+    assert page.locator(".market-sources-dialog").is_visible()
+    page.keyboard.press("Escape")
+    page.locator(".market-sources-dialog").wait_for(state="detached")
+    print("Single market action and source editor discard passed")
 
 
 def check_host_menu(page):
@@ -893,6 +1035,9 @@ with sync_playwright() as pw:
     check_editor_safety(page)
     check_embedded_discard(page)
     check_source_switch(page)
+    check_board_transactions(page)
+    check_import_draft(page)
+    check_host_entries(page)
     check_single_action(page)
     assert not errors, errors
     browser.close()

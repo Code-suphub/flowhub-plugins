@@ -730,6 +730,19 @@ async function main() {
             [...dialogs[0].querySelectorAll('[role="tab"]')].find(tab => tab.textContent.trim() === '全局采集').click();
             await frame();
             verifyDialogSize('全局采集');
+            const field = dialogs[0].querySelector('#monitor-retention');
+            const originalDays = field.value;
+            const editDays = value => {
+              Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,value);
+              field.dispatchEvent(new Event('input',{bubbles:true}));
+            };
+            editDays(''); await frame();
+            dialogs[0].querySelector('button[aria-label="关闭"]').click(); await frame(); await frame();
+            const keep = [...dialogs[0].querySelectorAll('dialog[open] button')].find(b=>b.textContent==='继续编辑');
+            if (!keep || document.activeElement!==keep) throw Error('Monitor draft protection missing');
+            keep.click(); await frame();
+            if (field.value!=='') throw Error('Monitor draft changed on cancel');
+            editDays(originalDays); await frame();
           } else {
             for (const tabName of ['恢复备份', '创建备份']) {
               [...dialogs[0].querySelectorAll('[role="tab"]')].find(tab => tab.textContent.trim() === tabName).click();

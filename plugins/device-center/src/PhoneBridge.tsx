@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type PointerEvent,type ReactNode} from 'react';
-import { DetailActions, InlineNotice,Button,DialogShell,HelpPopover,Input,Textarea} from '@flowhub/plugin-common/react';
+import { useDraftClose, DetailActions, InlineNotice,Button,DialogShell,HelpPopover,Input,Textarea} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {PhoneRecovery} from './PhoneRecovery';
 
@@ -69,6 +69,7 @@ export function PhoneBridge({api,children}:{api:Api;children:(content:PhoneBridg
  const [phones,setPhones]=useState<Phone[]>([]),[pairing,setPairing]=useState(false),[config,setConfig]=useState(''),[error,setError]=useState(''),[mutating,setMutating]=useState(false),[selected,setSelected]=useState<Phone|null>(null);
  const [recovering,setRecovering]=useState<ReadonlySet<string>>(()=>new Set());
  const busy=mutating||recovering.size>0;
+ const pairingDraft=useDraftClose({dirty:pairing&&!!config.trim(),busy:mutating,close:()=>{setPairing(false);setConfig('');setError('');}});
  function markRecovery(id:string,value:boolean){
   setRecovering(current=>{
    if(current.has(id)===value)return current;
@@ -104,7 +105,7 @@ export function PhoneBridge({api,children}:{api:Api;children:(content:PhoneBridg
    addPhoneButton:<Button className="dc-button" disabled={api.preview} onClick={()=>{setError('');setPairing(true);}}>添加手机</Button>,
    warning:error&&!pairing?<InlineNotice className="dc-warning" tone="error">{error}</InlineNotice>:null,
   })}
-  {pairing?<DialogShell open onOpenChange={value=>{if(!mutating){setPairing(value);if(!value)setConfig('');}}} title="添加 Phone Bridge 手机" className="dc-dialog" footer={<Button className="dc-button" disabled={busy||!config.trim()} onClick={()=>void pair()}>{mutating?'保存中…':'保存配对'}</Button>}><p className="dc-phone-status">在手机上开启 Phone Bridge 的无障碍和连接服务，再复制 FlowHub 配对配置并粘贴到这里。</p><Textarea aria-label="手机配对配置" value={config} onChange={event=>setConfig(event.target.value)} rows={8} spellCheck={false} autoComplete="off" maxLength={32768}/>{error?<InlineNotice className="dc-warning" tone="error">{error}</InlineNotice>:null}</DialogShell>:null}
+  {pairing?<DialogShell open closeDisabled={mutating} onOpenChange={value=>{if(!value)pairingDraft.requestClose();}} title="添加 Phone Bridge 手机" className="dc-dialog" footer={<Button className="dc-button" disabled={busy||!config.trim()} onClick={()=>void pair()}>{mutating?'保存中…':'保存配对'}</Button>}><p className="dc-phone-status">在手机上开启 Phone Bridge 的无障碍和连接服务，再复制 FlowHub 配对配置并粘贴到这里。</p>{pairingDraft.confirmation}<Textarea disabled={mutating} aria-label="手机配对配置" value={config} onChange={event=>setConfig(event.target.value)} rows={8} spellCheck={false} autoComplete="off" maxLength={32768}/>{error?<InlineNotice className="dc-warning" tone="error">{error}</InlineNotice>:null}</DialogShell>:null}
   {selected?<Viewer key={selected.id} api={api} phone={selected} onClose={()=>{setSelected(null);void load();}}/>:null}
  </>;
 }

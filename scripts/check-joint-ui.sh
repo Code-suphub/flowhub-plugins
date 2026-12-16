@@ -5,6 +5,14 @@ cd "$(dirname "$0")/.."
 : "${FLOWHUB_HOST_ROOT:?Set FLOWHUB_HOST_ROOT to the FlowHub checkout}"
 pnpm --dir "$FLOWHUB_HOST_ROOT/app" install --frozen-lockfile
 pnpm --dir "$FLOWHUB_HOST_ROOT/app" run build:ui
+# Native-adapter doubles cover failed writes, queue rebasing and mode changes
+# that a read-only browser preview cannot send to a real Mac.
+(
+  cd "$FLOWHUB_HOST_ROOT/app"
+  node --test --test-concurrency=1 scripts/tests/widget-frame.test.cjs \
+    scripts/tests/widget-canvas-react.test.cjs scripts/tests/settings-json-react.test.cjs \
+    scripts/tests/react-host.test.cjs
+)
 pnpm --dir plugins/common install --frozen-lockfile
 pnpm --dir plugins/common test
 for manifest in plugins/*/flowhub-plugin.json; do

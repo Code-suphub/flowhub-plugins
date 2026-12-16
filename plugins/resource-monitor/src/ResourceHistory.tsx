@@ -3,7 +3,7 @@ import {memo,useEffect,useId,useMemo,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {confirmationProps} from './confirmationLayout';
 import {Modal} from 'antd';
-import { SegmentedControl,pollWhileVisible, formatTimestamp, Button,DetailLayout,MetricSummary,TrendToolbar,DisclosureChevron,EmptyState,HistoryChart,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
+import { useDraftClose,SegmentedControl,pollWhileVisible, formatTimestamp, Button,DetailLayout,MetricSummary,TrendToolbar,DisclosureChevron,EmptyState,HistoryChart,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
 import {resourceHelp} from './helpProps';
 import {HelpPopover} from '@flowhub/plugin-common/react';
 import type {Api} from './types';
@@ -75,11 +75,14 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
   <span className="muted">{systemView?'数据保留':'保留'}</span> <strong>{storedRetention?.label??'—'}</strong>
   <DisclosureChevron/>
  </Button>;
+ const retentionClose=useDraftClose({dirty:retentionDraft!==null&&retentionDraft!==storedRetention?.value,
+  identity:groupId,busy,close:()=>setRetentionDraft(null)});
  const retentionEditor=<Modal {...confirmationProps(busy)} title="历史数据保留" className="history-retention-dialog" open={retentionDraft!==null} width={360} zIndex={1250}
   okText="应用"
   okButtonProps={{disabled:!storedRetention||retentionDraft===storedRetention.value||api.preview}}
-  onCancel={()=>{if(!saving.current)setRetentionDraft(null);}}
+  onCancel={()=>{if(!saving.current)retentionClose.requestClose();}}
   onOk={async()=>{if(storedRetention&&retentionDraft!==null&&retentionDraft!==storedRetention.value&&await change(Number(retentionDraft)))setRetentionDraft(null);}}>
+  {retentionClose.confirmation}
   <p className="muted mb-3">此设置同时用于整机和应用历史。当前保留 {storedRetention?.label??'—'}。</p>
   <SegmentedControl label="数据保留时长" radioName={retentionName} options={retention} value={retentionDraft??''} disabled={busy}
    onChange={value=>setRetentionDraft(value)}/>

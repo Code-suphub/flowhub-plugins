@@ -1114,6 +1114,12 @@
     week().closest('label').click();
     const applyRetention=()=>week().closest('.ant-modal').querySelector('.ant-btn-primary');
     await wait(()=>!applyRetention().disabled,'retention save disabled');
+    const cancelRetention=week().closest('.ant-modal').querySelector('.ant-modal-close');
+    cancelRetention.click();
+    const keepRetention=()=>[...doc(main).querySelectorAll('dialog[open] button')].find(b=>b.textContent==='继续编辑');
+    await wait(()=>keepRetention() && doc(main).activeElement===keepRetention(),'retention discard default focus missing');
+    keepRetention().click();
+    await wait(()=>!keepRetention() && week()?.checked,'retention choice lost after continuing');
     applyRetention().click();
     await wait(()=>retention().textContent.includes('7 天'),'retention save was not reflected');
     assert(main.messages.some(m=>m.method==='resource_history_settings'&&m.params.hours===168),'retention did not use persistent API');

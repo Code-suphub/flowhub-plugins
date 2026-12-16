@@ -140,8 +140,17 @@ test('import previews first, rejects duplicate names locally, and saves only the
   s.w.document.querySelector('[aria-label="复制 Work 验证码"]').click();await wait(()=>s.copies.length);assert.equal(s.copies[0],'12345678');
 });
 test('cancelled parsing ignores late replies and restores the import trigger',async t=>{
-  const s=setup(t);let resolve;s.api.previewImport=()=>new Promise(done=>{resolve=done;});const trigger=await s.open();s.fill('#twofa-import-uri',s.uri());s.submit();await wait(()=>resolve);s.button('取消').click();resolve({...metadata});
-  await wait(()=>!s.w.document.querySelector('dialog[open]') && s.w.document.activeElement===trigger);assert.equal(s.accounts.length,1);
+  const s=setup(t);let resolve;s.api.previewImport=()=>new Promise(done=>{resolve=done;});
+  const trigger=await s.open();s.fill('#twofa-import-uri',s.uri());s.submit();await wait(()=>resolve);
+  s.button('取消').click();await wait(()=>s.button('继续编辑'));
+  s.button('继续编辑').click();await wait(()=>!s.button('放弃修改'));
+  assert.equal(s.w.document.querySelector('#twofa-import-uri').value,s.uri());
+  s.button('取消').click();await wait(()=>s.button('放弃修改'));s.button('放弃修改').click();
+  await wait(()=>!s.w.document.querySelector('dialog[open]') && s.w.document.activeElement===trigger);
+  await s.open();resolve({...metadata});await delay(20);
+  assert.equal(s.w.document.querySelector('#twofa-import-uri').value,'');
+  assert.equal(s.w.document.querySelector('#twofa-import-name'),null);
+  assert.equal(s.accounts.length,1);
 });
 test('failed parsing and import preserve the draft; pending saving cannot close or submit twice',async t=>{
   const s=setup(t);let fail=true,finish;s.api.previewImport=async()=>{if(fail)throw new s.w.Error('链接参数无效');return {...metadata};};

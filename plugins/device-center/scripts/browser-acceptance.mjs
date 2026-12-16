@@ -241,6 +241,17 @@ try{
   await check('document.querySelector("[data-auto-recovery-state]").textContent.includes("ADB 在线")','auto recovery toggle saves and shows monitor state');
   await navigate('/qa?scenario=phone');await wait('document.querySelector(".dc-phone-row input[type=checkbox]")?.checked===false');
   report.checks.push('fresh pairing keeps automatic recovery disabled until explicitly enabled');
+  await evaluate('[...document.querySelectorAll("button")].find(b=>b.textContent==="添加手机").click()');
+  await wait('Boolean(document.querySelector("dialog[open] textarea"))');
+  await evaluate('(()=>{const field=document.querySelector("dialog[open] textarea");Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(field,"fixture");field.dispatchEvent(new Event("input",{bubbles:true}));})()');
+  await click('dialog[open] button[aria-label="关闭"]');
+  await wait('document.activeElement.textContent==="继续编辑"');
+  await evaluate('document.activeElement.click()');
+  await check('document.querySelector("dialog[open] textarea").value==="fixture"','pairing draft survives cancelling discard');
+  await click('dialog[open] button[aria-label="关闭"]');
+  await wait('document.activeElement.textContent==="继续编辑"');
+  await evaluate('[...document.querySelectorAll("dialog[open] button")].find(b=>b.textContent==="放弃修改").click()');
+  await wait('!document.querySelector("dialog[open] textarea")');
   await evaluate('[...document.querySelectorAll(".dc-phone-row button")].find(b=>b.textContent==="连接与操控").click()');
   await wait('Boolean(document.querySelector(".dc-phone-screen img"))');
   if(await parent('window.__qa.nativePattern')!==true)throw Error('Connect button did not opt in to the native pattern prompt');

@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent,type ClipboardEvent} from 'react';
-import {Button, DialogActions, DialogShell,Field,Input} from '@flowhub/plugin-common/react';
+import {useDraftClose, Button, DialogActions, DialogShell,Field,Input} from '@flowhub/plugin-common/react';
 import {demoImportUri,type Account,type ImportPreview,type TwofaApi} from './api';
 import {readQrImage} from './qr-image';
 
@@ -12,6 +12,10 @@ export function ImportAccount({api,accounts,onClose,onSaved}:{api:TwofaApi;accou
   const duplicate=accounts.some(account=>account.name===name.trim()),busy=phase!==null;
   useEffect(()=>{if(!busy && restoreInput.current){restoreInput.current=false;(preview?nameInput:input).current?.focus();}},[busy,preview]);
   function close(){if(saving.current || capturing.current)return;request.current++;onClose();}
+  const draft=useDraftClose({
+    dirty:uri.trim()!==(api.preview?demoImportUri:'') || (!!preview && name!==preview.name),
+    busy:phase==='save'||phase==='capture',close,
+  });
   async function recognize(read:()=>Promise<File|null>,phase:'image'|'capture'){
     if(api.preview || pending.current)return;
     const id=++request.current;pending.current=true;capturing.current=phase==='capture';setPhase(phase);setPreview(null);setName('');setError('');setHint('');
@@ -56,13 +60,14 @@ export function ImportAccount({api,accounts,onClose,onSaved}:{api:TwofaApi;accou
     finally{pending.current=false;saving.current=false;if(alive.current && request.current===id)setPhase(null);}
   }
   return <DialogShell closeDisabled={phase==='save'||phase==='capture'} open title="导入验证器账户" className="twofa-import-dialog" contentClassName="twofa-dialog-content" initialFocusRef={input}
-    onOpenChange={open=>{if(!open)close();}} onCancel={event=>{if(saving.current || capturing.current)event.preventDefault();}}
-    footer={<DialogActions form="twofa-import-form" onCancel={close} cancelDisabled={phase==='save'||phase==='capture'}
+    onOpenChange={open=>{if(!open)draft.requestClose();}} onCancel={event=>{if(saving.current || capturing.current)event.preventDefault();}}
+    footer={<DialogActions form="twofa-import-form" onCancel={draft.requestClose} cancelDisabled={phase==='save'||phase==='capture'}
       busy={busy} disabled={Boolean(preview && (api.preview || duplicate || !name.trim()))}
       busyLabel={phase==='capture'?'框选中…':phase==='image'?'识别中…':phase==='parse'?'解析中…':'导入中…'}
       confirmLabel={preview?'确认导入':'解析链接'}>
       {preview&&<Button disabled={busy} onClick={()=>{setPreview(null);setError('');}}>重新解析</Button>}
     </DialogActions>}>
+    {draft.confirmation}
     <form id="twofa-import-form" className="grid gap-4" onSubmit={submit} onPasteCapture={pasteImage}>
       <Field label="验证器链接" helpLabel="验证器链接说明" help="粘贴 otpauth://totp/ 链接，在本机解析。支持 SHA1、SHA256、SHA512，6–8 位和 15–120 秒周期。解析不保存账户。" htmlFor="twofa-import-uri">
         <Input id="twofa-import-uri" ref={input} type="password" autoComplete="off" spellCheck={false} maxLength={8192} value={uri} disabled={busy} placeholder="otpauth://totp/…" onChange={event=>{setUri(event.target.value);setPreview(null);setName('');setError('');}}/>

@@ -225,7 +225,7 @@ test('monitor save notifies its parent after success even when the dialog closes
         const source = fs.readFileSync(path.join(__dirname, '../../common/src/react/interaction.ts'), 'utf8');
         const script = ts.transpileModule(source, {compilerOptions:{module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText;
         vm.runInNewContext(script, {exports:hooks, require: dep => dep === 'react' ? {...mockRequire('react'), useCallback:fn=>fn} : {}});
-        return {useExclusiveAction:hooks.useExclusiveAction, Tabs: { List() {}, Trigger() {}, Panel() {} }};
+        return {useDraftClose:()=>({}), useExclusiveAction:hooks.useExclusiveAction, Tabs: { List() {}, Trigger() {}, Panel() {} }};
       }
       if (name === './settings.css') return {};
       if (name === './TimeSeriesChart') return { TimeSeriesChart() {} };

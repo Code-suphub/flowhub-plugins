@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useExclusiveAction, InlineNotice, Button, Checkbox, DialogShell, Field, HelpPopover, Input, Combobox, Select, Tabs } from '@flowhub/plugin-common/react';
+import { useDraftClose, useExclusiveAction, InlineNotice, Button, Checkbox, DialogShell, Field, HelpPopover, Input, Combobox, Select, Tabs } from '@flowhub/plugin-common/react';
 import type { MachinesApi } from '../api/machines';
 import { TimeSeriesChart } from './TimeSeriesChart';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from './history-metrics';
@@ -18,7 +18,7 @@ function HistoryChart({ metric, history, onZoom }: { metric: HistoryMetric; hist
   </section>;
 }
 
-function SettingsSession({ api, onSaved }: { api: MachinesApi; onSaved: () => void }) {
+function SettingsSession({ api, onSaved, close }: { close(): void; api: MachinesApi; onSaved: () => void }) {
   const [tab, setTab] = useState('settings');
   const [config, setConfig] = useState<Config | null>(null);
   const [days, setDays] = useState('30');
@@ -69,10 +69,16 @@ function SettingsSession({ api, onSaved }: { api: MachinesApi; onSaved: () => vo
   }
   useEffect(() => { void load(); }, [api]);
 
-  if (!config) return <div aria-busy={busy}>{status?.error
+  const dirty = !!config && (days.trim() !== String(config.retentionDays || 30)
+    || interval !== String(config.interval || 60) || monitoring !== Boolean(config.monitoring));
+  const draft = useDraftClose({ dirty, busy: busy && !!config, close });
+  return <DialogShell open closeDisabled={busy && !!config} onOpenChange={value => { if (!value) draft.requestClose(); }}
+    title="监控设置" className="monitor-settings" contentClassName="monitor-settings__shell">
+    {draft.confirmation}
+    {!config ? <div aria-busy={busy}>{status?.error
     ? <InlineNotice tone="error" action={<Button onClick={() => void load()} disabled={busy}>重试</Button>}>读取失败：{status.text}</InlineNotice>
-    : <InlineNotice tone="progress" appearance="plain">正在读取监控配置…</InlineNotice>}</div>;
-  return <Tabs value={tab} onValueChange={value => { if (!busy) { setTab(value); setStatus(null); } }}>
+    : <InlineNotice tone="progress" appearance="plain">正在读取监控配置…</InlineNotice>}</div> :
+  <Tabs value={tab} onValueChange={value => { if (!busy) { setTab(value); setStatus(null); } }}>
     <Tabs.List aria-label="监控设置页签"><Tabs.Trigger value="settings" disabled={busy}>全局采集</Tabs.Trigger><Tabs.Trigger value="history" disabled={busy}>历史曲线</Tabs.Trigger></Tabs.List>
     <Tabs.Panel value="settings">
       <form className="monitor-settings__form" onSubmit={event => {
@@ -81,9 +87,9 @@ function SettingsSession({ api, onSaved }: { api: MachinesApi; onSaved: () => vo
           const retention = Number(days);
           if (!Number.isInteger(retention) || retention < 1 || retention > 365) throw new Error('保留时长须为 1–365 的整数');
           await api('monitorSettings', { days: retention, interval: Number(interval), enabled: monitoring });
-          // Persisted changes still refresh the parent if this dialog was closed while saving.
           onSaved();
           if (!alive.current) return;
+          setDays(String(retention));
           setConfig({ ...config, retentionDays: retention, interval: Number(interval), monitoring });
           setHistory({});
           setStatus({ error: false, text: '监控设置已保存。' });
@@ -109,13 +115,12 @@ function SettingsSession({ api, onSaved }: { api: MachinesApi; onSaved: () => vo
     <DialogShell dismissOnBackdrop open={zoom !== null} onOpenChange={open => !open && setZoom(null)} title={zoom ? HISTORY_METRICS[zoom] : ''} className="monitor-settings__zoom">
       {zoom ? <HistoryChart metric={zoom} history={history[zoom]} /> : null}
     </DialogShell>
-  </Tabs>;
+  </Tabs>}
+  </DialogShell>;
 }
 
 export function MonitorSettings({ api, onSaved }: { api: MachinesApi | null; onSaved: () => void }) {
   const [open, setOpen] = useState(false);
   return <><Button size="xs" disabled={!api} onClick={() => setOpen(true)}>监控设置</Button>
-    <DialogShell open={open} onOpenChange={setOpen} title="监控设置" className="monitor-settings" contentClassName="monitor-settings__shell">
-      {open && api ? <SettingsSession api={api} onSaved={onSaved} /> : null}
-    </DialogShell></>;
+    {open && api ? <SettingsSession api={api} onSaved={onSaved} close={() => setOpen(false)} /> : null}</>;
 }
