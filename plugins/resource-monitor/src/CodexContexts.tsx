@@ -104,7 +104,7 @@ export function CodexContexts({contexts,rows,unassigned,busy,canOpen,read,inspec
           disabled={busy} onChange={value=>changeScope(value as CodexScope)}/>
       </div>
       {contexts?<form className="codex-context-search" onSubmit={event=>{event.preventDefault();if(busy)return;setResultPage(1);read({...query,offset:0,search:search.trim()});}}>
-        <SearchInput containerClassName="search-field codex-search-input" aria-label="搜索 Codex 对话" placeholder={runtimeScope?'标题、项目目录或 PID':'标题或项目目录'} value={search}
+        <SearchInput searchShortcut containerClassName="search-field codex-search-input" aria-label="搜索 Codex 对话" placeholder={runtimeScope?'标题、项目目录或 PID':'标题或项目目录'} value={search}
           onChange={event=>setSearch(event.target.value)} onClear={clearSearch} maxLength={200} disabled={busy}/>
         <Button type="submit" size="sm" className="compact-button" disabled={busy}>搜索</Button>
       </form>:null}

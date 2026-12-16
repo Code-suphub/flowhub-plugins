@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Button, ConfirmDialog, pollWhileVisible, DisclosureChevron, Icon, IconButton, SegmentedControl,
+import {Button, ConfirmDialog, formatTimestamp, pollWhileVisible, DisclosureChevron, Icon, IconButton, SegmentedControl,
   WidgetCard, WidgetCardAction, WidgetCardBody} from '@flowhub/plugin-common/react';
 import type {HostContext, StopPlan} from './api';
 import {containerTypes} from './widget-options';
@@ -179,7 +179,7 @@ function DockerCard(){
       {operation&&<strong>{operation.results.length-failures.length} 个已停止{failures.length?'，'+failures.length+' 个未确认停止':''}</strong>}
       {failures.map(row=><p key={row.id}>{row.name}：{row.error}</p>)}
     </div>
-    <footer><span>{snapshot.at?'更新 '+new Date(snapshot.at).toLocaleTimeString()+(context.preview?' · 模拟':''):'等待首次采集'}</span>
+    <footer><span>{snapshot.at?formatTimestamp(snapshot.at)+' 更新'+(context.preview?' · 模拟':''):'等待首次采集'}</span>
       <Button size="xs" data-fh-card-control="" data-page="images" onClick={()=>navigate({kind:'images'})}>镜像 <Icon name="external" size={12}/></Button>
     </footer>
     {review&&<ConfirmDialog open title={review.request.scope==='project'?'停止整个项目？':'停止容器？'}

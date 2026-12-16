@@ -2,6 +2,8 @@
 const clock = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const;
 const day = { month: "2-digit", day: "2-digit" } as const;
 const formats = {
+  day,
+  minutes: clock,
   clock: { ...clock, second: "2-digit" },
   sample: { ...day, ...clock },
   precise: { ...day, ...clock, second: "2-digit" },

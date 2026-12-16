@@ -85,7 +85,7 @@ export function FinderExtensions({api,appPath,onClose,onChanged}:{
   return <ResourceDrawer open title="访达扩展" zIndex={1400} onClose={close}
     locked={busy||!!selected} className="finder-extensions-drawer">
     <FilterBar label="访达扩展筛选" className="resource-drawer-toolbar" query={query} onQueryChange={setQuery}
-      search={appPath?null:{containerClassName:'search-field drawer-search',label:'搜索访达扩展',placeholder:'搜索扩展名称、应用路径或 ID'}}
+      search={appPath?null:{searchShortcut:true,containerClassName:'search-field drawer-search',label:'搜索访达扩展',placeholder:'搜索扩展名称、应用路径或 ID'}}
       refresh={{className:'compact-button',loading,disabled:busy||!!selected,onRefresh:refresh}}
       actions={<HelpPopover {...resourceHelp} label="访达扩展运行方式" zIndex={1500}>应用退出后，访达仍可加载扩展。</HelpPopover>}>
       {appPath?<span className="muted text-xs mr-auto">当前用户 · Finder Sync</span>:null}

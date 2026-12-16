@@ -89,7 +89,7 @@ export function StartupSettings({api,scope,rootAccess,onAuthorize,onStopped,onCl
   const inactive=api.preview||loading||busy||!!selected;
   return <ResourceDrawer open title="自启动" zIndex={1400} onClose={()=>{if(!busy&&!selected)onClose();}} locked={busy||!!selected} className="startup-drawer">
     <FilterBar label="自启动筛选" className="resource-drawer-toolbar" query={query} onQueryChange={setQuery}
-      search={{containerClassName:'search-field drawer-search',label:'搜索自启动项',placeholder:'搜索自启动名称或 ID'}}
+      search={{searchShortcut:true,containerClassName:'search-field drawer-search',label:'搜索自启动项',placeholder:'搜索自启动名称或 ID'}}
       filter={{className:'drawer-filter','aria-label':'自启动状态',options:startupFilters,
         value:status,onChange:value=>setStatus(value as StartupFilter)}}
       refresh={{className:'compact-button',loading,disabled:busy||!!selected,onRefresh:refresh}}

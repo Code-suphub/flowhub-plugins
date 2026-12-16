@@ -7,7 +7,7 @@ export interface SearchToolbarProps {
   className?: string;
   query: string;
   onQueryChange: (query: string) => void;
-  search: (Pick<SearchInputProps, "containerClassName" | "className" | "placeholder" | "type"> & {
+  search: (Pick<SearchInputProps, "containerClassName" | "className" | "placeholder" | "type" | "searchShortcut"> & {
     label: string;
     wrapperClassName?: string;
     icon?: ReactNode;
@@ -20,7 +20,7 @@ export interface SearchToolbarProps {
 export const SearchToolbar = forwardRef<HTMLInputElement, SearchToolbarProps>(function SearchToolbar(
   { label, className, query, onQueryChange, search, children }, ref,
 ) {
-  const field = search && <SearchInput ref={ref} aria-label={search.label} placeholder={search.placeholder}
+  const field = search && <SearchInput searchShortcut={search.searchShortcut} ref={ref} aria-label={search.label} placeholder={search.placeholder}
     className={search.className} type={search.type} containerClassName={search.containerClassName}
     value={query} onChange={event => onQueryChange(event.currentTarget.value)} onClear={() => onQueryChange("")} />;
   return <Toolbar label={label} className={className} appearance="plain">

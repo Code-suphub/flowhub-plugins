@@ -39,9 +39,6 @@ export function historyAxis(values: readonly number[], zoomed = false) {
   return { min: ticks[0], max: ticks.at(-1)!, ticks };
 }
 
-const clock=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
-const timeOfDay=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-const dayOfMonth=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit'});
 const timeSteps=[5,10,15,30,60,120,180,240,360,720,1440,2880,5760].map(minutes=>minutes*60_000);
 
 function timeTicks(from:number,to:number,width:number){
@@ -53,9 +50,9 @@ function timeTicks(from:number,to:number,width:number){
  // Reserve both the edge label and half an interior timestamp at 11px.
  const edge=(to-from)*112/width;
  const ticks:{at:number;label:string}[]=[];
- const formatter=step>=86_400_000?dayOfMonth:to-from>86_400_000?clock:timeOfDay;
+ const timeStyle=step>=86_400_000?'day':to-from>86_400_000?'sample':'minutes';
  for(let at=first;at<to-edge;at+=step){
-  if(at>from+edge)ticks.push({at,label:formatter.format(at)});
+  if(at>from+edge)ticks.push({at,label:formatTimestamp(at,timeStyle)});
  }
  return ticks;
 }
@@ -122,7 +119,7 @@ export function HistoryChart({points,from,to,label,max=100,unit='%',height=132,f
  const primary=selected&&'values' in selected?selected.values.find(model.valid):selected?.value;
  const validSelected=model.valid(primary);
  const ticks=axis&&plotHeight<110?axisTicks.filter((_,position)=>position%2===0||position===axisTicks.length-1):axisTicks;
- const edgeTime=plotWidth>=160?clock:to-model.start<86_400_000?timeOfDay:dayOfMonth;
+ const edgeTime=plotWidth>=160?'sample':to-model.start<86_400_000?'minutes':'day';
  const times=detail&&hasData?timeTicks(model.start,to,plotWidth):[];
  const selectedX=selected?model.x(selected.at):0;
  const selectedY=validSelected?model.y(primary!):topPad;
@@ -173,7 +170,7 @@ export function HistoryChart({points,from,to,label,max=100,unit='%',height=132,f
       style={series?{fill:series[line].color}:undefined}/>:null;
     })}
    </g>:null}
-   <text x={leftPad} y={viewHeight-6}>{edgeTime.format(model.start)}</text><text x={leftPad+plotWidth} y={viewHeight-6} textAnchor="end">{edgeTime.format(to)}</text>
+   <text x={leftPad} y={viewHeight-6}>{formatTimestamp(model.start,edgeTime)}</text><text x={leftPad+plotWidth} y={viewHeight-6} textAnchor="end">{formatTimestamp(to,edgeTime)}</text>
   </svg>
   <p className="sr-only" id={description}>聚焦图表后，用左右方向键查看采样，Home 和 End 跳到首尾。中断处不连线。</p>
   {detail?<p className="fh-history-chart__hint" aria-hidden={Boolean(readout)}>{readout?null:hint}</p>:null}

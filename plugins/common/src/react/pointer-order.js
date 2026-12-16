@@ -1,3 +1,4 @@
+import { isComposingKey } from './composition.js';
 // One controller per list. Only the active pointer owns document listeners.
 export function bindPointerOrder(list,move,disabled=()=>false,onCancel=()=>{}){
   const {ownerDocument: document}=list;
@@ -137,8 +138,9 @@ export function bindPointerOrder(list,move,disabled=()=>false,onCancel=()=>{}){
   const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal:listeners.signal});
   for(const handle of list.querySelectorAll('[data-order-handle]')){
     listen(handle,'keydown',event=>{
+      if(event.defaultPrevented||isComposingKey(event))return;
       if(event.key==='Escape'&&drag){event.preventDefault();event.stopPropagation();cancelPointer();return;}
-      if(disabled()||event.isComposing||event.ctrlKey||event.metaKey||event.shiftKey)return;
+      if(disabled()||event.ctrlKey||event.metaKey||event.shiftKey)return;
       const [back,forward]=horizontalList(list)?['ArrowLeft','ArrowRight']:['ArrowUp','ArrowDown'];
       if(event.altKey && !['ArrowUp','ArrowDown'].includes(event.key))return;
       if(![back,forward,'Home','End'].includes(event.key))return;

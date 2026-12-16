@@ -37,6 +37,18 @@ export function useNarrow(width: number) {
   return matches;
 }
 
+// Native dialogs and portal-based modals/drawers must both own their shortcuts.
+// Ant keeps hidden portals mounted during transitions. Ignore those, and use
+// the focused layer for nested portals rather than assuming DOM order is z-order.
+const modalSelector = 'dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"]';
+function searchLayer() {
+  const focused = document.activeElement?.closest(modalSelector);
+  if (focused?.getClientRects().length) return focused;
+  return Array.from(document.querySelectorAll(modalSelector)).reverse().find(
+    node => node.matches('dialog[open]') || (node.getClientRects().length && window.getComputedStyle(node).visibility !== 'hidden')
+  ) ?? null;
+}
+
 export function useSearchShortcut(ref: RefObject<HTMLInputElement | null>, enabled: boolean, reveal?: () => void) {
   useEffect(() => {
     if (!enabled) return;
@@ -44,14 +56,18 @@ export function useSearchShortcut(ref: RefObject<HTMLInputElement | null>, enabl
     function shortcut(event: KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.repeat ||
           event.defaultPrevented || event.key.toLowerCase() !== 'k' || isComposingKey(event)) return;
-      if (document.querySelector('dialog[open], [role="menu"]:not([hidden])') ||
-          (event.target instanceof window.Element && event.target.closest('[contenteditable=true], .xterm'))) return;
+      if (event.target instanceof window.Element &&
+          event.target.closest('[contenteditable=true], .xterm, [role=menu], [role=listbox], [aria-expanded=true][role=combobox]')) return;
+      if (document.querySelector('[role="menu"]:not([hidden])')) return;
+      const layer = searchLayer();
+      if (layer !== (ref.current?.closest(modalSelector) ?? null)) return;
+      if (ref.current?.closest('[inert], [hidden], [aria-hidden=true]')) return;
       if (!reveal && (!ref.current?.getClientRects().length || ref.current.disabled)) return;
       event.preventDefault();
       if (!reveal) return ref.current?.focus();
       reveal();
       frame = window.requestAnimationFrame(() => {
-        if (!document.querySelector('dialog[open]')) ref.current?.focus();
+        if (searchLayer() === layer && ref.current?.getClientRects().length) ref.current.focus();
       });
     }
     window.addEventListener('keydown', shortcut);
@@ -63,7 +79,7 @@ export function useSearchShortcut(ref: RefObject<HTMLInputElement | null>, enabl
 }
 
 export function restoreListFocus(target?: HTMLElement | null, top?: number) {
-  if (document.querySelector('dialog[open]')) return;
+  if (searchLayer()) return;
   target?.focus({preventScroll: true});
   if (top !== undefined) window.scrollTo({top});
 }

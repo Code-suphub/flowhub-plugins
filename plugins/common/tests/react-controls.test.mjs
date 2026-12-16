@@ -602,6 +602,8 @@ test("counts distinguish zero from missing values and indicators stay decorative
 test("统一时间、速率和时长格式，区分缺测、零值与不足一小时的运行时间", () => {
   const midnight = new Date(2026, 0, 2, 0, 3, 4).getTime();
   assert.equal(formatTimestamp(midnight), "00:03:04");
+  assert.equal(formatTimestamp(midnight, "minutes"), "00:03");
+  assert.match(formatTimestamp(midnight, "day"), /^01.02$/);
   assert.match(formatTimestamp(midnight, "full"), /^2026.01.02.*00:03:04$/);
   assert.match(formatTimestamp(midnight, "precise"), /^01.02.*00:03:04$/);
   assert.equal(formatTimestamp(NaN, "clock", "等待采集"), "等待采集");
@@ -1200,7 +1202,7 @@ test("搜索快捷键忽略输入法、重复与打开的对话框", async () =>
   const field=query('input');
   field.getClientRects=()=>[{}];
   const press=(extra={})=>window.dispatchEvent(new window.KeyboardEvent('keydown',{key:'k',metaKey:true,cancelable:true,...extra}));
-  for(const extra of [{isComposing:true},{repeat:true},{shiftKey:true},{altKey:true}]) assert.equal(press(extra),true);
+  for(const extra of [{isComposing:true},{keyCode:229},{repeat:true},{shiftKey:true},{altKey:true}]) assert.equal(press(extra),true);
   query('dialog').open=true;
   assert.equal(press(),true);
   query('dialog').open=false;

@@ -11,6 +11,9 @@ const pluginRoot = path.join(root, 'plugins', id);
 const sourceUi = path.join(pluginRoot, 'ui');
 const sourceManifest = path.join(pluginRoot, 'flowhub-plugin.json');
 const output = path.join(pluginRoot, 'build');
+// CI may exercise the real frontends without building or shipping any executable.
+const uiOnly = process.argv[3] === '--ui-only';
+if (uiOnly && fs.existsSync(output)) throw new Error('联合检查需要独立的干净工作区，不能覆盖已有插件包');
 const manifest = JSON.parse(fs.readFileSync(sourceManifest, 'utf8'));
 
 function copyTree(source, target) {
@@ -40,6 +43,10 @@ if (fs.existsSync(commonOutput)) throw new Error('ui/_common 是公共构建资�
 fs.mkdirSync(commonOutput);
 for (const name of ['flowhub-common.js', 'flowhub-theme.js']) {
   fs.copyFileSync(path.join(root, 'plugins', 'common', 'ui', name), path.join(commonOutput, name));
+}
+if (uiOnly) {
+  console.log(`Prepared UI fixture for ${id}`);
+  process.exit(0);
 }
 const binary = path.join(pluginRoot, manifest.executable);
 if (!fs.existsSync(binary)) throw new Error(`后端构建产物不存在：${manifest.executable}`);

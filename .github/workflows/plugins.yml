@@ -10,6 +10,23 @@ concurrency:
   group: plugins-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  joint-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: flowhub-plugins
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: Code-suphub/flowhub
+          ref: ${{ vars.FLOWHUB_HOST_REF || 'main' }}
+          path: flowhub
+          persist-credentials: false
+      - uses: ./flowhub-plugins/.github/actions/joint-ui
   plan:
     runs-on: ubuntu-latest
     outputs:
@@ -118,7 +135,7 @@ jobs:
           retention-days: 3
           if-no-files-found: error
   publish:
-    needs: [plan, build]
+    needs: [plan, build, joint-ui]
     if: needs.plan.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:

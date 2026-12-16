@@ -6,6 +6,14 @@
 - 标签：只构建该插件，要求清单、npm 包及 Cargo 版本一致。目前仅构建 Apple Silicon，Intel 暂停；所配置架构全部成功后发布完整 Release。
 - 不缓存 Rust target；临时上传产物保留 3 天。正式 Release 独立按插件版本保留，不标记为仓库级 latest。
 
+## 主程序与插件联合检查
+
+两个仓库的 PR、main 推送和发布标签都会运行 `joint-ui`。标签只发布目标原生包，联合检查始终构建全部插件的界面。检查失败会阻止发布。插件仓库默认取主程序的 main，主程序仓库默认取插件的 main。跨仓库同步改动时可通过仓库变量 `FLOWHUB_HOST_REF` 和 `FLOWHUB_PLUGINS_REF` 指向对方已推送的配套提交，合入后清除变量。
+
+联合检查在独立目录生成没有后端和签名的浏览器测试包。两个仓库复用插件项目的 `.github/actions/joint-ui`，由 `scripts/check-joint-ui.sh` 安装锁定依赖，构建主程序和插件，并运行 Chromium 测试。缺少主程序构建产物会直接失败。测试仅使用模拟数据。
+
+本地已有原生构建时，先在主程序 app 目录执行 `pnpm run build:ui`，再到插件根目录执行 `FLOWHUB_HOST_ROOT=/path/to/flowhub pnpm run build`。需安装 Python Playwright 和 Chromium。只复查界面可执行 `FLOWHUB_HOST_ROOT=/path/to/flowhub python3 scripts/check-rendered-ui.py`。
+
 ## 发布步骤
 
 先更新插件的 `flowhub-plugin.json`、`package.json`、`package-lock.json`、`backend/Cargo.toml` 和 `backend/Cargo.lock` 版本，提交并推送，再执行：

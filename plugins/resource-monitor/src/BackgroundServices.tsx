@@ -95,7 +95,7 @@ export function BackgroundServices({api,data,error,scope,onClose,onRefresh,onCha
   const locked=busy||!!plan||!!batch;
   return <ResourceDrawer open title={scope?.name?`${scope.name} · 后台服务`:'后台服务'} zIndex={1400} onClose={()=>{if(!locked)onClose();}} locked={locked} className="background-service-drawer">
     <FilterBar label="后台服务筛选" className="resource-drawer-toolbar" query={query} onQueryChange={setQuery}
-      search={{containerClassName:'search-field drawer-search',label:'搜索后台服务',placeholder:'搜索服务名称、PID 或路径'}}
+      search={{searchShortcut:true,containerClassName:'search-field drawer-search',label:'搜索后台服务',placeholder:'搜索服务名称、PID 或路径'}}
       filter={{className:'drawer-filter','aria-label':'后台服务状态',options:serviceFilters,
         value:status,onChange:value=>setStatus(value as ServiceFilter)}}
       refresh={{className:'compact-button',ref:refreshButton,disabled:locked,onRefresh:()=>{setFailure('');return onRefresh();}}}

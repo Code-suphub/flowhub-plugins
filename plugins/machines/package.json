@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite --config vite.config.mjs",
     "build": "node scripts/build.mjs",
+    "build:ui": "node scripts/build-ui.mjs",
     "build:react": "pnpm run build:widget-editor && pnpm run build:fleet && vite build --config vite.widget-card.config.mjs && vite build --config vite.widget-detail.config.mjs && node scripts/version-widget-assets.mjs",
     "build:widget-editor": "vite build --config vite.react.config.mjs",
     "build:fleet": "vite build --config vite.fleet.config.mjs",

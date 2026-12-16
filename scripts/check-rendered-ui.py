@@ -341,6 +341,11 @@ def check_dialog(page):
     )
     frame.locator("dialog.docker-card-confirm").wait_for(state="hidden")
     assert trigger.is_disabled()
+    # An old timestamp deliberately makes a Docker snapshot read-only.
+    midnight = page.evaluate("new Date(2026,0,2,0,3,4).getTime()")
+    post(page, "widget-init", context=dict(preview=True, config={},
+         snapshot=dict(data, context="clock", at=midnight)))
+    frame.locator("footer").get_by_text("00:03:04 更新").wait_for()
 
 
 def check_card_title(page):
@@ -481,10 +486,109 @@ def check_tables(page):
     print("Resource tables, pinned columns, menu keys and history ranges passed")
 
 
+def check_active_search(page):
+    page.goto("http://resource-monitor/index.html?preview=1")
+    page.locator(".ranking-table .name-link").first.click()
+    search = page.locator('input[aria-label="搜索详情进程"]')
+    search.wait_for()
+    ranking = page.locator('input[aria-label^="搜索应用"]').first
+    trigger = page.locator(".detail-close-button")
+    trigger.focus()
+    # WebKit may report keyCode 229 without isComposing on the last IME key.
+    for flag in [{"keyCode": 229}, {"isComposing": True}]:
+        trigger.dispatch_event("keydown", {"key":"k", "metaKey":True, **flag})
+        assert trigger.evaluate("e=>e===document.activeElement")
+    for key in ("Meta+k", "Control+k"):
+        trigger.focus()
+        page.keyboard.press(key)
+        assert search.evaluate("e=>e===document.activeElement"), key
+    page.keyboard.type("123")
+    assert search.input_value()=="123" and not ranking.input_value()
+    trigger.click()
+    page.locator(".process-detail-modal").wait_for(state="hidden")
+    page.keyboard.press("Meta+k")
+    assert ranking.evaluate("e=>e===document.activeElement")
+    page.get_by_role("button", name="系统管理").first.click()
+    page.get_by_text("后台服务", exact=True).first.click()
+    services = page.locator('input[aria-label="搜索后台服务"]')
+    services.wait_for()
+    page.keyboard.press("Meta+k")
+    assert services.evaluate("e=>e===document.activeElement")
+    page.keyboard.type("fixture")
+    assert services.input_value()=="fixture" and not ranking.input_value()
+    page.keyboard.press("Escape")
+    assert services.input_value()=="" and services.is_visible()
+    print("Search stays inside the active layer and ignores IME commits")
+
+
+def check_help(page):
+    for host in [True, False]:
+        if host:
+            page.goto("http://localhost/settings.html?preview=demo")
+            page.get_by_text("搜索",exact=True).first.click()
+        else:
+            page.goto("http://resource-monitor/index.html?preview=1")
+        button = page.locator(".fh-help button:visible").first
+        def expanded(value):
+            page.wait_for_function("(e)=>e.getAttribute('aria-expanded')==='" + value + "'", arg=button.element_handle())
+        button.hover()
+        expanded("true")
+        page.mouse.move(1, 1)
+        expanded("false")
+        button.focus()
+        expanded("true")
+        page.keyboard.press("Escape")
+        expanded("false")
+        assert button.evaluate("e=>e===document.activeElement")
+        button.hover()
+        expanded("true")
+        button.click()
+        page.mouse.move(1, 1)
+        page.wait_for_timeout(240)
+        assert button.get_attribute("aria-expanded")=="true"
+        button.click()
+        expanded("false")
+    print("Help previews on hover and focus, pins on click and dismisses on Escape")
+
+
+def check_overview_order(page):
+    page.route("**/widget-preview.json", lambda route: route.fulfill(json={
+        "id":"builtin:local-overview", "builtin":"local-overview", "title":"本机概览"}))
+    page.goto("http://localhost/plugin-canvas.html?preview=http://localhost/overview/")
+    page.get_by_role("button", name="添加组件").click()
+    page.get_by_role("combobox", name="组件来源").click()
+    page.get_by_role("option", name="本机概览").click()
+    def order(expected):
+        page.wait_for_function("""expected=>Array.from(document.querySelectorAll(
+            '.overview-options [data-source]'),x=>x.dataset.source).join(',')===expected""", arg=expected)
+    grip = page.get_by_role("button", name="调整整机 CPU顺序")
+    grip.focus()
+    grip.dispatch_event("keydown", {"key":"End","keyCode":229})
+    order("cpu,memory,disk")
+    grip.press("End")
+    order("memory,disk,cpu")
+    assert grip.evaluate("e=>e===document.activeElement")
+    grip.press("Alt+ArrowUp")
+    order("memory,cpu,disk")
+    grip.press("Home")
+    order("cpu,memory,disk")
+    for cancel in [True,False]:
+        start = grip.bounding_box()
+        end = page.locator('.overview-options [data-source="disk"]').bounding_box()
+        page.mouse.move(start["x"]+8, start["y"]+8)
+        page.mouse.down()
+        page.mouse.move(start["x"]+8, end["y"]+end["height"]-7, steps=8)
+        if cancel:
+            page.keyboard.press("Escape")
+        page.mouse.up()
+        order("cpu,memory,disk" if cancel else "memory,disk,cpu")
+    page.unroute("**/widget-preview.json")
+    print("Overview keyboard order, pointer drop and Escape cancellation passed")
+
+
 def check_host_menu(page):
     if not (HOST / "react/host.js").is_file():
-        print("Host JS not built, skipping host keyboard comparison")
-        return
+        raise RuntimeError("Build the host first with pnpm --dir app run build:ui")
     page.set_viewport_size({"width": 930, "height": 720})
     page.goto("http://localhost/plugin-canvas.html")
     trigger = page.locator("#canvasMore")
@@ -593,6 +697,9 @@ with sync_playwright() as pw:
     check_machine_return(page)
     check_tables(page)
     check_host_menu(page)
+    check_active_search(page)
+    check_help(page)
+    check_overview_order(page)
     assert not errors, errors
     browser.close()
     print("Hosted surfaces, glass round trip, keyboard sorting and dialog focus passed")

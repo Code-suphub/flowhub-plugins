@@ -1,9 +1,7 @@
 import { useRef, type HTMLAttributes } from "react";
 
-/** WebKit may clear isComposing on the keystroke that commits an IME candidate. */
-export function isComposingKey(event: KeyboardEvent) {
-  return event.isComposing || event.keyCode === 229;
-}
+import { isComposingKey } from "./composition.js";
+export { isComposingKey };
 
 /** One guard per dialog or standalone form. Leave native candidate selection to the IME. */
 export function useInputGuard() {

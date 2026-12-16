@@ -62,7 +62,6 @@ const processFilters:{value:ProcessFilter;label:string}[]=[
 ];
 const defaultProcessSort:{key:ProcessSort;order:SortOrder}={key:'footprint',order:'descend'};
 const processSortDirections:SortOrder[]=['descend','ascend','descend'];
-const shortStartTime=new Intl.DateTimeFormat(undefined,{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const identity=(p:Process)=>({pid:p.pid,started:p.started,executable:p.executable,uid:p.uid});
 const permissionLimited=(p:Process)=>p.protection.startsWith('当前用户权限不足');
 function databaseStartupId(process:Process){
@@ -725,7 +724,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
       const name=instanceName(instance,process);
       const project=process?.runtimeProject;
       const clue=project?.entry?.split('/').at(-1)||project?.name||instance.root.executable.split('/').at(-1);
-      const started=instance.root.started?`${shortStartTime.format(instance.root.started/1000)} 启动`:'启动时间不可读取';
+      const started=instance.root.started?`${formatTimestamp(instance.root.started/1000,'sample')} 启动`:'启动时间不可读取';
       return <div>
         <div className="process-row-heading">
           <ListAction className="name-link" title={`${name} · 查看详情`} aria-haspopup="dialog" aria-expanded={instanceDetailsSelected(instance)}
@@ -888,7 +887,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
       pagination={{pageSize:8,hideOnSinglePage:true,showSizeChanger:false,size:'small'}} scroll={{x:560,y:'100%'}} locale={{emptyText:'暂无运行实例'}}/>,
   };
   const tabExtra=activeTab==='processes'?<div className="process-filters">
-    <SearchInput ref={processSearch} containerClassName="search-field search-input" aria-label="搜索详情进程" placeholder="筛选进程名、PID、路径"
+    <SearchInput searchShortcut ref={processSearch} containerClassName="search-field search-input" aria-label="搜索详情进程" placeholder="筛选进程名、PID、路径"
       value={processQuery} onChange={event=>setProcessQuery(event.target.value)} onClear={()=>setProcessQuery('')}/>
     <Select className="process-filter-select" aria-label="进程快捷筛选"
       options={processFilters.map(option=>({...option,disabled:option.value==='unmapped'&&!contexts}))}
@@ -951,7 +950,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
         </p>:null}
         {contexts?<>
           <div className="detail-toolbar flex flex-wrap items-center gap-2">
-            <SearchInput containerClassName="search-field search-input" aria-label="搜索页面与对话" placeholder="搜索标题、项目目录或 PID"
+            <SearchInput searchShortcut containerClassName="search-field search-input" aria-label="搜索页面与对话" placeholder="搜索标题、项目目录或 PID"
               value={contextQuery} onChange={event=>setContextQuery(event.target.value)} onClear={()=>setContextQuery('')}/>
             <label className="flex items-center gap-2 text-xs">
               <Switch aria-label="只看已关联" checked={linkedOnly} onChange={setLinkedOnly}/>只看已关联
@@ -1033,7 +1032,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
     {actionNotice?<Alert type="success" showIcon title={actionNotice} className="mb-3"/>:null}
     {stale?<Alert type="warning" showIcon title="数据已过期，请刷新后再操作。" className="mb-3"/>:null}
     <Toolbar appearance="plain" label="应用筛选" className="mb-3">
-      <SearchInput searchShortcut ref={rankingSearch} containerClassName="search-field search-input" aria-label="搜索应用、进程、PID 或路径" maxLength={4096} placeholder="搜索应用、进程、PID 或路径"
+      <SearchInput searchShortcut={!detailId} ref={rankingSearch} containerClassName="search-field search-input" aria-label="搜索应用、进程、PID 或路径" maxLength={4096} placeholder="搜索应用、进程、PID 或路径"
         value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/>
       <label className="flex items-center gap-2 muted text-xs" title="同步应用到桌面卡片"><Switch aria-label="包含系统进程" checked={system} loading={viewSaving} disabled={!data} onChange={includeSystem=>void changeView({includeSystem})}/>包含系统进程</label>
       <div className="flex items-center gap-1.5 muted text-xs ml-auto">
