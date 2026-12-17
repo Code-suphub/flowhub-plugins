@@ -17,7 +17,7 @@ body[data-surface=card]{overflow:hidden}.widget{height:100dvh}.widget-section{di
 .widget-cards{min-height:0;flex:1;display:flex;flex-direction:column;gap:6px;overflow:auto}
 .widget-cards>section{flex:none}
 .widget-cards>.widget-devices{flex:1;min-height:120px;display:flex;flex-direction:column}
-.widget-keyboard{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;padding:7px 8px;border:1px solid var(--fh-border);border-radius:7px;background:var(--fh-surface-soft)}
+.widget-keyboard{display:flex;width:100%;text-align:start;align-items:center;flex-wrap:wrap;gap:4px 6px;padding:7px 8px;border:1px solid var(--fh-border);border-radius:7px;background:var(--fh-surface-soft)}
 .widget-keyboard .icon{color:var(--fh-accent)}
 .widget-keyboard strong{margin-inline-start:auto;text-align:end}
 .device-title{display:flex;align-items:baseline;gap:5px;min-width:0}
