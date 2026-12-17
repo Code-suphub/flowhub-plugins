@@ -102,6 +102,19 @@ pub(super) fn automatic_eligibility(p:&Phone)->Result<Value,String> {
     }
     rpc(p,route,"recovery.eligibility",json!({}))
 }
+// A direct route cannot deliver the recovery receipt if its own tunnel is restarted.
+fn should_restart_easy_tier(
+    via_relay: bool,
+    health: &Value,
+    endpoint: &str,
+    identity: &str,
+    probe: impl FnOnce() -> Option<Value>,
+) -> bool {
+    via_relay && health["easyTierRestartSupported"] == true && probe().is_some_and(|receipt| {
+        receipt["routeMissing"] == true && receipt["endpoint"] == endpoint && receipt["identity"] == identity
+    })
+}
+
 fn run(p:&Phone,automatic:bool)->Result<Outcome,String> {
     let binding=binding(p)?;
     let endpoint=binding_check(p)?;
@@ -114,16 +127,29 @@ fn run(p:&Phone,automatic:bool)->Result<Outcome,String> {
     if let Some(port) = fresh_guardian_port(&s.health, crate::now()) {
         update(&p.id, json!({"wirelessPort":port,"portSource":"local-guardian"}));
         match connect_adb(p, &endpoint, &binding.identity, port)? {
-            AdbAttempt::Verified => return Ok(Outcome::Complete),
+            AdbAttempt::Verified => {
+                update(&p.id, json!({"wirelessChanged":false,"easyTierRestartRequested":false}));
+                return Ok(Outcome::Complete);
+            }
             AdbAttempt::Unavailable(error) => {
                 update(&p.id, json!({"stage":"connecting-phone","backgroundReconnectError":error}));
             }
         }
     }
     ensure_endpoint(p, &endpoint)?;
+    let (python, helper) = helper(p)?;
+    let restart_easy_tier = should_restart_easy_tier(
+        p.relay.is_some() && route == p.routes.len(), &s.health, &endpoint, &binding.identity,
+        || {
+            let raw = run_helper(&python, &[&helper, "--phonebridge-route", "--expected-identity", &binding.identity]).ok()?;
+            serde_json::from_slice(&raw).ok()
+        },
+    );
+    ensure_endpoint(p, &endpoint)?;
+    update(&p.id, json!({"easyTierRestartRequested":restart_easy_tier}));
     if let Some(session)=s.session.take(){let _=rpc(p,route,"viewer.stop",json!({"session":session}));}
     // Phone Bridge rechecks automatic eligibility before interacting with the phone UI.
-    let started=rpc(p,route,"recovery.start",json!({"expectedIdentity":binding.identity,"automatic":automatic}))?;
+    let started=rpc(p,route,"recovery.start",json!({"expectedIdentity":binding.identity,"automatic":automatic,"restartEasyTier":restart_easy_tier}))?;
     if started["status"]=="deferred" {return Ok(Outcome::Deferred(started["reason"].as_str().unwrap_or("phone-busy").into()));}
     let job_id=started["jobId"].as_str().ok_or("手机未返回恢复任务标识")?.to_string();
     let deadline=Instant::now()+Duration::from_secs(70);
@@ -140,6 +166,9 @@ fn run(p:&Phone,automatic:bool)->Result<Outcome,String> {
         };
         if result["jobId"]!=job_id{return Err("手机恢复任务已变化，未继续连接".into());}
         update(&p.id,json!({"stage":result["stage"],"phoneHistory":result["history"],"easyTierStarted":result["easyTierStarted"],"wirelessWasEnabled":result["wirelessWasEnabled"],"wirelessChanged":result["wirelessChanged"],"portSource":result["portSource"],"recognition":result["recognition"]}));
+        if result["easyTierRestarted"] == true {
+            update(&p.id, json!({"easyTierRestarted":true}));
+        }
         if result["status"]=="failed"{return Err(result["error"].as_str().unwrap_or("手机恢复失败").chars().take(160).collect());}
         if result["status"]=="ready" {
             if result["wirelessEnabled"]!=true||!result["connectPort"].as_u64().is_some_and(|p|(1024..=65535).contains(&p)){return Err("手机没有返回有效连接端口".into());}
@@ -244,6 +273,27 @@ pub(super) fn binding_check(p:&Phone)->Result<String,String>{
 
 #[cfg(test)] mod tests {
     use super::*;
+    #[test]
+    fn tunnel_restart_requires_supported_relay_and_bound_missing_route() {
+        let health = json!({"easyTierRestartSupported":true});
+        let endpoint = "127.0.0.1:17354";
+        let identity = "paired-device";
+        let missing = json!({"routeMissing":true,"endpoint":endpoint,"identity":identity});
+        let check = |probe| should_restart_easy_tier(true, &health, endpoint, identity, || probe);
+        assert!(check(Some(missing.clone())));
+        assert!(!check(None));
+        for (field, value) in [
+            ("routeMissing", json!(false)), ("routeMissing", Value::Null),
+            ("identity", json!("another-device")), ("endpoint", json!("127.0.0.1:17355")),
+        ] {
+            let mut reply = missing.clone();
+            reply[field] = value;
+            assert!(!check(Some(reply)), "{field}");
+        }
+        assert!(!should_restart_easy_tier(false, &health, endpoint, identity, || panic!("direct route")));
+        assert!(!should_restart_easy_tier(true, &Value::Null, endpoint, identity, || panic!("unsupported phone")));
+    }
+
     #[test]
     fn guardian_port_requires_a_fresh_listening_report() {
         let now = 100_000;
