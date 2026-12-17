@@ -944,7 +944,10 @@
         &&trendToggle().getAttribute('aria-controls')===trendRegion().id&&trendRegion().hidden&&trendPreference()==='true','collapsed trend state was not persisted');
       assertToolbarRow(summaryTools,[summaryTools.querySelector('.info-popover-trigger'),trendToggle()],`summary at ${viewport}`);
       assert(Math.abs(trendToggle().getBoundingClientRect().right-summaryTools.getBoundingClientRect().right)<1,`expand button is not right-aligned at ${viewport}`);
+      const historyReads=()=>main.messages.filter(m=>m.method==='resource_history').length;
+      const beforeExpand=historyReads();
       trendToggle().click();
+      await wait(()=>historyReads()>beforeExpand,'expanded trend did not refresh');
       await wait(()=>toolbar.contains(trendToggle())&&doc(main).activeElement===trendToggle(),'focus did not follow expanded toggle');
       assert(!trendRegion().hidden&&trendToggle().getAttribute('aria-expanded')==='true'&&trendPreference()==='false'
         &&historyTab('活跃足迹').getAttribute('aria-selected')==='true','expanding trend lost its state or metric');

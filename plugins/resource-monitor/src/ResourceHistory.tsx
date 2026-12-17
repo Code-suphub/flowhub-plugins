@@ -14,7 +14,7 @@ const retention=[{value:'48',label:'48 小时'},{value:'168',label:'7 天'}];
 const viewingRanges=[{value:1,label:'1 小时'},{value:24,label:'24 小时'},{value:72,label:'3 天'},{value:0,label:'全部'}];
 
 /** 展示应用或整机指标的历史采样与全局保留设置。 */
-export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAction}:{api:Api;groupId:string;headerAction?:ReactNode}){
+export const ResourceHistory=memo(function ResourceHistory({api,groupId,active=true,headerAction}:{api:Api;groupId:string;active?:boolean;headerAction?:ReactNode}){
  const systemView=systemHistoryView(groupId);
  const startupDisk=systemView===systemHistoryViews.disk;
  const metrics=systemView?.metrics??applicationMetrics;
@@ -25,23 +25,27 @@ export const ResourceHistory=memo(function ResourceHistory({api,groupId,headerAc
  const rangeName=useId(),retentionName=useId();
  const chartSpace=useRef<HTMLDivElement>(null);
  const [chartHeight,setChartHeight]=useState(92);
- const live=useRef(true),reading=useRef(false),saving=useRef(false),revision=useRef(0);
+ const live=useRef(true),saving=useRef(false),revision=useRef(0);
  const [reload,setReload]=useState(0);
  useEffect(()=>{
-  live.current=true;let disposed=false;
+  live.current=true;
+  return()=>{live.current=false;};
+ },[]);
+ useEffect(()=>{
+  if(!active)return;
+  let disposed=false;
   async function read(){
-   if(!reading.current&&!saving.current&&!document.hidden){
-    reading.current=true;const version=revision.current;
+   if(!saving.current&&!document.hidden){
+    const version=revision.current;
     try{const next=await api.invoke<ResourceReport>('resource_history',{groupId});if(!disposed&&live.current&&version===revision.current){
      if(next.groupId!==groupId){setStored(undefined);throw Error('历史记录与当前选择不匹配，已停止显示');}
      setStored(next);setError('');
     }}catch(reason){if(!disposed&&live.current&&version===revision.current)setError(reason instanceof Error?reason.message:'无法读取资源历史');}
-    finally{reading.current=false;}
    }
   }
   const stop=pollWhileVisible(15_000,read,{afterRead:true});
-  return()=>{disposed=true;live.current=false;stop();};
- },[api,groupId,reload]);
+  return()=>{disposed=true;stop();};
+ },[active,api,groupId,reload]);
  const hasReport=Boolean(report);
  useEffect(()=>{
   const element=chartSpace.current;

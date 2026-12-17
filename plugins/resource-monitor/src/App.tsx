@@ -1106,7 +1106,7 @@ export function App({api,context,initialPanel}:{api:Api;context:Context;initialP
             </dl>
           </div>
           <div id="process-detail-trend" className="min-w-0" hidden={trendCollapsed}>
-            <ResourceHistory key={detail.id} api={api} groupId={detail.id} headerAction={trendCollapsed?undefined:trendToggle}/>
+            <ResourceHistory key={detail.id} api={api} groupId={detail.id} active={!trendCollapsed} headerAction={trendCollapsed?undefined:trendToggle}/>
           </div>
         </div>
         <div className="detail-notices">
