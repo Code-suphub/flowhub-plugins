@@ -362,6 +362,7 @@
   .script-responsibility {padding:10px;background:var(--fh-surface-soft);border-radius:7px;margin:12px 0}
   .confirm-target {display:grid;gap:5px;padding:10px 0;border-bottom:1px solid var(--fh-border)}
   .widget {min-width:0;background:var(--fh-surface)}
+  :root[data-fh-glass-card] .widget {background:transparent}
   .widget--card {height:100dvh}
   .widget-system-summary {padding:4px 0 10px;margin-bottom:6px;border-bottom:1px solid var(--fh-border);font-variant-numeric:tabular-nums}
   .widget-summary-columns {display:none;margin:0}
