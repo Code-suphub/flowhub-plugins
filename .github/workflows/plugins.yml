@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   joint-ui:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
       - uses: ./flowhub-plugins/.github/actions/joint-ui
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       has_jobs: ${{ steps.plan.outputs.has_jobs }}
@@ -137,7 +137,7 @@ jobs:
   publish:
     needs: [plan, build, joint-ui]
     if: needs.plan.outputs.release == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
