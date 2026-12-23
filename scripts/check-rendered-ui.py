@@ -721,6 +721,9 @@ def check_embedded_discard(page):
         page.get_by_role("option", name="资源监控").click()
         title = page.frame_locator("#widgetEditor").locator("#card-title")
         title.wait_for()
+        # 等待编辑器完成就绪握手并投递初始规范化草稿，避免首次输入抢在 initialDraft 记录之前
+        page.locator("button.fh-widget-save:enabled").wait_for()
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
         return title
     title = start()
     title.fill("临时标题")

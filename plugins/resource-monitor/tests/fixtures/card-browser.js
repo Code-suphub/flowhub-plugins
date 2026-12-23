@@ -1081,7 +1081,7 @@
       &&instanceName(101).getAttribute('aria-controls')===rowDrawer().id&&instanceRow(101).classList.contains('row-detail-selected')
       &&rowDrawer().textContent.includes(fixtureService.restartHint)
       &&rowDrawer().textContent.includes(fixtureProcesses[0].executable)&&rowDrawer().textContent.includes('verified launch chain')
-      &&rowDrawer().textContent.includes(new main.element.contentWindow.Date(fixtureProcesses[0].started/1000).toLocaleString()),'instance detail fields are incomplete');
+      &&rowDrawer().textContent.includes(new main.element.contentWindow.Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(fixtureProcesses[0].started/1000)),'instance detail fields are incomplete');
     await checkRowDrawerLayout();
     rowDrawerClose().click();
     await afterRowDrawerClose(instanceName(101));
