@@ -61,15 +61,6 @@ test('preview and editor cards never navigate to a device',async()=>{
  }
 });
 
-test('ADB widget category keeps unauthorized and offline connections and labels failures as cached',async()=>{
- const adbDevices=['device','unauthorized','offline'].map((state,i)=>({id:'adb-'+i,name:'Public Android '+i,category:'adb',kind:'phone',status:state==='device'?'connected':state,adb:{serial:'PUBLIC-'+i,state,transport:'usb'}}));
- const ui=await mountWidget({...snapshot,devices:[...devices,...adbDevices],adb:{at:Date.now(),available:true,stale:false}});
- ui.selectCategory('adb');assert.equal((ui.node.innerHTML.match(/data-device=/g)||[]).length,3);
- for(const text of ['未授权','离线','PUBLIC-0'])assert.ok(ui.node.innerHTML.includes(text));
- const failed=await mountWidget({...snapshot,devices:adbDevices,adb:{at:1000,available:true,stale:true,error:'ADB timeout'}});
- failed.selectCategory('adb');assert.match(failed.node.innerHTML,/ADB timeout/);assert.match(failed.node.innerHTML,/上次设备记录/);
-});
-
 test('existing three/five/eight limits no longer hide devices and the widget labels current connections',async()=>{
   for(const limit of [3,5,8]){
     const {node:{innerHTML:html},controls}=await mountWidget(snapshot,{limit,title:'我的设备'});

@@ -4,9 +4,9 @@ import type {Api} from './api';
 import {AdbAliasRow} from './AdbPreferenceEditor';
 import {AdbMirror} from './AdbMirror';
 import {AdbPerformance} from './AdbPerformance';
-import {BatteryHistoryContent} from './BatteryHistory';
+import {AdbBatteryHistoryContent} from './BatteryHistory';
 import {adbConnectionLabel, adbState, adbTransport, eventLabel, eventTime, time, type AdbConnection, type AdbInfo, type DeviceEvent} from './model';
-import {DeviceDetailDisclosure} from './DeviceDetailDisclosure';
+import {AdbDetailDisclosure} from './DeviceDetailDisclosure';
 
 function Connection({connection, historical}: {connection: AdbConnection; historical: boolean}) {
   const tone = historical ? 'stale' : connection.state === 'device' ? 'connected' : 'disconnected';
@@ -37,10 +37,10 @@ export function AdbConnectionDetails({
   return <section className="dc-adb-connections dc-phone-connections" aria-labelledby="dc-phone-connections">
     <h4 id="dc-phone-connections">连接线路</h4>
     <ul><Connection connection={main} historical={historical}/></ul>
-    {others.length ? <DeviceDetailDisclosure label={`其他线路（${others.length}）`}
+    {others.length ? <AdbDetailDisclosure label={`其他线路（${others.length}）`}
       summary={!historical && connected ? `${connected} 条已连接` : undefined}>
       <ul>{others.map(connection => <Connection key={connection.serial} connection={connection} historical={historical}/>)}</ul>
-    </DeviceDetailDisclosure> : null}
+    </AdbDetailDisclosure> : null}
   </section>;
 }
 
@@ -117,7 +117,7 @@ export function AdbDeviceDetail({
           :<p className="dc-telemetry-status" role="status">{api.preview?'预览未连接实际设备。':'连接设备并完成调试授权后可查看性能。'}</p>}
       </Tabs.Panel>
       <Tabs.Panel value="battery" className="dc-phone-tabpanel dc-telemetry">
-        <BatteryHistoryContent key={id} api={api} id={id} embedded/>
+        <AdbBatteryHistoryContent key={id} api={api} id={id} embedded/>
       </Tabs.Panel>
       <Tabs.Panel value="info" forceMount className="dc-phone-tabpanel">
         <DetailList layout="columns" className="dc-detail-facts dc-phone-facts">

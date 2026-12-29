@@ -40,8 +40,8 @@ fn live(id: &str) -> Result<Arc<Mutex<Live>>, String> {
 }
 fn root() -> Result<PathBuf,String> {
     std::env::var_os("FLOWHUB_PLUGIN_DATA").map(PathBuf::from)
-        .or_else(||std::env::var_os("HOME").map(PathBuf::from).map(|home|home.join("Library/Application Support/FlowHub/device-center")))
-        .ok_or("找不到外设中心数据目录".into())
+        .or_else(||std::env::var_os("HOME").map(PathBuf::from).map(|home|home.join("Library/Application Support/FlowHub/android-bridge")))
+        .ok_or("找不到安卓桥接数据目录".into())
 }
 fn read() -> Result<Config,String> { crate::local_preferences::read(&root()?,FILE,65536).map(|v|v.unwrap_or_default()).map_err(|_|"手机配对配置无法读取".into()) }
 
@@ -182,7 +182,7 @@ pub(crate) fn unlock_by_alias(alias: &str) -> Result<Value, String> {
         let mut matches = read()?.phones.into_iter().filter(|phone| {
             phone.adb_recovery.as_ref().is_some_and(|binding| binding.alias == alias)
         });
-        let phone = matches.next().ok_or("外设中心未绑定这个 ADB 别名")?;
+        let phone = matches.next().ok_or("安卓桥接未绑定这个 ADB 别名")?;
         if matches.next().is_some() {
             return Err("多个 Phone Bridge 配对使用这个 ADB 别名，无法确定要解锁的手机".into());
         }

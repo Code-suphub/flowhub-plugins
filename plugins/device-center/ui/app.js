@@ -91,10 +91,7 @@ const paths={
 };
 const svg=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true">${paths[name]||paths.device}</svg>`;
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const label={overview:'概览',bluetooth:'蓝牙设备',usb:'USB 与移动设备',display:'显示器',adb:'ADB',power:'供电',events:'历史事件',settings:'设置'};
-const adbState=state=>({device:'已连接',unauthorized:'未授权',offline:'离线','no permissions':'权限不足',recovery:'Recovery',sideload:'Sideload',bootloader:'Bootloader',connecting:'连接中',authorizing:'授权中'})[state]||state||'状态未提供';
-const adbTransport=transport=>({usb:'USB',tcp:'TCP/IP',wireless:'无线调试',emulator:'模拟器'})[transport]||'连接方式未提供';
-const connectionLabel=connection=>({easytier:'EasyTier',tailscale:'Tailscale'})[connection.source]||adbTransport(connection.transport);
+const label={overview:'概览',bluetooth:'蓝牙设备',usb:'USB 与移动设备',display:'显示器',power:'供电',events:'历史事件',settings:'设置'};
 const demo={
   at:Date.now(),stale:false,
   devices:[
@@ -144,22 +141,13 @@ function battery(pct,threshold){
   return `<span class="battery-reading${low?' low':''}" aria-label="${low&&threshold!==undefined?'低电量':'电量'} ${level}%"><span class="battery-val">${level}%</span><span class="battery-indicator${low?' low':''}" style="--battery-level:${level/100}" aria-hidden="true"></span></span>`;
 }
 function row(d,position,total,parent){
- const adb=d.adb,preferences=data.adbPreferences;
- const cached=adb&&(!data.adb?.at||data.adb.stale||data.adb.error||Date.now()-data.adb.at>30_000);
- const name=(adb&&(preferences?.aliases?.[d.id]||adb.legacyIds?.map(id=>preferences?.aliases?.[id]).find(Boolean)||adb.sharedAlias))||d.name;
- const connections=adb?.connections||[];
- const description=adb
-   ?connections.length>1?[...new Set(connections.map(connectionLabel))].join(' / ')
-     :[connections[0]?connectionLabel(connections[0]):adbTransport(adb.transport),adb.serial].join(' · ')
-   :[displaySpec(d),parent?'经 '+(parent.usb?.manufacturer||parent.name):''].filter(Boolean).join(' · ')||'已连接';
- const state=adb?`<span class="device-adb-state" data-tone="${cached?'stale':adb.state==='device'?'connected':'disconnected'}">${cached?'上次 · ':''}${safe(adbState(adb.state))}</span>`:'';
- const reading=adb
-   ?(!cached&&adb.state==='device'&&d.battery?battery(d.battery,preferences?.lowBatteryThreshold??30):'')||'<span class="battery-unknown">电量未知</span>'
-   :d.battery?battery(d.battery):'';
+ const name=d.name;
+ const description=[displaySpec(d),parent?'经 '+(parent.usb?.manufacturer||parent.name):''].filter(Boolean).join(' · ')||'已连接';
+ const reading=d.battery?battery(d.battery):'';
  return `<div class="device-row" role="listitem" aria-posinset="${position}" aria-setsize="${total}" data-order-item="${safe(d.id)}">
    <button class="device-open" type="button" data-device="${safe(d.id)}">
      ${photo(d)}<span class="device-name-wrap">
-       <span class="device-title"><span class="device-name" title="${safe(name)}">${safe(name)}${displayBadge(d)}</span>${state}</span>
+       <span class="device-title"><span class="device-name" title="${safe(name)}">${safe(name)}${displayBadge(d)}</span></span>
        <span class="device-sub" title="${safe(description)}">${safe(description)}</span>
      </span>${reading}
    </button>
@@ -245,16 +233,16 @@ function openDetail(selection){
 }
 function widgetView(){
   const config=widgetContext?.config||{};
-  const devices=orderTools.sort(data.devices.filter(d=>d.category==='adb'||d.status==='connected'),orderDraft||data.widgetOrder?.ids||[]);
+  const devices=orderTools.sort(data.devices.filter(d=>d.status==='connected'),orderDraft||data.widgetOrder?.ids||[]);
   const filtered=widgetCategory==='overview'?devices:devices.filter(d=>d.category===widgetCategory);
   const s=filtered,w=data.power||{};
-  const title=String(config.title||widgetContext.title||'外设中心').slice(0,40),stale=widgetCategory==='adb'?(!data.adb?.at||data.adb.stale||Boolean(data.adb.error)):data.stale||Boolean(data.error),error=widgetCategory==='adb'?data.adb?.error:data.error;
+  const title=String(config.title||widgetContext.title||'外设中心').slice(0,40),stale=data.stale||Boolean(data.error),error=data.error;
   const status=!preview&&stale?`<p class="warning-message" role="status">${error?'设备读取失败：'+safe(error):'设备状态已过期'}，以下为上次采集结果。</p>`:'';
-  const heading=(stale?'上次':'当前')+(filtered.some(d=>d.category==='adb')?'设备记录':'连接设备')+(widgetCategory==='overview'?'':` · ${label[widgetCategory]}`);
+  const heading=(stale?'上次':'当前')+'连接设备'+(widgetCategory==='overview'?'':` · ${label[widgetCategory]}`);
   const shown=` · ${filtered.length} 个`;
   const reading=powerValues(w),flow=powerFlow(w);
   const powerError=w.telemetryError?`<p class="warning-message" role="status">当前功率读取失败：${safe(w.telemetryError)}</p>`:'';
-  const counts=[['全部',devices.length,'overview'],['蓝牙',devices.filter(d=>d.category==='bluetooth').length,'bluetooth'],['USB',devices.filter(d=>d.category==='usb').length,'usb'],['显示器',devices.filter(d=>d.category==='display').length,'display'],['ADB',devices.filter(d=>d.category==='adb').length,'adb']];
+  const counts=[['全部',devices.length,'overview'],['蓝牙',devices.filter(d=>d.category==='bluetooth').length,'bluetooth'],['USB',devices.filter(d=>d.category==='usb').length,'usb'],['显示器',devices.filter(d=>d.category==='display').length,'display']];
   const deviceById=new Map(devices.map(device=>[device.id,device]));
   const items=s.length?s.map((d,index)=>row(d,index+1,s.length,deviceById.get(d.usb?.parentId))).join(''):`<p class="empty">${widgetCategory==='overview'?'当前没有检测到已连接设备':'当前分类没有检测到已连接设备'}</p>`;
   const issue=orderError||data.widgetOrder?.error;

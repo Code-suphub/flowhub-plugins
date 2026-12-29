@@ -1,0 +1,7 @@
+.dc-widget-editor p {
+  display: block;
+  margin: 0;
+  color: var(--fh-muted);
+  font-size: var(--fh-size-caption, 12px);
+  line-height: 1.5;
+}

@@ -23,7 +23,7 @@ fn validate(ids: &[String]) -> Result<(), String> {
     let mut seen = BTreeSet::new();
     if ids.len() > MAX_IDS { return Err("设备排序数量超出上限".into()); }
     for id in ids {
-        let hashed = id.rsplit_once('-').is_some_and(|(category, hash)| matches!(category, "bluetooth" | "usb" | "display" | "adb") && hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
+        let hashed = id.rsplit_once('-').is_some_and(|(category, hash)| matches!(category, "bluetooth" | "usb" | "display") && hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
         if !hashed || !seen.insert(id) {
             return Err("设备排序包含无效或重复的设备标识".into());
         }
@@ -36,8 +36,10 @@ impl Store {
         let mut store = Self { root, ..Self::default() };
         let result = (|| -> Result<Saved, String> {
             let root = store.root.as_ref().ok_or("无法确定设备排序的保存目录")?;
-            let saved: Saved = local_preferences::read(root, "widget-order.json", MAX_FILE)
+            let mut saved: Saved = local_preferences::read(root, "widget-order.json", MAX_FILE)
                 .map_err(|_| "无法读取已保存的设备顺序")?.unwrap_or_default();
+            // 兼容拆分前遗留的 adb-* 排序 ID，加载时静默跳过避免报错。
+            saved.ids.retain(|id| !id.starts_with("adb-"));
             validate(&saved.ids)?;
             if saved.revision >= 9_007_199_254_740_991 { return Err("设备排序版本无效".into()); }
             Ok(saved)
@@ -73,7 +75,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let root = std::env::temp_dir().join(format!("flowhub-order-{}-{}", std::process::id(), crate::now()));
         let mut store = Store::open(Some(root.clone()));
-        store.update(&json!({"ids":["adb-aaaaaaaaaaaaaaaa","usb-bbbbbbbbbbbbbbbb","bluetooth-cccccccccccccccc"],"expectedRevision":0})).unwrap();
+        store.update(&json!({"ids":["display-aaaaaaaaaaaaaaaa","usb-bbbbbbbbbbbbbbbb","bluetooth-cccccccccccccccc"],"expectedRevision":0})).unwrap();
         let bytes = fs::read(root.join("widget-order.json")).unwrap();
         assert_eq!(fs::metadata(root.join("widget-order.json")).unwrap().permissions().mode() & 0o777, 0o600);
         assert_eq!(Store::open(Some(root.clone())).value(), store.value());

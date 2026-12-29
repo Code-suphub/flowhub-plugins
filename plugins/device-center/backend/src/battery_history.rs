@@ -48,8 +48,11 @@ impl Store {
         if let Some(root) = &store.root {
             store.hours = local_preferences::read::<u64>(root, SETTINGS, 64).ok().flatten()
                 .filter(|hours| matches!(hours, 48 | 168)).unwrap_or(DEFAULT_HOURS);
-            match local_preferences::read(root, FILE, MAX_FILE) {
-                Ok(Some(records)) => store.records = records,
+            match local_preferences::read::<Records>(root, FILE, MAX_FILE) {
+                Ok(Some(mut records)) => {
+                    records.retain(|_, series| !series.adb);
+                    store.records = records;
+                }
                 Ok(None) => (),
                 Err(_) => store.error = Some("无法读取上次的电量记录"),
             }

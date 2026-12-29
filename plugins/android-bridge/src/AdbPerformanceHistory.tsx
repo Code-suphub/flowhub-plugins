@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import { formatGiB, InlineNotice,Checkbox,HistoryChart,Select,Tabs,TabsList,TabsPanel,TabsTrigger} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {time} from './model';
-import {DeviceDetailDisclosure} from './DeviceDetailDisclosure';
+import {AdbDetailDisclosure} from './DeviceDetailDisclosure';
 
 type Metric='cpu'|'memory'|'storage';
 type Point={at:number;cpu:number|null;memory:[number,number]|null;storage:[number,number,number]|null};
@@ -58,7 +58,7 @@ export function AdbPerformanceHistory({api,id,sampledAt,online}:{api:Api;id:stri
   </Tabs><p className="dc-telemetry-status">{readings.length} 次采样 · 最近 {time(readings.at(-1)!.at)}</p></>:report?<p className="dc-telemetry-status" role="status">
    {report.enabled?(online?'暂无记录，连接时每分钟采样。':'暂无记录，等待设备重新连接。'):'暂无历史记录。'}
   </p>:!error?<p role="status" className="dc-telemetry-status">正在读取性能历史…</p>:null}
-  {report?<DeviceDetailDisclosure label="记录设置" summary={report.enabled?`保留 ${report.hours===168?'7 天':'48 小时'}`:undefined}>
+  {report?<AdbDetailDisclosure label="记录设置" summary={report.enabled?`保留 ${report.hours===168?'7 天':'48 小时'}`:undefined}>
    <div className="dc-telemetry-settings">
     <Checkbox label="持续记录" checked={report.enabled} disabled={busy} onChange={enabled=>void settings(report.hours,enabled)}/>
     <div className="dc-telemetry-retention">
@@ -67,7 +67,7 @@ export function AdbPerformanceHistory({api,id,sampledAt,online}:{api:Api;id:stri
     </div>
    </div>
    {report.hours===168?<p className="dc-telemetry-caution" role="status">切到 48 小时会清理更早的性能记录。</p>:null}
-   <p className="dc-telemetry-status">设置适用于所有手机。外设中心运行时，每分钟采样已连接并授权的手机，最多同时记录 16 台。只保存整机读数，不记录各 App。暂停、离线或采样失败时曲线会断开。</p>
-  </DeviceDetailDisclosure>:null}
+   <p className="dc-telemetry-status">设置适用于所有手机。安卓桥接运行时，每分钟采样已连接并授权的手机，最多同时记录 16 台。只保存整机读数，不记录各 App。暂停、离线或采样失败时曲线会断开。</p>
+  </AdbDetailDisclosure>:null}
  </section>;
 }

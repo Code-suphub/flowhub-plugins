@@ -8,14 +8,7 @@ mod device_catalog;
 mod battery_history;
 mod event_history;
 mod usb_hid;
-mod adb;
-mod adb_performance;
-mod adb_mirror;
-mod phone_bridge;
-mod performance_history;
-mod adb_preferences;
 mod local_preferences;
-mod toolkit_adb;
 mod widget_order;
 mod cli;
 mod keyboard_mode;
@@ -62,8 +55,6 @@ struct Device {
     usb_location: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     usb: Option<usb_topology::Connection>,
-    #[serde(default, skip_serializing_if="Option::is_none")]
-    adb: Option<adb::Info>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -83,24 +74,6 @@ impl Event {
         Self { at, device_id: device.id.clone(), name: device.name.clone(), category: device.category.clone(),
             action: action.into(), route: None, state: None }
     }
-
-    fn adb(at: u64, device: &Device, info: &adb::Info, route: &adb::Connection, state: &str, action: &str) -> Self {
-        let mut event = Self::device(at, device, action);
-        event.name = info.shared_alias.as_ref().or(info.model.as_ref()).cloned()
-            .unwrap_or_else(|| "Android 设备".into());
-        event.route = Some(route.source.as_ref().unwrap_or(&route.transport).clone());
-        event.state = Some(match state {
-            "device" | "offline" | "unauthorized" | "no permissions" | "recovery" |
-            "sideload" | "bootloader" | "connecting" | "authorizing" => state,
-            _ => "unknown",
-        }.into());
-        event
-    }
-}
-fn adb_routes(devices: &[Device]) -> BTreeMap<&str, (&Device, &adb::Info, &adb::Connection)> {
-    devices.iter().filter_map(|d| d.adb.as_ref().map(|info| (d, info)))
-        .flat_map(|(d, info)| info.connections.iter().map(move |route| (route.serial.as_str(), (d, info, route))))
-        .collect()
 }
 #[derive(Clone)]
 struct Scan {
@@ -114,20 +87,14 @@ struct CatalogDevice<'a> {
     device: &'a Device,
     #[serde(skip_serializing_if = "Option::is_none")]
     catalog_key: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    paired_phone_id: Option<&'a str>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     keyboard_mode_candidate: bool,
 }
 struct State {
     keyboard_presets: keyboard_presets::Store,
     battery_history: battery_history::Store,
-    performance_history: performance_history::Store,
     catalog: device_catalog::Store,
     widget_order: widget_order::Store,
-    adb_preferences: adb_preferences::Store,
-    adb: adb::Report,
-    adb_query: Arc<Mutex<()>>,
     scan: Scan,
     at: u64,
     error: Option<String>,
@@ -183,7 +150,7 @@ fn device(category: &str, name: String, detail: String, discriminant: String,
     Device { id: stable_id(category, &name, &discriminant), name: short(&name, 92),
         category: category.into(), kind, detail: short(&detail, 150), status: "connected".into(),
         battery, battery_source:None, vendor, product_id, display_connection:None, pixel_resolution:None,
-        logical_resolution:None, refresh_rate:None, native_display_id:None, usb_location:None, usb:None, adb:None }
+        logical_resolution:None, refresh_rate:None, native_display_id:None, usb_location:None, usb:None }
 }
 // USB entries may be beneath _items, a host_controller object, or other nested
 // containers depending on macOS version. Walk object containers but only emit nodes
@@ -451,7 +418,7 @@ fn profile() -> Result<Scan, String> {
 }
 impl State {
     fn new() -> Self {
-        Self { keyboard_presets: keyboard_presets::Store::default(), performance_history:performance_history::Store::default(), battery_history:battery_history::Store::default(), catalog:device_catalog::Store::default(), widget_order:widget_order::Store::default(), adb_preferences:adb_preferences::Store::default(), adb:adb::Report::default(), adb_query:Arc::new(Mutex::new(())), scan: Scan { devices: vec![], power: power(&Value::Null) },
+        Self { keyboard_presets: keyboard_presets::Store::default(), battery_history:battery_history::Store::default(), catalog:device_catalog::Store::default(), widget_order:widget_order::Store::default(), scan: Scan { devices: vec![], power: power(&Value::Null) },
             at: 0, error: None, events: event_history::Store::default(), power_sample: None, power_checked_at: 0 }
     }
     fn apply(&mut self, result: Result<Scan, String>) {
@@ -477,36 +444,6 @@ impl State {
         }
         self.events.sync();
     }
-    fn apply_adb(&mut self, result: Result<Vec<Device>, adb::Error>) {
-        // Use the last successful observation. Changes to grouping, aliases and
-        // network labels do not change the state of an ADB route.
-        if let Ok(next) = &result {
-            self.battery_history.observe(next, true, now());
-            if self.adb.at != 0 {
-                let time = now();
-                let before = adb_routes(&self.adb.devices);
-                let after = adb_routes(next);
-                for (&serial, &(device, info, route)) in &after {
-                    let previous = before.get(serial).map(|(_, _, route)| route.state.as_str());
-                    let state = route.state.as_str();
-                    if previous == Some(state) { continue; }
-                    let action = match (previous, state) {
-                        (_, "device") => "connected",
-                        (Some("device"), "offline") => "disconnected",
-                        _ => "state",
-                    };
-                    self.events.record(Event::adb(time, device, info, route, state, action));
-                }
-                for (serial, (device, info, route)) in before {
-                    if route.state == "device" && !after.contains_key(serial) {
-                        self.events.record(Event::adb(time, device, info, route, "offline", "disconnected"));
-                    }
-                }
-            }
-        }
-        self.adb.apply(result);
-        self.events.sync();
-    }
     fn stale(&self) -> bool { self.at == 0 || now().saturating_sub(self.at) > 120_000 || self.error.is_some() }
     fn full(&self) -> Value {
         let mut power = self.scan.power.clone();
@@ -514,22 +451,21 @@ impl State {
             for (key, value) in sample { power[key] = value.clone(); }
         }
         let mut catalog = BTreeMap::new();
-        let phone_links = phone_bridge::adb_links(&self.adb.devices);
-        let devices: Vec<_> = self.scan.devices.iter().chain(self.adb.devices.iter()).map(|device| {
+        let devices: Vec<_> = self.scan.devices.iter().map(|device| {
             let catalog_key = device_catalog::identify(device).map(|entry| {
                 catalog.entry(entry.key).or_insert_with(|| self.catalog.profile(entry));
                 entry.key
             });
-            CatalogDevice { device, catalog_key, paired_phone_id: phone_links.get(&device.id).map(String::as_str),
+            CatalogDevice { device, catalog_key,
                 keyboard_mode_candidate: keyboard_mode::location(device).is_some() }
         }).collect();
-        json!({"at":self.at, "stale":self.stale(), "devices":devices,"catalog":catalog,"adb":self.adb.value(),"widgetOrder":self.widget_order.value(),"adbPreferences":self.adb_preferences.value(),
+        json!({"at":self.at, "stale":self.stale(), "devices":devices,"catalog":catalog,"widgetOrder":self.widget_order.value(),
             "power":power, "events":self.events.entries(), "eventHistoryError":self.events.error, "error":self.error,
             "intervalSeconds":45,"powerIntervalSeconds":5})
     }
     fn status(&self) -> Value {
-        let rows: Vec<_> = self.scan.devices.iter().chain(self.adb.devices.iter()).take(40).map(|d| {
-            let stale=if d.category=="adb"{self.adb.stale()}else{self.stale()};
+        let rows: Vec<_> = self.scan.devices.iter().take(40).map(|d| {
+            let stale=self.stale();
             json!({"id":d.id,"name":d.name,"category":d.category,"kind":d.kind,"battery":d.battery,
                 "status":if stale {"stale"} else if d.status=="connected" {"healthy"} else {"error"},
                 "summary":format!("{} · {}", category_label(&d.category), if d.detail.is_empty() {"已连接"} else {&d.detail})})
@@ -537,18 +473,18 @@ impl State {
         json!({"title":"外设中心","monitoring":true,"at":self.at,"rows":rows,
             "counts":{"bluetooth":self.scan.devices.iter().filter(|d| d.category=="bluetooth").count(),
                       "usb":self.scan.devices.iter().filter(|d| d.category=="usb").count(),
-                      "display":self.scan.devices.iter().filter(|d| d.category=="display").count(),"adb":self.adb.devices.len()},
-            "error":self.error,"stale":self.stale(),"count":self.scan.devices.len()+self.adb.devices.len()})
+                      "display":self.scan.devices.iter().filter(|d| d.category=="display").count()},
+            "error":self.error,"stale":self.stale(),"count":self.scan.devices.len()})
     }
 }
 fn category_label(category: &str) -> &str {
-    match category { "usb" => "USB", "bluetooth" => "蓝牙", "display" => "显示器", "adb" => "ADB", _ => "设备" }
+    match category { "usb" => "USB", "bluetooth" => "蓝牙", "display" => "显示器", _ => "设备" }
 }
 fn schedule_catalog(state: &Arc<Mutex<State>>) {
     let jobs = {
         let Ok(mut state) = state.lock() else { return; };
-        let State { catalog, scan, adb, .. } = &mut *state;
-        catalog.schedule(scan.devices.iter().chain(adb.devices.iter()))
+        let State { catalog, scan, .. } = &mut *state;
+        catalog.schedule(scan.devices.iter())
     };
     for (root, entry) in jobs {
         let state = Arc::clone(state);
@@ -581,14 +517,6 @@ fn run_k75_probe(args: &[&str]) -> Result<Value, String> {
         Some(error) => Err(error.into()),
         None => Ok(report),
     }
-}
-fn refresh_adb(state:&Arc<Mutex<State>>) {
-    let Ok((query,checked))=state.lock().map(|s|(s.adb_query.clone(),s.adb.checked_at)) else{return;};
-    let Ok(_guard)=query.lock() else{return;};
-    if state.lock().is_ok_and(|s|s.adb.checked_at>checked){return;}
-    let result=adb::read();
-    if let Ok(mut s)=state.lock(){s.apply_adb(result);}
-    schedule_catalog(state);
 }
 fn power_interval_seconds(params: &Value) -> u64 {
     params["powerIntervalSeconds"].as_u64().filter(|v| [5,10,30,60].contains(v)).unwrap_or(5)
@@ -645,7 +573,6 @@ fn keyboard_operation(state: &Mutex<State>, method: &str, params: &Value) -> Res
 
 fn dispatch(state: &Arc<Mutex<State>>, method: &str, params: &Value) -> Result<Value, String> {
     match method {
-        "phone_list" | "phone_pair" | "phone_remove" | "phone_connect" | "phone_disconnect" | "phone_frame" | "phone_action" | "phone_wake" | "phone_recover" | "phone_recovery_status" | "phone_auto_recovery" => phone_bridge::dispatch(method,params),
         "health" => Ok(json!({"protocol":2,"name":"device-center","version":env!("CARGO_PKG_VERSION")})),
         "device_icons" => Ok(device_icons::snapshot()),
         "keyboard_mode" | "keyboard_diagnostics" | "keyboard_presets" | "keyboard_record_preset" |
@@ -660,17 +587,6 @@ fn dispatch(state: &Arc<Mutex<State>>, method: &str, params: &Value) -> Result<V
             }
             Ok(s.battery_history.value(id, at))
         },
-        "adb_performance_history" | "adb_performance_history_settings" => {
-            let id = params["id"].as_str().filter(|id| performance_history::valid_id(id)).ok_or("设备标识无效")?;
-            let mut s = state.lock().map_err(|_| "状态缓存不可用")?;
-            let at = now();
-            if method == "adb_performance_history_settings" {
-                let hours = params["hours"].as_u64().ok_or("性能记录保留时间无效")?;
-                let enabled = params["enabled"].as_bool().ok_or("性能记录状态无效")?;
-                s.performance_history.settings(hours, enabled, at)?;
-            }
-            Ok(s.performance_history.value(id, at))
-        },
         "open_device_reference" => {
             let key = params["key"].as_str().ok_or("缺少设备型号")?;
             let kind = params["kind"].as_str().ok_or("缺少资料类型")?;
@@ -679,41 +595,6 @@ fn dispatch(state: &Arc<Mutex<State>>, method: &str, params: &Value) -> Result<V
                 .map(|_| json!({"opened":true})).map_err(|_| "无法打开设备资料".into())
         },
         "widget_order_set" => state.lock().map_err(|_| "状态缓存不可用")?.widget_order.update(params),
-        "adb_set_alias" => {
-            let id = params["id"].as_str().ok_or("缺少设备标识")?;
-            let alias = params["alias"].as_str().ok_or("别名格式无效")?;
-            let mut state = state.lock().map_err(|_| "状态缓存不可用")?;
-            let info = state.adb.devices.iter().find(|device| device.id == id)
-                .and_then(|device| device.adb.as_ref())
-                .ok_or("该 ADB 连接已不在列表中，请刷新后重试")?;
-            let previous_ids = info.legacy_ids.clone();
-            state.adb_preferences.set_alias(id, alias, &previous_ids)
-        },
-        "adb_set_low_battery_threshold" => {
-            let threshold = params["threshold"].as_u64().ok_or("低电量阈值须为 0 到 100 的整数")?;
-            state.lock().map_err(|_| "状态缓存不可用")?.adb_preferences.set_threshold(threshold)
-        },
-        "adb_performance" => {
-            let id = params["id"].as_str().ok_or("缺少设备标识")?;
-            let mut state = state.lock().map_err(|_| "状态缓存不可用")?;
-            let info = state.adb.devices.iter().find(|device| device.id == id)
-                .and_then(|device| device.adb.as_ref()).filter(|info| info.state == "device" && !state.adb.stale())
-                .ok_or("该设备当前没有可用的 ADB 连接")?;
-            let sample = adb_performance::request(info, params["refresh"].as_bool() == Some(true))?;
-            state.performance_history.observe(id, &sample, now());
-            Ok(sample)
-        },
-        "adb_mirror_start" => {
-            let id=params["id"].as_str().ok_or("缺少设备标识")?;
-            let selected=state.lock().map_err(|_|"状态缓存不可用")?.adb.devices.iter()
-                .find(|device|device.id==id).cloned().ok_or("该设备已不在列表中，请刷新后重试")?;
-            serde_json::to_value(adb_mirror::request(&selected,"start")?).map_err(|_|"无法读取投屏状态".into())
-        },
-        "adb_mirror_status" | "adb_mirror_stop" => {
-            let id=params["id"].as_str().filter(|id|performance_history::valid_id(id)).ok_or("设备标识无效")?;
-            serde_json::to_value(adb_mirror::control(id,method=="adb_mirror_stop")?).map_err(|_|"无法读取投屏状态".into())
-        },
-        "adb_refresh" => { refresh_adb(state); state.lock().map_err(|_| "状态缓存不可用".to_string()).map(|s|s.full()) },
         "open_display_settings" => {
             if !cfg!(target_os = "macos") { return Err("显示器设置仅支持 macOS".into()); }
             // A fixed destination: no URL, command or display mode comes from the page.
@@ -751,11 +632,6 @@ fn dispatch(state: &Arc<Mutex<State>>, method: &str, params: &Value) -> Result<V
                 Some(method @ ("battery_history" | "battery_history_set_retention")) => dispatch(state, method, &params["params"]),
                 Some("open_device_reference") => dispatch(state, "open_device_reference", &params["params"]),
                 Some("open_display_settings") => dispatch(state, "open_display_settings", &params["params"]),
-                Some(method @ ("adb_refresh" | "adb_performance")) => dispatch(state, method, &params["params"]),
-                Some(method @ ("adb_mirror_start" | "adb_mirror_status" | "adb_mirror_stop")) => dispatch(state, method, &params["params"]),
-                Some(method @ ("phone_list" | "phone_pair" | "phone_remove" | "phone_connect" | "phone_disconnect" | "phone_frame" | "phone_action" | "phone_wake" | "phone_recover" | "phone_recovery_status" | "phone_auto_recovery")) => dispatch(state, method, &params["params"]),
-                Some(method @ ("adb_performance_history" | "adb_performance_history_settings")) => dispatch(state, method, &params["params"]),
-                Some(method @ ("adb_set_alias" | "adb_set_low_battery_threshold")) => dispatch(state, method, &params["params"]),
                 Some("widget_order_set") => dispatch(state, "widget_order_set", &params["params"]),
                 _ => Err("不支持的组件操作".into()),
             },
@@ -771,45 +647,6 @@ fn persist_battery_history(state: &Mutex<State>, writer: &Mutex<()>) {
         let success = write.save();
         if let Ok(mut s) = state.lock() { s.battery_history.finish(write.revision, success); }
     }
-    let pending = state.lock().ok().and_then(|mut s| s.performance_history.pending(now()));
-    if let Some(write) = pending {
-        let success = write.save();
-        if let Ok(mut s) = state.lock() { s.performance_history.finish(write.revision, success); }
-    }
-}
-
-fn sample_performance_history(state: &Mutex<State>) {
-    let devices = {
-        let Ok(mut s) = state.lock() else { return; };
-        if !s.performance_history.enabled() { return; }
-        let devices = if s.adb.stale() { vec![] } else {
-            s.adb.devices.iter().filter_map(|device| device.adb.as_ref()
-                .filter(|info| info.state == "device").map(|info| (device.id.clone(), info.clone())))
-                .take(performance_history::MAX_DEVICES).collect::<Vec<_>>()
-        };
-        s.performance_history.offline(&devices.iter().map(|(id, _)| id.clone()).collect(), now());
-        devices
-    };
-    for (id, info) in devices {
-        if !state.lock().is_ok_and(|s| s.performance_history.enabled()) { break; }
-        let deadline = Instant::now() + Duration::from_secs(4);
-        let sample = loop {
-            if !state.lock().is_ok_and(|s| s.performance_history.enabled()) { return; }
-            let sample = adb_performance::request(&info, false);
-            if sample.as_ref().is_ok_and(|value| value["status"] == "pending") && Instant::now() < deadline {
-                thread::sleep(Duration::from_millis(100)); continue;
-            }
-            break sample;
-        };
-        if let Ok(mut s) = state.lock() {
-            let current = !s.adb.stale() && s.adb.devices.iter().any(|device| device.id == id && device.adb.as_ref()
-                .is_some_and(|current| current.state == "device" && current.serial == info.serial && current.transport_id == info.transport_id));
-            match sample {
-                Ok(sample) if current && sample["status"] == "read" => s.performance_history.observe(&id, &sample, now()),
-                _ => s.performance_history.gap(&id, now()),
-            }
-        }
-    }
 }
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -823,13 +660,10 @@ fn main() {
     let root = std::env::var_os("FLOWHUB_PLUGIN_DATA").map(std::path::PathBuf::from);
     initial.widget_order = widget_order::Store::open(root.clone());
     initial.keyboard_presets = keyboard_presets::Store::open(root.clone());
-    initial.adb_preferences = adb_preferences::Store::open(root.clone());
     initial.battery_history = battery_history::Store::open(root.clone(), now());
     initial.events = event_history::Store::open(root.clone());
-    initial.performance_history = performance_history::Store::open(root.clone(), now());
     initial.catalog.root = root.clone();
     let state = Arc::new(Mutex::new(initial));
-    phone_bridge::automatic::spawn(Arc::clone(&state));
     if let Some(root) = root.as_deref() {
         if let Err(error) = cli::serve(root, Arc::clone(&state)) {
             eprintln!("外设中心 CLI 未启动: {error}");
@@ -842,14 +676,6 @@ fn main() {
         thread::sleep(Duration::from_secs(10));
         persist_battery_history(&history_worker, &history_writer);
     });
-    let adb_worker=Arc::clone(&state);
-    thread::spawn(move || loop { refresh_adb(&adb_worker); thread::sleep(Duration::from_secs(10)); });
-    let performance_worker = Arc::clone(&state);
-    thread::spawn(move || loop {
-        let start = Instant::now();
-        sample_performance_history(&performance_worker);
-        thread::sleep(Duration::from_millis(performance_history::INTERVAL).saturating_sub(start.elapsed()));
-    });
     let worker = Arc::clone(&state);
     thread::spawn(move || {
         loop {
@@ -860,7 +686,6 @@ fn main() {
     let input = std::io::stdin();
     let mut lines = input.lock();
     let output = Arc::new(Mutex::new(std::io::stdout()));
-    let phone_workers = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     loop {
         let mut line = String::new();
         match (&mut lines).take(65_537).read_line(&mut line) {
@@ -869,22 +694,6 @@ fn main() {
         }
         if line.len() > 65_536 { break; }
         let Ok(req) = serde_json::from_str::<Value>(&line) else { continue; };
-        let requested=req["method"].as_str().unwrap_or("");
-        let phone_request=requested.starts_with("phone_") || requested=="widget_api" && req["params"]["method"].as_str().is_some_and(|m|m.starts_with("phone_"));
-        if phone_request {
-            if phone_workers.fetch_add(1,std::sync::atomic::Ordering::SeqCst)>=4 {
-                phone_workers.fetch_sub(1,std::sync::atomic::Ordering::SeqCst);
-                if let Ok(mut out)=output.lock(){let message=json!({"id":req["id"],"error":"手机请求较多，请稍后再试"});let _=writeln!(out,"{message}").and_then(|_|out.flush());}
-                continue;
-            }
-            let state=Arc::clone(&state);let output=Arc::clone(&output);let workers=Arc::clone(&phone_workers);
-            thread::spawn(move||{
-                let result=dispatch(&state,req["method"].as_str().unwrap_or(""),&req["params"]);
-                let message=match result{Ok(v)=>json!({"id":req["id"],"result":v}),Err(e)=>json!({"id":req["id"],"error":e})};
-                if let Ok(mut out)=output.lock(){let _=writeln!(out,"{message}").and_then(|_|out.flush());}
-                workers.fetch_sub(1,std::sync::atomic::Ordering::SeqCst);
-            });continue;
-        }
         let result = dispatch(&state, req["method"].as_str().unwrap_or(""), &req["params"]);
         let message = match result {
             Ok(v) => json!({"id":req["id"],"result":v}),
@@ -892,8 +701,6 @@ fn main() {
         };
         if output.lock().map_or(true,|mut out|writeln!(out,"{message}").and_then(|_|out.flush()).is_err()) { break; }
     }
-    phone_bridge::automatic::shutdown();
-    adb_mirror::shutdown();
     persist_battery_history(&state, &writer);
 }
 
@@ -941,9 +748,9 @@ mod tests {
     #[test]
     fn widget_order_management_route_saves_only_opaque_device_identities() {
         let state = Arc::new(Mutex::new(State::new()));
-        let result = dispatch(&state, "widget_api", &json!({"action":"management","method":"widget_order_set","params":{"ids":["adb-aaaaaaaaaaaaaaaa","usb-bbbbbbbbbbbbbbbb"],"expectedRevision":0}})).unwrap();
+        let result = dispatch(&state, "widget_api", &json!({"action":"management","method":"widget_order_set","params":{"ids":["display-aaaaaaaaaaaaaaaa","usb-bbbbbbbbbbbbbbbb"],"expectedRevision":0}})).unwrap();
         assert_eq!(result["revision"], 1);
-        assert_eq!(state.lock().unwrap().full()["widgetOrder"]["ids"][0], "adb-aaaaaaaaaaaaaaaa");
+        assert_eq!(state.lock().unwrap().full()["widgetOrder"]["ids"][0], "display-aaaaaaaaaaaaaaaa");
         assert!(dispatch(&state, "widget_api", &json!({"action":"management","method":"widget_order_set","params":{"ids":["PUBLIC-SERIAL"],"expectedRevision":1}})).is_err());
         assert!(dispatch(&state, "widget_api", &json!({"action":"management","method":"arbitrary_write","params":{}})).is_err());
         assert_eq!(state.lock().unwrap().full()["widgetOrder"], result);
@@ -1155,60 +962,6 @@ mod tests {
         assert!(p["batterySideWatts"].is_null());
         assert!(p["cableLimitWatts"].is_null());
     }
-    #[test]
-    fn adb_cache_and_failures_are_independent_from_system_devices() {
-        let mut state=State::new();state.at=now();
-        state.scan.devices.push(device("usb","Public USB".into(),"USB".into(),String::new(),None,None,None));
-        let mut android=device("adb","Public Android".into(),"PUBLIC".into(),String::new(),None,None,None);
-        android.status="unauthorized".into();
-        state.adb.apply(Ok(vec![android]));
-        assert_eq!(state.full()["devices"].as_array().unwrap().len(),2);
-        assert_eq!(state.status()["counts"]["adb"],1);assert_eq!(state.status()["rows"][1]["status"],"error");
-        state.adb.apply(Err(adb::Error::Query("ADB timeout".into())));
-        assert_eq!(state.status()["rows"][0]["status"],"healthy");assert_eq!(state.status()["rows"][1]["status"],"stale");
-        assert!(state.full()["error"].is_null());assert_eq!(state.full()["adb"]["error"],"ADB timeout");
-    }
-    #[test]
-    fn adb_events_follow_route_changes_after_a_successful_baseline() {
-        let mut state = State::new();
-        let scan = |rows: &str| toolkit_adb::group(
-            adb::parse(&format!("List of devices attached\n{rows}")).unwrap(),
-            &toolkit_adb::Catalog::default(), &toolkit_adb::NetworkSources::default()
-        );
-        let baseline = scan("192.0.2.1:5555 device\nPUBLIC-USB device usb:1-1");
-        state.apply_adb(Ok(baseline.clone()));
-        assert!(state.events.entries().is_empty());
-
-        let mut renamed = baseline;
-        renamed[0].id = "adb-group".into();
-        renamed[0].adb.as_mut().unwrap().shared_alias = Some("Test Phone".into());
-        state.apply_adb(Ok(renamed.clone()));
-        state.apply_adb(Err(adb::Error::Query("ADB timeout".into())));
-        assert!(state.events.entries().is_empty());
-
-        renamed[0].adb.as_mut().unwrap().connections[0].state = "offline".into();
-        state.apply_adb(Ok(renamed.clone()));
-        assert_eq!(state.events.entries().len(), 1);
-        let event = &state.full()["events"][0];
-        assert_eq!(event["deviceId"], "adb-group");
-        assert_eq!(event["name"], "Test Phone");
-        assert_eq!(event["action"], "disconnected");
-        assert_eq!(event["route"], "tcp");
-        assert_eq!(event["state"], "offline");
-        assert!(!event.to_string().contains("192.0.2.1"));
-
-        state.apply_adb(Ok(renamed));
-        assert_eq!(state.events.entries().len(), 1);
-        state.apply_adb(Ok(scan("")));
-        assert_eq!(state.events.entries().len(), 2);
-        let event = &state.full()["events"][0];
-        assert_eq!(event["name"], "Android 设备");
-        assert_eq!(event["route"], "usb");
-        assert!(!event.to_string().contains("PUBLIC-USB"));
-        state.apply_adb(Ok(scan("PUBLIC-USB device usb:1-1")));
-        assert_eq!(state.events.entries()[0].action, "connected");
-    }
-
     #[test]
     fn connection_history_survives_restart_and_keeps_the_latest_sixty_events() {
         let root = std::env::temp_dir().join(format!("flowhub-events-{}-{}", std::process::id(), now()));

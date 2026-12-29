@@ -56,13 +56,10 @@ const DISPLAY: Entry = Entry {
 };
 
 pub fn identify(device: &Device) -> Option<&'static Entry> {
-    // The ADB model is hardware metadata. An editable display alias is never
-    // a lookup key, and near matches such as Pixel 8 or K75 V2 stay distinct.
-    let name = if let Some(adb) = &device.adb { adb.model.as_deref()? } else { &device.name };
-    let name = name.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+    let name = device.name.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
     match (device.category.as_str(), name.as_str()) {
         ("bluetooth" | "usb", "kzzi-k75 5.0" | "kzzi-k75 3.0" | "kzzi k75") => Some(&K75),
-        ("adb" | "usb", "pixel 8 pro" | "google pixel 8 pro") => Some(&PIXEL),
+        ("usb", "pixel 8 pro" | "google pixel 8 pro") => Some(&PIXEL),
         ("bluetooth" | "usb", "mx master 3s" | "logitech mx master 3s") => Some(&MOUSE),
         ("display", "lg ultrafine 5k" | "lg ultrafine 5k display") => Some(&DISPLAY),
         _ => None,
@@ -183,8 +180,7 @@ mod tests {
         assert!(identify(&sample("usb", "MX Master 3")).is_none());
         assert!(identify(&sample("display", "LG UltraFine")).is_none());
         assert_eq!(identify(&sample("display", "LG UltraFine 5K")).unwrap().key, "lg-ultrafine-5k");
-        let adb = crate::adb::parse("List of devices attached\nTEST device model:Pixel_8_Pro").unwrap();
-        assert_eq!(identify(&adb[0]).unwrap().key, "pixel-8-pro");
+        assert_eq!(identify(&sample("usb", "Pixel 8 Pro")).unwrap().key, "pixel-8-pro");
         assert!(reference("https://example.org", "manual").is_none());
     }
 

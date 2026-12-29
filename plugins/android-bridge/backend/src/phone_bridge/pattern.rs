@@ -87,12 +87,12 @@ impl Window {
         let endpoint = recovery::binding_check(phone)?;
         let (python, _) = recovery::helper(phone)?;
         let adb = crate::adb::find().ok_or("本机未找到 ADB")?;
-        let executable = std::env::current_exe().map_err(|_| "找不到外设中心安装目录")?;
-        let bin = executable.parent().ok_or("找不到外设中心安装目录")?;
+        let executable = std::env::current_exe().map_err(|_| "找不到安卓桥接安装目录")?;
+        let bin = executable.parent().ok_or("找不到安卓桥接安装目录")?;
         let window = bin.join("flowhub-pattern-unlock");
         let driver = bin.join("pattern-gesture.py");
         if !window.is_file() || !driver.is_file() || !bin.join("pattern-gesture.jar").is_file() {
-            return Err("外设中心缺少 K80 图案解锁组件".into());
+            return Err("安卓桥接缺少 K80 图案解锁组件".into());
         }
         let args = [
             driver.to_str().ok_or("图案组件路径无效")?,

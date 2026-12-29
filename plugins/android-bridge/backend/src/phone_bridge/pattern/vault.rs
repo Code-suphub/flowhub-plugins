@@ -45,7 +45,7 @@ fn filename(phone: &Phone) -> String {
 }
 
 pub(super) fn forget(phone: &Phone) -> Result<()> {
-    let root = super::super::root().map_err(|_| "找不到外设中心数据目录")?;
+    let root = super::super::root().map_err(|_| "找不到安卓桥接数据目录")?;
     remove(&root.join(filename(phone)))
 }
 

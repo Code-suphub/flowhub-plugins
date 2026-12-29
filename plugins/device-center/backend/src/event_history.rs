@@ -38,7 +38,7 @@ impl Store {
                 Ok(previous) => {
                     // A temporary read failure may have left newer events queued in memory.
                     let remaining = MAX_EVENTS - self.entries.len();
-                    self.entries.extend(previous.unwrap_or_default().into_iter().take(remaining));
+                    self.entries.extend(previous.unwrap_or_default().into_iter().filter(|event| event.category != "adb").take(remaining));
                     self.loaded = true;
                 }
                 Err(_) => {

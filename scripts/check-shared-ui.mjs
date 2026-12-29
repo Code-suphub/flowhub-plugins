@@ -27,6 +27,7 @@ export function audit(files) {
         if (reserved.has(m[1]) || !file.endsWith('.tsx')) continue;
         // These wrappers adapt shared components to device glyphs and metric data.
         if ((file==='device-center/src/Icons.tsx' && m[1]==='Icon' && source.includes('<ActionIcon')) ||
+            (file==='android-bridge/src/Icons.tsx' && m[1]==='Icon' && source.includes('<ActionIcon')) ||
             (file==='machines/src/monitoring/MonitorSettings.tsx' && m[1]==='HistoryChart' && source.includes('<TimeSeriesChart'))) continue;
         const previous=definitions.get(m[1]);
         if(previous && previous.split('/')[0]!==file.split('/')[0])

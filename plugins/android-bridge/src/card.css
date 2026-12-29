@@ -1,0 +1,26 @@
+@layer flowhub-legacy, theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "../../common/src/react";
+
+#app { height: 100dvh; }
+.ab-widget .widget-head strong { margin-right: 4px; }
+.ab-count { color: var(--fh-muted); font-size: var(--fh-size-caption, 12px); margin-right: auto; font-variant-numeric: tabular-nums; }
+.ab-rows { display: flex; flex-direction: column; gap: 6px; overflow: auto; }
+.ab-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--fh-border);
+  background: var(--fh-card-rest, var(--fh-surface)); color: var(--fh-text); text-align: left; cursor: pointer;
+}
+.ab-row:hover { background: var(--fh-card-hover, var(--fh-surface-soft)); }
+.ab-row-main { min-width: 0; display: grid; gap: 2px; }
+.ab-row-main strong { font-size: var(--fh-size-body, 13px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ab-row-main small { color: var(--fh-muted); font-size: var(--fh-size-micro, 11px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ab-row-meta { flex: none; display: grid; justify-items: end; gap: 2px; font-variant-numeric: tabular-nums; }
+.ab-state { font-size: var(--fh-size-micro, 11px); color: var(--fh-muted); }
+.ab-state[data-tone="connected"] { color: var(--fh-positive); }
+.ab-state[data-tone="disconnected"] { color: var(--fh-danger); }
+.ab-battery { font-size: var(--fh-size-caption, 12px); font-weight: 600; }
+.ab-battery.low { color: var(--fh-danger); }
+.ab-empty, .ab-error { margin: 8px 4px; font-size: var(--fh-size-caption, 12px); color: var(--fh-muted); }
+.ab-error { color: var(--fh-danger); }

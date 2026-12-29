@@ -3,7 +3,7 @@ import { formatPercent, formatGiB, Button} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {time} from './model';
 import {AdbPerformanceHistory} from './AdbPerformanceHistory';
-import {DeviceDetailDisclosure} from './DeviceDetailDisclosure';
+import {AdbDetailDisclosure} from './DeviceDetailDisclosure';
 import {Icon} from './Icons';
 
 type Sample={status:'read';sampledAt:number;cpuPercent:number|null;memory:{usedKiB:number;totalKiB:number}|null;storage:{usedKiB:number;totalKiB:number;availableKiB:number;mountPoint:string}|null};
@@ -50,8 +50,8 @@ export function AdbPerformance({api,id,online=true}:{api:Api;id:string;online?:b
    <div><dt>内部存储</dt><dd>{storage?<>{formatGiB(storage.usedKiB,'KiB')} <small>GiB</small></>:'—'}</dd>{storage?<dd className="dc-telemetry-reading-note">共 {formatGiB(storage.totalKiB,'KiB')} GiB{storage.totalKiB>0?` · ${(100*storage.usedKiB/storage.totalKiB).toFixed(1)}%`:null}<br/>可用 {formatGiB(storage.availableKiB,'KiB')} GiB</dd>:null}</div>
   </dl>:<p className="dc-telemetry-status" role={online&&!busy?'alert':'status'}>{reply.status==='unavailable'?reply.error:'正在读取 CPU、内存和存储…'}</p>}
   <AdbPerformanceHistory api={api} id={id} sampledAt={sample?.sampledAt} online={online}/>
-  <DeviceDetailDisclosure label="采样口径">
+  <AdbDetailDisclosure label="采样口径">
    CPU 为短时全核使用率。内存已用量为总量减去系统报告的可用量。内部存储读取 Android /data 分区，不重复统计共享存储，也不含 SD 卡。系统报告的可用空间可能扣除保留空间。
-  </DeviceDetailDisclosure>
+  </AdbDetailDisclosure>
  </section>;
 }
