@@ -4,9 +4,10 @@ import { flag } from './metadata.cjs';
 import { usageLevel } from './level';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { DetailActions, formatTimestamp, Disclosure, Icon, IconButton, RefreshButton, DialogShell, historyAxis, HistoryChart, InlineNotice, DetailLayout, SegmentedControl, StatusLabel, TrendToolbar } from '@flowhub/plugin-common/react';
+import { Button, DetailActions, formatTimestamp, Disclosure, Icon, IconButton, RefreshButton, DialogShell, historyAxis, HistoryChart, InlineNotice, DetailLayout, SegmentedControl, StatusLabel, TrendToolbar } from '@flowhub/plugin-common/react';
 import type { FlowHubWidgetApi, WidgetContext, WidgetDetail } from './types';
 import { HISTORY_METRICS, HISTORY_METRIC_KEYS, HISTORY_RANGES, type HistoryMetric } from '../monitoring/history-metrics';
+import { QuickCommandDialog } from './QuickCommandDialog';
 
 type HistoryResult = { unit?: string; data?: Array<[number, number | null]>; error?: string; attempts?: number; successfulAttempts?: number; validSamples?: number };
 
@@ -77,6 +78,7 @@ function Detail({ context }: { context: WidgetContext }) {
   const [rangeEnd, setRangeEnd] = useState(Date.now);
   const [loading, setLoading] = useState(false);
   const [zoom, setZoom] = useState<HistoryMetric | null>(null);
+  const [commandOpen, setCommandOpen] = useState(false);
   const row = (context.config?.row as string) || context.snapshot?.rows?.[0]?.id || '';
   const request = useRef(0);
   const detailRequest = useRef(0);
@@ -152,6 +154,17 @@ function Detail({ context }: { context: WidgetContext }) {
         <DetailActions label="机器详情操作" className="machine-actions">
           <RefreshButton iconOnly label="刷新数据" icon={<Icon name="refresh"/>} loading={loading}
             onRefresh={() => Promise.all([load(), loadDetail()])}/>
+          {!context.preview && !removed && machineId ? (
+            <Button
+              size="xs"
+              variant="secondary"
+              className="machine-quick-command"
+              aria-haspopup="dialog"
+              onClick={() => setCommandOpen(true)}
+            >
+              执行命令
+            </Button>
+          ) : null}
           {editUrl && <a href={editUrl} className="machine-edit"><Icon name="edit"/>编辑机器</a>}
         </DetailActions>
       </div>
@@ -191,6 +204,13 @@ function Detail({ context }: { context: WidgetContext }) {
       title={zoom ? `${HISTORY_METRICS[zoom]}历史曲线` : ''} className="machine-chart-dialog" contentClassName="machine-chart-dialog-content">
       {zoom && <Chart metric={zoom} result={results[zoom]} from={start} to={end} />}
     </DialogShell>
+    <QuickCommandDialog
+      open={commandOpen}
+      onOpenChange={setCommandOpen}
+      row={row}
+      machineName={name}
+      bridge={bridge}
+    />
   </>;
 }
 

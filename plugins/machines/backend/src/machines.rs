@@ -497,6 +497,58 @@ impl Runtime {
         }
         Ok(detail)
     }
+
+    /// 返回单台机器详情弹窗执行命令所需的精简状态与模板，不泄露其他机器或密钥信息。
+    pub(crate) fn widget_command_state(&self, id: &str) -> Result<Value, String> {
+        let (host, enabled, can_execute, templates, shared_config) = {
+            let config = self.config.lock().unwrap();
+            let agent = config
+                .netdata
+                .iter()
+                .find(|item| format!("netdata-{}", item.id) == id);
+            let machine_id = agent
+                .and_then(|item| item.host_id.as_deref())
+                .unwrap_or(id);
+            let host = config
+                .hosts
+                .iter()
+                .find(|item| item.id == machine_id)
+                .cloned();
+            let can_execute = authorize(&config, "ssh:execute").is_ok();
+            let templates = config
+                .templates
+                .as_ref()
+                .or_else(|| config.installed.as_ref().map(|item| &item.templates))
+                .cloned()
+                .unwrap_or_default();
+            (
+                host,
+                config.enabled,
+                can_execute,
+                templates,
+                config.shared_config_file.is_some(),
+            )
+        };
+        let host = host.ok_or("目标机器已移除或未绑定 SSH 连接")?;
+        let revision = crate::ssh::connections::load(self.path.parent().unwrap(), &host.alias)
+            .ok()
+            .map(|connection| target_revision(&host, &connection))
+            .unwrap_or_default();
+        Ok(json!({
+            "enabled": enabled,
+            "canExecute": can_execute,
+            "sharedConfig": shared_config,
+            "targetRevision": revision,
+            "host": {
+                "id": host.id,
+                "name": host.name,
+                "alias": host.alias,
+                "readOnly": host.read_only,
+                "isBastion": host.bastion.is_some(),
+            },
+            "templates": templates,
+        }))
+    }
     fn snapshot(&self) -> Value {
         let config = self.config.lock().unwrap();
         let revisions: serde_json::Map<String,Value> = config.hosts.iter().map(|host| {

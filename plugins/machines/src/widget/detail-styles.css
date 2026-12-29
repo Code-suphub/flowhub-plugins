@@ -20,3 +20,96 @@
 }
 :root[data-fh-glass-detail] .chart-head button { background: var(--detail-control); }
 :root[data-fh-glass-detail] .chart-head button:hover { background: var(--fh-card-hover); }
+
+.machine-quick-command {
+  min-height: 28px;
+  padding-inline: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.quick-cmd-dialog {
+  width: min(640px, calc(100vw - 24px));
+  max-height: min(620px, calc(100dvh - 28px));
+}
+.quick-cmd-content {
+  max-height: min(620px, calc(100dvh - 28px));
+}
+.quick-cmd-body {
+  display: grid;
+  gap: 10px;
+}
+.quick-cmd-templates {
+  display: grid;
+  gap: 6px;
+}
+.quick-cmd-section-label {
+  font-size: 11px;
+  color: var(--fh-muted);
+}
+.quick-cmd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.quick-cmd-hint {
+  margin-right: auto;
+  font-size: 11px;
+  color: var(--fh-muted);
+  overflow-wrap: anywhere;
+}
+.quick-cmd-history {
+  display: grid;
+  gap: 8px;
+  max-height: 260px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.quick-cmd-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--fh-muted);
+}
+.quick-cmd-job {
+  border: 1px solid var(--fh-border);
+  border-radius: 10px;
+  background: var(--fh-card-rest, var(--fh-surface-soft));
+  padding: 8px 10px;
+  display: grid;
+  gap: 6px;
+}
+.quick-cmd-job-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 11px;
+}
+.quick-cmd-job-head code {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--fh-text);
+}
+.quick-cmd-meta,
+.quick-cmd-job-head time {
+  color: var(--fh-muted);
+  font-variant-numeric: tabular-nums;
+}
+.quick-cmd-output {
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: var(--fh-surface-soft, rgba(0, 0, 0, 0.2));
+  color: var(--fh-text);
+  font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 150px;
+  overflow: auto;
+}
+.quick-cmd-output.is-error {
+  color: var(--fh-danger);
+}

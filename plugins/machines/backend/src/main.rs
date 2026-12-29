@@ -42,6 +42,18 @@ async fn dispatch(ctx: Context, request: &Value) -> Result<Value, String> {
                 let row = p["row"].as_str().ok_or("请选择机器")?.to_owned();
                 tokio::task::spawn_blocking(move || ctx.runtime.widget_detail(&row)).await.map_err(|error|error.to_string())?
             },
+            Some("commandState") => {
+                let row = p["row"].as_str().ok_or("请选择机器")?.to_owned();
+                tokio::task::spawn_blocking(move || ctx.runtime.widget_command_state(&row)).await.map_err(|error|error.to_string())?
+            },
+            Some("runCommand") => {
+                let host_id = p["hostId"].as_str().filter(|s| !s.is_empty()).ok_or("请选择目标机器")?.to_owned();
+                let expected_alias = p["expectedAlias"].as_str().filter(|s| !s.is_empty()).ok_or("缺少目标机器别名")?.to_owned();
+                let id = p["id"].as_str().filter(|s| !s.is_empty()).ok_or("缺少任务标识")?.to_owned();
+                let command = p["command"].as_str().filter(|s| !s.trim().is_empty()).ok_or("请输入要执行的命令")?.to_owned();
+                let expected_revision = p["expectedRevision"].as_str().map(str::to_owned);
+                machines::machines_run(ctx.clone(), host_id, expected_alias, id, "command".into(), Some(command), expected_revision).await
+            },
             Some("machineSettings") => {
                 let action=p["request"]["action"].as_str().unwrap_or("");
                 if !["state","hosts","sshRead","sshSave","sshProbe","networkRead","networkSave","chooseIdentity","trafficRead","trafficSave","trafficQuery","openZgoCloudPanel"].contains(&action){Err("此页面只支持机器配置操作".into())}
@@ -113,4 +125,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn widget_command_endpoints_validate_inputs_and_return_scoped_state() {
+        let root = std::env::temp_dir().join(format!("flowhub-widget-cmd-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let ctx = Context {
+            runtime: Arc::new(machines::Runtime::new(root.clone()).unwrap()),
+            gate: Arc::new(tokio::sync::RwLock::new(())),
+            backup: Arc::new(crate::data::backup::Manager::new(root.clone())),
+        };
+        assert!(dispatch(ctx.clone(), &json!({"method":"widget_api","params":{"action":"commandState"}})).await.is_err());
+        assert!(dispatch(ctx.clone(), &json!({"method":"widget_api","params":{"action":"runCommand","hostId":"h1"}})).await.is_err());
+        assert!(dispatch(ctx.clone(), &json!({"method":"widget_api","params":{"action":"commandState","row":"missing"}})).await.is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
