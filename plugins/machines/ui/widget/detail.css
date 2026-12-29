@@ -37,7 +37,8 @@
   height: 32px; min-height: 32px; padding: 0; background: var(--fh-surface); color: var(--fh-reading);
   font: 500 12px/18px -apple-system, "PingFang SC", sans-serif;
 }
-.machine-actions button { width: 32px; }
+.machine-actions button.fh-icon-button { width: 32px; }
+.machine-actions button:not(.fh-icon-button) { width: auto; padding: 0 11px; gap: 6px; white-space: nowrap; }
 .machine-actions button:disabled { cursor: wait; opacity: .55; }
 .machine-edit { padding: 0 11px; gap: 6px; text-decoration: none; }
 .machine-edit svg { width: 14px; height: 14px; }
@@ -71,7 +72,7 @@
 .chart-head { min-height: 30px; gap: 8px; }
 .chart-head h2 { gap: 7px; margin: 0 auto 0 0; font-size: 13px; font-weight: 600; color: var(--fh-reading); }
 .chart-head h2 svg { color: var(--metric-color); }
-.chart-head button { color: var(--fh-muted); width: 28px; height: 28px; min-height: 28px; border: none; flex: none; margin-right: -5px; }
+.chart-head button.fh-icon-button { color: var(--fh-muted); width: 28px; height: 28px; min-height: 28px; border: none; flex: none; margin-right: -5px; }
 .chart-head button svg { width: 15px; height: 15px; }
 .chart-latest { font-size: 19px; font-weight: 640; line-height: 1.2; letter-spacing: -.035em; }
 .chart-card:is([data-level=warning],[data-level=critical],[data-metric=rx],[data-metric=tx]) .chart-latest { color: var(--metric-color); }

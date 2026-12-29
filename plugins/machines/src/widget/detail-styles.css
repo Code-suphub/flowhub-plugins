@@ -20,11 +20,15 @@
 }
 :root[data-fh-glass-detail] .chart-head button { background: var(--detail-control); }
 :root[data-fh-glass-detail] .chart-head button:hover { background: var(--fh-card-hover); }
+:root[data-fh-glass-detail] .machine-actions :is(button, .machine-edit) {
+  background: var(--detail-control);
+  border-color: var(--fh-card-line);
+}
+:root[data-fh-glass-detail] .machine-actions :is(button:enabled:hover, .machine-edit:hover) {
+  background: var(--fh-card-hover);
+}
 
 .machine-quick-command {
-  min-height: 28px;
-  padding-inline: 10px;
-  font-size: 12px;
   white-space: nowrap;
 }
 .quick-cmd-dialog {
