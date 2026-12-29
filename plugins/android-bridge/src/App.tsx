@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   Button,
   DialogShell,
@@ -10,6 +10,7 @@ import {
   SearchInput,
   SegmentedControl,
   useCopyAction,
+  useSearchShortcut,
   writeClipboard,
 } from '@flowhub/plugin-common/react';
 import { AdbDeviceDetail, adbIdentifierLabel } from './AdbDetail';
@@ -27,6 +28,7 @@ import {
   eventLabel,
   eventTime,
   initial,
+  time,
   type AdbPreferences,
   type Device,
   type Snapshot,
@@ -128,20 +130,20 @@ function AndroidCopyButton({ detail }: { detail: Device }) {
 
 function AdbSection({
   snapshot,
-  busy,
   query,
+  onQueryChange,
+  searchInputRef,
   preview,
   phoneBridge,
-  onRefresh,
   onOpen,
   onThreshold,
 }: {
   snapshot: Snapshot;
-  busy: boolean;
   query: string;
+  onQueryChange: (value: string) => void;
+  searchInputRef: React.RefObject<HTMLInputElement | null>;
   preview: boolean;
   phoneBridge: PhoneBridgeContent;
-  onRefresh: () => Promise<void> | void;
   onOpen: (device: Device) => void;
   onThreshold: (value: string) => Promise<void>;
 }) {
@@ -196,14 +198,21 @@ function AdbSection({
           >
             电量设置
           </Button>
-          <RefreshButton
-            className="dc-button"
-            loading={busy}
-            onRefresh={onRefresh}
-            aria-label="刷新 ADB 设备"
-            title="刷新 ADB 设备"
-            icon={<Icon name="refresh" />}
+        </div>
+      </div>
+      <div className="dc-adb-toolbar">
+        <div className="dc-search dc-adb-search">
+          <Icon name="search" />
+          <SearchInput
+            ref={searchInputRef}
+            className="dc-input"
+            type="search"
+            aria-label="搜索 Android 设备"
+            placeholder="搜索别名、型号或序列号"
+            value={query}
+            onChange={event => onQueryChange(event.currentTarget.value)}
           />
+          {!query ? <kbd>⌘ K</kbd> : null}
         </div>
       </div>
       {thresholdOpen ? (
@@ -213,6 +222,7 @@ function AdbSection({
           save={onThreshold}
         />
       ) : null}
+      {phoneBridge.warning}
       {report?.error ? (
         <InlineNotice className="dc-warning" tone="error">
           {report.error}
@@ -232,6 +242,7 @@ function AdbSection({
         <div className="dc-device-grid">
           {visible.map(device => {
             const phone = phones.get(device.pairedPhoneId ?? '');
+            const adbOnline = !stale && device.adb?.state === 'device';
             const card = (
               <AndroidDeviceCard
                 key={device.id}
@@ -245,7 +256,7 @@ function AdbSection({
             return phone ? (
               <article className="dc-paired-adb-card" key={device.id}>
                 {card}
-                {phoneBridge.renderPhone(phone, true)}
+                {phoneBridge.renderPhone(phone, true, adbOnline)}
               </article>
             ) : (
               card
@@ -276,7 +287,7 @@ function AdbSection({
       {unmatched.length ? (
         <section className="dc-unlinked-phones" aria-label="未关联 ADB 的配对手机">
           <h3>未关联 ADB 的配对手机</h3>
-          {unmatched.map(phone => phoneBridge.renderPhone(phone, false))}
+          {unmatched.map(phone => phoneBridge.renderPhone(phone, false, false))}
         </section>
       ) : null}
     </section>
@@ -296,7 +307,10 @@ export function App({ api }: { api: Api }) {
   const [open, setOpen] = useState(false);
   const [eventFilter, setEventFilter] = useState<{ name: string; ids: Set<string> } | null>(null);
   const requestedDevice = useRef<string | undefined>(undefined);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const reload = useRef<() => Promise<void> | void>(() => {});
+  const showDevices = useCallback(() => setPage('devices'), []);
+  useSearchShortcut(searchInputRef, !open, showDevices);
 
   useEffect(() => {
     let alive = true;
@@ -366,6 +380,10 @@ export function App({ api }: { api: Api }) {
     ? snapshot.events.filter(event => eventFilter.ids.has(event.deviceId))
     : snapshot.events;
 
+  const stale = adbStale(snapshot.adb);
+  const updatedAt = snapshot.adb?.at || snapshot.at;
+  const intervalSeconds = snapshot.adb?.intervalSeconds || snapshot.intervalSeconds || 10;
+
   return (
     <PhoneBridge api={api}>
       {phoneBridge => (
@@ -385,41 +403,42 @@ export function App({ api }: { api: Api }) {
                 { value: 'events', label: '连接事件' },
               ]}
             />
-            {page === 'devices' ? (
-              <div className="dc-search">
-                <SearchInput
-                  className="dc-input"
-                  type="search"
-                  aria-label="搜索 Android 设备"
-                  placeholder="搜索别名、型号、序列号或状态"
-                  value={query}
-                  onChange={event => setQuery(event.currentTarget.value)}
-                />
-              </div>
-            ) : null}
-            {api.preview ? <span className="dc-preview-badge">只读演示</span> : null}
+            <div className="dc-header-actions">
+              {api.preview ? <span className="dc-preview">只读演示</span> : null}
+              <RefreshButton
+                className="dc-button dc-refresh"
+                loading={busy}
+                aria-label="刷新 ADB 设备"
+                title="刷新 ADB 设备"
+                onRefresh={() => reload.current()}
+                icon={<Icon className={busy ? 'is-spinning' : ''} name="refresh" />}
+              />
+            </div>
           </PageHeader>
 
-          <main className="dc-main">
-            {notice ? (
-              <InlineNotice className="dc-warning" tone="error">
-                {notice}
-              </InlineNotice>
-            ) : null}
+          {notice ? (
+            <InlineNotice className="dc-warning" tone="error">
+              {notice}
+            </InlineNotice>
+          ) : null}
+
+          <main className="dc-workspace">
             {page === 'devices' ? (
-              <AdbSection
-                snapshot={snapshot}
-                busy={busy}
-                query={query}
-                preview={api.preview}
-                phoneBridge={phoneBridge}
-                onRefresh={() => reload.current()}
-                onOpen={device => {
-                  setSelected(device);
-                  setOpen(true);
-                }}
-                onThreshold={value => saveAdbPreference('adb_set_low_battery_threshold', { threshold: Number(value) })}
-              />
+              <div className="dc-devices">
+                <AdbSection
+                  snapshot={snapshot}
+                  query={query}
+                  onQueryChange={setQuery}
+                  searchInputRef={searchInputRef}
+                  preview={api.preview}
+                  phoneBridge={phoneBridge}
+                  onOpen={device => {
+                    setSelected(device);
+                    setOpen(true);
+                  }}
+                  onThreshold={value => saveAdbPreference('adb_set_low_battery_threshold', { threshold: Number(value) })}
+                />
+              </div>
             ) : (
               <section className="dc-events" aria-label="连接事件">
                 <div className="dc-events-heading">
@@ -459,6 +478,14 @@ export function App({ api }: { api: Api }) {
               </section>
             )}
           </main>
+
+          <footer className="dc-footer">
+            <span>
+              {busy ? '正在采集…' : stale ? '上次更新 ' : '更新于 '}
+              {busy ? '' : time(updatedAt)}
+            </span>
+            <span>{page === 'events' ? '本机保留最近 60 条' : `ADB 每 ${intervalSeconds} 秒检查 · 点击设备查看详情`}</span>
+          </footer>
 
           <DialogShell
             open={open && Boolean(detail)}

@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState,type PointerEvent,type ReactNode} from 'react';
-import { useDraftClose, DetailActions, InlineNotice,Button,DialogShell,HelpPopover,Input,Textarea} from '@flowhub/plugin-common/react';
+import { ConfirmDialog, useDraftClose, DetailActions, InlineNotice,Button,DialogShell,HelpPopover,Input,Textarea} from '@flowhub/plugin-common/react';
 import type {Api} from './api';
 import {PhoneRecovery} from './PhoneRecovery';
 
 type Phone={id:string;name:string;canRecover?:boolean;connected?:boolean;route?:string;busy?:boolean;health?:{version?:string;accessibilityConnected?:boolean;batteryExempt?:boolean;vendorFreezeExemption?:string}};
-export type PhoneBridgeContent={phones:readonly Phone[];addPhoneButton:ReactNode;warning:ReactNode;renderPhone:(phone:Phone,attached?:boolean)=>ReactNode};
+export type PhoneBridgeContent={phones:readonly Phone[];addPhoneButton:ReactNode;warning:ReactNode;renderPhone:(phone:Phone,attached?:boolean,adbOnline?:boolean)=>ReactNode};
 type Frame={id:string;image:string;width:number;height:number;rotation:number;capturedAt:number;route:string};
 type Point={x:number;y:number};
 export function phonePoint(x:number,y:number,rect:{left:number;top:number;width:number;height:number},width:number,height:number):Point|null {
@@ -67,6 +67,7 @@ function Viewer({api,phone,onClose}:{api:Api;phone:Phone;onClose:()=>void}) {
 
 export function PhoneBridge({api,children}:{api:Api;children:(content:PhoneBridgeContent)=>ReactNode}) {
  const [phones,setPhones]=useState<Phone[]>([]),[pairing,setPairing]=useState(false),[config,setConfig]=useState(''),[error,setError]=useState(''),[mutating,setMutating]=useState(false),[selected,setSelected]=useState<Phone|null>(null);
+ const [unpairing,setUnpairing]=useState<Phone|null>(null),[unpairError,setUnpairError]=useState('');
  const [recovering,setRecovering]=useState<ReadonlySet<string>>(()=>new Set());
  const busy=mutating||recovering.size>0;
  const pairingDraft=useDraftClose({dirty:pairing&&!!config.trim(),busy:mutating,close:()=>{setPairing(false);setConfig('');setError('');}});
@@ -81,31 +82,68 @@ export function PhoneBridge({api,children}:{api:Api;children:(content:PhoneBridg
  async function load(){if(api.preview)return;try{const result=await api.request<{phones:Phone[]}>('phone_list');setPhones(result.phones);setError('');}catch(e){setError(e instanceof Error?e.message:'无法读取配对手机');}}
  useEffect(()=>{let alive=true;const unsubscribe=api.onReady(()=>{if(alive)void load();});const timer=setInterval(()=>{if(!document.hidden&&!selected)void load();},10000);return()=>{alive=false;clearInterval(timer);unsubscribe();};},[api,selected?.id]);
  async function pair(){if(busy||api.preview)return;setMutating(true);setError('');try{await api.request('phone_pair',{config});setConfig('');setPairing(false);await load();}catch(e){setError(e instanceof Error?e.message:'配对失败');}finally{setMutating(false);}}
- async function remove(p:Phone){if(busy||api.preview)return;setMutating(true);try{await api.request('phone_remove',{id:p.id});await load();}catch(e){setError(e instanceof Error?e.message:'无法取消配对');}finally{setMutating(false);}}
- function renderPhone(p:Phone,attached=false){return <section className="dc-phone-row" aria-label={`${p.name}远控和 ADB 恢复`} key={p.id}>
-   <header className="dc-phone-header">
-    <div className="dc-phone-identity">
-     {attached?null:<h3>{p.name}</h3>}
-     <p className="dc-phone-status">{p.busy?'正在处理连接…':p.connected?'远控已连接':'远控未连接'}{p.connected&&p.route?' · '+p.route:''}{p.health?.version?' · Phone Bridge '+p.health.version:''}</p>
-    </div>
-    <DetailActions label="已配对手机操作" className="dc-phone-actions">
-     <Button className="dc-button" disabled={busy||api.preview} onClick={event=>{event.currentTarget.focus();setSelected(p);}}>连接与操控</Button>
-     <Button variant="ghost" className="dc-button" disabled={busy||api.preview} onClick={()=>void remove(p)}>取消配对</Button>
-    </DetailActions>
-   </header>
+ async function confirmRemove(){
+  if(!unpairing||busy||api.preview)return;
+  setMutating(true);setUnpairError('');
+  try{
+   await api.request('phone_remove',{id:unpairing.id});
+   setUnpairing(null);
+   await load();
+  }catch(e){
+   setUnpairError(e instanceof Error?e.message:'无法取消配对');
+  }finally{
+   setMutating(false);
+  }
+ }
+ function renderPhone(p:Phone,attached=false,adbOnline=false){
+  const remoteLabel=`${p.busy?'正在处理连接…':p.connected?'远控已连接':'远控未连接'}${p.connected&&p.route?' · '+p.route:''}${p.health?.version?' · Phone Bridge '+p.health.version:''}`;
+  return <section className="dc-phone-row" aria-label={`${p.name}远控和 ADB 恢复`} key={p.id}>
+   <PhoneRecovery api={api} id={p.id} available={p.canRecover===true} disabled={busy} adbOnline={adbOnline} onBusy={value=>markRecovery(p.id,value)}>
+    {({recoverControl,autoControl,statusNotice})=><>
+     <div className="dc-phone-row-top">
+      <div className="dc-phone-identity">
+       {attached?null:<h3>{p.name}</h3>}
+       <p className="dc-phone-status">{remoteLabel}</p>
+      </div>
+      <DetailActions label="已配对手机操作" className="dc-phone-actions">
+       <Button className="dc-button" disabled={busy||api.preview} onClick={event=>{event.currentTarget.focus();setSelected(p);}}>连接与操控</Button>
+       {recoverControl}
+      </DetailActions>
+     </div>
+     <div className="dc-phone-row-bottom">
+      <div className="dc-phone-auto">{autoControl}</div>
+      <Button variant="ghost" className="dc-button dc-phone-unpair" disabled={busy||api.preview} onClick={()=>{setUnpairError('');setUnpairing(p);}}>取消配对</Button>
+     </div>
+     {statusNotice}
+    </>}
+   </PhoneRecovery>
    <div className="dc-phone-health">
     {p.health?.accessibilityConnected===false?<InlineNotice className="dc-warning" tone="warning" role="none">请在手机开启无障碍</InlineNotice>:null}
     {p.health?.batteryExempt===false?<p className="dc-phone-status">手机尚未允许后台运行</p>:null}
     {['missing','unknown'].includes(p.health?.vendorFreezeExemption||'')?<InlineNotice className="dc-warning" tone="warning" role="none">{p.health?.vendorFreezeExemption==='missing'?'小米免冻结尚未生效，请在手机允许后台运行':'尚无法确认小米免冻结状态'}</InlineNotice>:null}
    </div>
-   <PhoneRecovery api={api} id={p.id} available={p.canRecover===true} disabled={busy} onBusy={value=>markRecovery(p.id,value)}/>
-  </section>;}
+  </section>;
+ }
  return <>
   {children({phones,renderPhone,
    addPhoneButton:<Button className="dc-button" disabled={api.preview} onClick={()=>{setError('');setPairing(true);}}>添加手机</Button>,
    warning:error&&!pairing?<InlineNotice className="dc-warning" tone="error">{error}</InlineNotice>:null,
   })}
   {pairing?<DialogShell open closeDisabled={mutating} onOpenChange={value=>{if(!value)pairingDraft.requestClose();}} title="添加 Phone Bridge 手机" className="dc-dialog" footer={<Button className="dc-button" disabled={busy||!config.trim()} onClick={()=>void pair()}>{mutating?'保存中…':'保存配对'}</Button>}><p className="dc-phone-status">在手机上开启 Phone Bridge 的无障碍和连接服务，再复制 FlowHub 配对配置并粘贴到这里。</p>{pairingDraft.confirmation}<Textarea disabled={mutating} aria-label="手机配对配置" value={config} onChange={event=>setConfig(event.target.value)} rows={8} spellCheck={false} autoComplete="off" maxLength={32768}/>{error?<InlineNotice className="dc-warning" tone="error">{error}</InlineNotice>:null}</DialogShell>:null}
+  <ConfirmDialog
+   open={Boolean(unpairing)}
+   title={unpairing?`取消配对「${unpairing.name}」？`:'取消配对'}
+   description="将移除本机保存的 Phone Bridge 配对信息与自动恢复配置。如需重新连接，需要再次粘贴配对配置。"
+   confirmLabel="取消配对"
+   cancelLabel="保留"
+   busyLabel="取消中…"
+   busy={mutating}
+   danger
+   onDismiss={()=>{if(!mutating){setUnpairing(null);setUnpairError('');}}}
+   onConfirm={()=>void confirmRemove()}
+  >
+   {unpairError?<InlineNotice className="dc-warning" tone="error">{unpairError}</InlineNotice>:null}
+  </ConfirmDialog>
   {selected?<Viewer key={selected.id} api={api} phone={selected} onClose={()=>{setSelected(null);void load();}}/>:null}
  </>;
 }
