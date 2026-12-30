@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 HOST = Path(os.environ["FLOWHUB_HOST_ROOT"]) / "app/ui"
 PLUGINS = Path(__file__).resolve().parents[1] / "plugins"
-IDS = "device-center docker machines resource-monitor social-hub twofa".split()
+IDS = "android-bridge device-center docker machines resource-monitor social-hub twofa".split()
 ASSETS = {
     "__flowhub_palette.css": ["shared/palette.css", "plugin/hosted.css"],
     "__flowhub_widget_lifecycle.js": ["plugin/widget-lifecycle.js"],
