@@ -5,6 +5,7 @@ mod power_source;
 mod smc_power;
 mod device_icons;
 mod device_catalog;
+mod display_mirror;
 mod battery_history;
 mod event_history;
 mod usb_hid;
@@ -603,6 +604,41 @@ fn dispatch(state: &Arc<Mutex<State>>, method: &str, params: &Value) -> Result<V
                 .map(|_| json!({"opened":true}))
                 .map_err(|_| "无法打开显示器设置，请在系统设置中选择“显示器”。".into())
         },
+        "display_mirror_state" | "display_set_mirror" | "display_set_main" => {
+            let id = params["id"].as_str().filter(|s| s.len() <= 128).ok_or("缺少显示器标识")?;
+            let (native_id, id_map) = {
+                let s = state.lock().map_err(|_| "状态缓存不可用")?;
+                let native = s.scan.devices.iter()
+                    .find(|d| d.category == "display" && d.id == id)
+                    .and_then(|d| d.native_display_id)
+                    .ok_or("未找到对应在线显示器，请刷新设备列表后重试")?;
+                let map: std::collections::HashMap<u32, (String, String)> = s.scan.devices.iter()
+                    .filter(|d| d.category == "display")
+                    .filter_map(|d| d.native_display_id.map(|nid| (nid, (d.id.clone(), d.name.clone()))))
+                    .collect();
+                (native, map)
+            };
+            let result = if method == "display_set_mirror" {
+                let mirrored = params["mirrored"].as_bool().ok_or("缺少镜像状态参数")?;
+                display_mirror::set_mirrored(native_id, mirrored)?
+            } else if method == "display_set_main" {
+                display_mirror::set_main_display(native_id)?
+            } else {
+                display_mirror::get_state(native_id)?
+            };
+            let mut value = serde_json::to_value(result).map_err(|e| format!("序列化显示器状态失败：{e}"))?;
+            if let Some(items) = value["displays"].as_array_mut() {
+                for item in items {
+                    if let Some(nid) = item["nativeId"].as_u64().and_then(|v| u32::try_from(v).ok()) {
+                        if let Some((dev_id, name)) = id_map.get(&nid) {
+                            item["deviceId"] = json!(dev_id);
+                            item["name"] = json!(name);
+                        }
+                    }
+                }
+            }
+            Ok(value)
+        },
         "status_snapshot" => state.lock().map_err(|_| "状态缓存不可用".to_string()).map(|s| s.status()),
         "snapshot" => {
             update_power_sample(state, false, power_interval_seconds(params));
@@ -632,6 +668,7 @@ fn dispatch(state: &Arc<Mutex<State>>, method: &str, params: &Value) -> Result<V
                 Some(method @ ("battery_history" | "battery_history_set_retention")) => dispatch(state, method, &params["params"]),
                 Some("open_device_reference") => dispatch(state, "open_device_reference", &params["params"]),
                 Some("open_display_settings") => dispatch(state, "open_display_settings", &params["params"]),
+                Some(method @ ("display_mirror_state" | "display_set_mirror" | "display_set_main")) => dispatch(state, method, &params["params"]),
                 Some("widget_order_set") => dispatch(state, "widget_order_set", &params["params"]),
                 _ => Err("不支持的组件操作".into()),
             },

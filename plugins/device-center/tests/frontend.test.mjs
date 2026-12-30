@@ -79,6 +79,31 @@ test('display settings uses the authenticated widget management route',async()=>
  h.receive({type:'flowhub:widget-result',token:'secret',id:request.id,result:{opened:true}});
  assert.deepEqual(await result,{opened:true});api.dispose();
 });
+test('display mirror and set-main actions use the authenticated widget management route and stay blocked in preview',async()=>{
+ const h=host({widget:true}),api=createApi(h.window);
+ h.receive({type:'flowhub:widget-init',token:'secret',context:{}});
+ const read=api.request('display_mirror_state',{id:'display:3'});
+ const readReq=h.sent.at(-1);
+ assert.deepEqual(readReq.params,{action:'management',method:'display_mirror_state',params:{id:'display:3'}});
+ h.receive({type:'flowhub:widget-result',token:'secret',id:readReq.id,result:{supported:true,onlineCount:2,isMain:false,mirrored:false,canToggle:true,canSetMain:true,displays:[]}});
+ assert.equal((await read).mirrored,false);
+ const write=api.request('display_set_mirror',{id:'display:3',mirrored:true});
+ const writeReq=h.sent.at(-1);
+ assert.deepEqual(writeReq.params,{action:'management',method:'display_set_mirror',params:{id:'display:3',mirrored:true}});
+ h.receive({type:'flowhub:widget-result',token:'secret',id:writeReq.id,result:{supported:true,onlineCount:2,isMain:false,mirrored:true,mirrorMasterId:1,canToggle:true,canSetMain:false,displays:[]}});
+ assert.equal((await write).mirrored,true);
+ const setMain=api.request('display_set_main',{id:'display:3'});
+ const setMainReq=h.sent.at(-1);
+ assert.deepEqual(setMainReq.params,{action:'management',method:'display_set_main',params:{id:'display:3'}});
+ h.receive({type:'flowhub:widget-result',token:'secret',id:setMainReq.id,result:{supported:true,onlineCount:2,isMain:true,mirrored:false,canToggle:true,canSetMain:false,displays:[]}});
+ assert.equal((await setMain).isMain,true);
+ api.dispose();
+ const p=host({preview:true}),previewApi=createApi(p.window);
+ await assert.rejects(previewApi.request('display_mirror_state',{id:'display:3'}),/只读预览/);
+ await assert.rejects(previewApi.request('display_set_mirror',{id:'display:3',mirrored:true}),/只读预览/);
+ await assert.rejects(previewApi.request('display_set_main',{id:'display:3'}),/只读预览/);
+ previewApi.dispose();
+});
 test('transport has bounded waits and disposes outstanding requests',async()=>{
  const h=host(),api=createApi(h.window,3);await assert.rejects(api.request('snapshot'),/设备响应超时/);
  const pending=api.request('snapshot');const rejection=assert.rejects(pending,/页面已关闭/);api.dispose();await rejection;

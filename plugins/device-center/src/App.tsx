@@ -3,6 +3,7 @@ import { NoMatches, useSearchShortcut, pollWhileVisible, InlineNotice,MetricSumm
 import type {Api} from './api';
 import {DeviceArt,Icon} from './Icons';
 import {BatteryHistory} from './BatteryHistory';
+import {DisplayConsole} from './DisplayMirror';
 import {KeyboardMode} from './KeyboardMode';
 import {KeyboardConnections,UsbPath,UsbTree} from './UsbConnections';
 import {categories,contextSelection,batteryLevel,displaySpec,displayType,emptyArtwork,eventLabel,eventTime,finite,initial,isStale,listed,source,time,watts,type Artwork,type Category,type Device,type DeviceCatalog,type Snapshot} from './model';
@@ -28,14 +29,14 @@ function DeviceCard({device,artwork,catalog,stale,onOpen}:{device:Device;artwork
  </Button>;
 }
 
-function DeviceCopy({detail,children}:{detail:Device;children:ReactNode}){
+function DeviceCopy({detail,compact=false,children}:{detail:Device;compact?:boolean;children:ReactNode}){
  const {buttonRef,state,run}=useCopyAction(trigger=>writeClipboard(
   [detail.name,detail.detail,detail.battery,detail.pixelResolution,detail.refreshRate].filter(Boolean).join(' · '),trigger),{keepFailure:true});
  return <>
   <span className="dc-copy-status" role="status">{state.status==='copied'?'已复制':state.status==='failed'?'复制受限，可选中详情文字手动复制':''}</span>
   {children}
   <Button ref={buttonRef} className="dc-button" aria-busy={state.status==='pending'} onClick={event=>void run(event.currentTarget)}>
-   <Icon name="copy"/>复制摘要
+   <Icon name="copy"/>{compact?'复制':'复制摘要'}
   </Button>
  </>;
 }
@@ -134,6 +135,16 @@ export function App({api}:{api:Api}) {
   finally{openingSettings.current=false;setSettingsBusy(false);}
  }
  const fields=detail?(detail.category==='display'?[['像素分辨率',detail.pixelResolution||'未提供'],['界面逻辑尺寸',detail.logicalResolution||'未提供'],['刷新率',detail.refreshRate||'未提供'],['屏幕类型',displayType(detail)]]:[['连接方式',categories.find(c=>c.id===detail.category)?.short||'未提供'],['系统描述',detail.detail||'未提供'],['厂商 ID',detail.vendor||'未提供'],['产品 ID',detail.productId||'未提供']]):[];
+ const isDisplayDetail=Boolean(detail&&detail.category==='display');
+ const displayDevices=connected.filter(d=>d.category==='display');
+ const dialogTitle=isDisplayDetail&&detail?`显示器 / ${detail.name}`:'设备详情';
+ const dialogFooter=open&&detail?(isDisplayDetail?<div className="dc-display-footer">
+  <span className="dc-display-footer-time">{stale||removed?'上次采集于 ':'采集于 '}{time(snapshot.at)}</span>
+  <div className="dc-display-footer-actions">
+   <DeviceCopy key={detail.id} detail={detail} compact>{null}</DeviceCopy>
+   <Button className="dc-button dc-display-settings-primary" disabled={api.preview||settingsBusy} title={api.preview?'只读预览不打开系统设置':'在 macOS 中调整分辨率、刷新率或排列'} onClick={()=>void openDisplaySettings()}><Icon name="external"/>{settingsBusy?'正在打开…':'显示设置'}</Button>
+  </div>
+ </div>:<><DeviceCopy key={detail.id} detail={detail}>{null}</DeviceCopy><Button variant="ghost" className="dc-button" onClick={()=>{setOpen(false);setPage('events');setEventFilter({name:detailName,ids:detailIds});}}>相关事件</Button></>):null;
  return <Tabs value={page} onValueChange={value=>{setPage(value as Page);setEventFilter(null);}} className="dc-app fh-workspace">
   <PageHeader className="dc-header"><div className="dc-brand"><Icon name="laptop"/><strong className="fh-page-title">外设中心</strong></div><Tabs.List className="dc-navigation" aria-label="外设中心工作区"><Tabs.Trigger value="devices">设备</Tabs.Trigger><Tabs.Trigger value="power">供电</Tabs.Trigger><Tabs.Trigger value="events">事件</Tabs.Trigger></Tabs.List><div className="dc-header-actions">{api.preview?<span className="dc-preview">示例数据</span>:null}<RefreshButton className="dc-button dc-refresh" loading={busy} aria-label="刷新设备" onRefresh={()=>reload.current(true)} icon={<Icon className={busy?'is-spinning':''} name="refresh"/>}/></div></PageHeader>
   {snapshot.error||stale&&snapshot.at>0?<InlineNotice className="dc-warning" tone={snapshot.error?'error':'warning'} action={<RefreshButton className="dc-button" loading={busy} label="重新读取" onRefresh={()=>reload.current(true)}/>}>{snapshot.error?'读取失败：'+snapshot.error:'设备数据已过期'}{snapshot.at?'；以下为 '+time(snapshot.at)+' 的上次采集结果。':'。'}</InlineNotice>:null}
@@ -169,8 +180,24 @@ export function App({api}:{api:Api}) {
    </Tabs.Panel>
   </div>
   <footer className="dc-footer"><span>{busy?'正在采集…':stale?'上次更新 ':'更新于 '}{busy?'':time(page==='power'?snapshot.power.sampledAt:snapshot.at)}</span><span>{page==='power'?'功率每 '+interval+' 秒 · 设备每 45 秒':page==='events'?'本机保留最近 60 条':'点击设备查看详情'}</span></footer>
-  <DialogShell open={open&&Boolean(detail)} onOpenChange={value=>{setOpen(value);if(!value&&!current)requestAnimationFrame(()=>inputRef.current?.focus());}} title="设备详情" className="dc-dialog" contentClassName="dc-dialog-content" footer={<>{open&&detail?<DeviceCopy key={detail.id} detail={detail}>{detail?.category==='display'?<Button className="dc-button dc-display-settings" disabled={api.preview||settingsBusy} title={api.preview?'只读预览不打开系统设置':'打开 macOS 显示器设置'} onClick={()=>void openDisplaySettings()}><Icon name="external"/>{settingsBusy?'正在打开…':'显示设置'}</Button>:null}</DeviceCopy>:null}<Button variant="ghost" className="dc-button" onClick={()=>{setOpen(false);setPage('events');setEventFilter({name:detailName,ids:detailIds});}}>相关事件</Button></>}>
-   {detail?<><div className="dc-detail-hero"><DeviceArt device={detail} artwork={artwork} catalog={snapshot.catalog}/><div><h3>{detailName}</h3><p>{removed?'本次扫描未检测到':stale?'上次采集结果':'已连接'}</p></div>{level!==null?<strong className={'dc-detail-battery '+(lowBattery?'low':'')} aria-label={lowBattery?`低电量 ${level}%`:undefined}>{level}<small>%</small></strong>:detail.category==='display'?<strong className="dc-detail-spec">{displaySpec(detail)}</strong>:null}</div>{removed?<InlineNotice className="dc-warning" tone="warning">设备已离开当前连接列表，以下为上次信息。</InlineNotice>:null}
+  <DialogShell open={open&&Boolean(detail)} onOpenChange={value=>{setOpen(value);if(!value&&!current)requestAnimationFrame(()=>inputRef.current?.focus());}} title={dialogTitle} className={'dc-dialog'+(isDisplayDetail?' is-display-detail':'')} contentClassName="dc-dialog-content" footer={dialogFooter}>
+   {detail?(isDisplayDetail?<>
+    {removed?<InlineNotice className="dc-warning" tone="warning">设备已离开当前连接列表，以下为上次信息。</InlineNotice>:null}
+    <DisplayConsole
+     key={'display-console:'+detail.id}
+     api={api}
+     detail={detail}
+     displays={displayDevices}
+     removed={removed}
+     onSelectDevice={openDevice}
+     onChanged={()=>{void reload.current(true);}}
+    />
+    <div className="dc-display-event-strip">
+     <span>{recentEvents.length?<>最近：{eventLabel(recentEvents[0])} · <time>{eventTime(recentEvents[0].at)}</time></>:'暂无最近连接事件'}</span>
+     <Button variant="ghost" className="dc-display-event-link" onClick={()=>{setOpen(false);setPage('events');setEventFilter({name:detailName,ids:detailIds});}}>全部事件</Button>
+    </div>
+    {settingsError?<InlineNotice className="dc-warning" tone="error">{settingsError}</InlineNotice>:null}
+   </>:<><div className="dc-detail-hero"><DeviceArt device={detail} artwork={artwork} catalog={snapshot.catalog}/><div><h3>{detailName}</h3><p>{removed?'本次扫描未检测到':stale?'上次采集结果':'已连接'}</p></div>{level!==null?<strong className={'dc-detail-battery '+(lowBattery?'low':'')} aria-label={lowBattery?`低电量 ${level}%`:undefined}>{level}<small>%</small></strong>:null}</div>{removed?<InlineNotice className="dc-warning" tone="warning">设备已离开当前连接列表，以下为上次信息。</InlineNotice>:null}
     {detailProfile?.image?<div className="dc-device-reference">
      <span>参考图片 · {detailProfile.image.author}</span>
      <Button variant="ghost" className="dc-button" disabled={api.preview} onClick={()=>void openReference('photo')}>来源</Button>
@@ -197,7 +224,7 @@ export function App({api}:{api:Api}) {
      {recentEvents.length?<ul>{recentEvents.map((event,index)=><li key={event.at+'-'+index}><span>{eventLabel(event)}</span><time>{eventTime(event.at)}</time></li>)}</ul>:<p>暂无连接变化</p>}
     </section>
     {open&&detail.category==='bluetooth'?<BatteryHistory key={'battery-history:'+detail.id} api={api} id={detail.id}/>:null}
-    {detail.category==='display'?<><p className="dc-detail-note">点击“显示设置”，在 macOS 中选择屏幕并调整分辨率、刷新率、镜像／扩展和排列。</p>{settingsError?<InlineNotice className="dc-warning" tone="error">{settingsError}</InlineNotice>:null}</>:null}{level===null&&detail.category==='bluetooth'?<p className="dc-detail-note">macOS 未提供当前电量。</p>:null}<p className="dc-detail-note">{stale||removed?'上次采集于 ':'采集于 '}{time(snapshot.at)} · 数据来自 macOS</p></>:null}
+    {level===null&&detail.category==='bluetooth'?<p className="dc-detail-note">macOS 未提供当前电量。</p>:null}<p className="dc-detail-note">{stale||removed?'上次采集于 ':'采集于 '}{time(snapshot.at)} · 数据来自 macOS</p></>):null}
   </DialogShell>
  </Tabs>;
 }
