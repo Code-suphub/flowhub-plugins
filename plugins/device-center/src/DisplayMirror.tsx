@@ -288,9 +288,9 @@ export function DisplayConsole({
             const target = box.deviceId ? displays.find(d => d.id === box.deviceId) : undefined;
             const clickable = Boolean(target && !box.isCurrent);
             return (
-              <button
+              <Button
                 key={box.key}
-                type="button"
+                variant="ghost"
                 className={
                   'dc-mini-screen' +
                   (box.isCurrent ? ' is-current' : '') +
@@ -315,7 +315,7 @@ export function DisplayConsole({
                 </span>
                 <span className="dc-mini-screen-name">{box.name}</span>
                 <i className="dc-mini-screen-dock" />
-              </button>
+              </Button>
             );
           })}
         </div>
