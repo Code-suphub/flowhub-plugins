@@ -2,8 +2,9 @@ name: Plugin CI and Release
 on:
   push:
     branches: [main]
-    tags: ['*-v*']
   pull_request:
+  # macOS 插件构建与发布默认走本地签名上传，按需手动触发。
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -51,7 +52,7 @@ jobs:
         run: node scripts/release.mjs plan
   build:
     needs: plan
-    if: needs.plan.outputs.has_jobs == 'true'
+    if: needs.plan.outputs.has_jobs == 'true' && github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
